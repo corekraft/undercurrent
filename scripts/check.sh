@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+
+if [ -d tests ]; then
+  node --test tests/ || exit 1
+fi
+
+if [ ! -d bff ] && [ ! -d frontend ]; then
+  echo "no tests yet"
+fi
