@@ -2,7 +2,7 @@
 set -eu
 
 if [ -d tests ]; then
-  node --test tests/ || exit 1
+  node --test tests/*.test.mjs || exit 1
 fi
 
 if [ ! -d bff ] && [ ! -d frontend ]; then

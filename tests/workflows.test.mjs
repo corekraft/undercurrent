@@ -112,7 +112,15 @@ test('check.sh prints no tests yet and exits 0 when no tests/, bff/ or frontend/
   assert.match(result.stdout, /no tests yet/);
 });
 
-test('check.sh runs node --test tests/ when tests/ exists and passes', (t) => {
+test('check.sh runs node --test on the test files directly under tests/', () => {
+  const lines = readFileSync(scriptPath, 'utf8').split('\n').map((line) => line.trim());
+  assert.ok(
+    lines.includes('node --test tests/*.test.mjs || exit 1'),
+    'check.sh should run node --test with the tests/*.test.mjs glob',
+  );
+});
+
+test('check.sh runs the tests in tests/ and passes when they pass', (t) => {
   const result = runCheck(scratchDir(t, { 'tests/passing.test.mjs': passingTest }));
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stdout, /passes/);
