@@ -1,13 +1,25 @@
+import { openStream } from './stream.js';
+
 export const BOARD_SIZE = 16;
 export const TILES_PATH = '/api/tiles';
 
 const LOAD_FAILED = 'Could not load the board. Reload the page.';
 const WRITE_FAILED = 'Could not place the tile. Try again.';
 
-export async function start(doc, fetchFn = globalThis.fetch) {
+export async function start(
+  doc,
+  fetchFn = globalThis.fetch,
+  EventSourceFn = globalThis.EventSource,
+) {
   const board = createBoard(doc, fetchFn);
-  await board.load();
-  return board;
+  const seq = await board.load();
+  const stream = openStream({
+    EventSourceFn,
+    onTile: board.draw,
+    onReset: board.load,
+    lastId: seq,
+  });
+  return { ...board, stream };
 }
 
 function createBoard(doc, fetchFn) {
@@ -45,14 +57,16 @@ function createBoard(doc, fetchFn) {
       const response = await fetchFn(TILES_PATH);
       if (!response.ok) {
         say(LOAD_FAILED);
-        return;
+        return null;
       }
       const snapshot = await response.json();
       state.seq = snapshot.seq;
       snapshot.tiles.forEach((tile) => draw(tile));
       say('');
+      return snapshot.seq;
     } catch {
       say(LOAD_FAILED);
+      return null;
     }
   }
 
@@ -75,5 +89,5 @@ function createBoard(doc, fetchFn) {
     }
   }
 
-  return { state, load, place };
+  return { state, load, place, draw };
 }

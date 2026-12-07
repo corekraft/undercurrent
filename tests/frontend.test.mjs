@@ -4,6 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import '../frontend/src/board.test.js';
+import '../frontend/src/stream.test.js';
 
 const repoDir = fileURLToPath(new URL('..', import.meta.url));
 const frontendDir = join(repoDir, 'frontend');
