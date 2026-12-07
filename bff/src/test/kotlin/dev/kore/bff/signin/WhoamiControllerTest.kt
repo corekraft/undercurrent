@@ -1,11 +1,13 @@
 package dev.kore.bff.signin
 
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Test
+import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.shouldBe
 
-class WhoamiControllerTest {
-    @Test
-    fun `the whoami route answers only the fixed signed-in value, with no detail about the caller`() {
-        assertEquals(WhoamiResponse(signedIn = true), WhoamiController().whoami())
-    }
-}
+class WhoamiControllerTest :
+    DescribeSpec({
+        describe("the whoami route") {
+            it("answers only the fixed signed-in value, with no detail about the caller") {
+                WhoamiController().whoami() shouldBe WhoamiResponse(signedIn = true)
+            }
+        }
+    })

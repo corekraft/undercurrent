@@ -35,6 +35,8 @@ dependencies {
     runtimeOnly("org.postgresql:postgresql:42.7.14")
     testImplementation("com.h2database:h2:2.4.240")
     testImplementation("org.springframework.boot:spring-boot-starter-test:4.1.2")
+    testImplementation("io.kotest:kotest-runner-junit5:6.2.7")
+    testImplementation("io.kotest:kotest-assertions-core:6.2.7")
 }
 
 tasks.test {

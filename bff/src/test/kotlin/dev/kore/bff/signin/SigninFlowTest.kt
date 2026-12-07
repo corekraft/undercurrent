@@ -1,17 +1,13 @@
 package dev.kore.bff.signin
 
+import dev.kore.bff.get
+import dev.kore.bff.startApp
+import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
 import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpResponse
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
-import org.springframework.beans.factory.annotation.Value
-import org.springframework.boot.test.context.SpringBootTest
-import org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT
-import org.springframework.test.context.DynamicPropertyRegistry
-import org.springframework.test.context.DynamicPropertySource
+import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
 
@@ -20,91 +16,83 @@ class PingController {
     @GetMapping("/api/ping") fun ping(): String = "pong"
 }
 
-internal class Http(private val base: String) {
-    private val client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).build()
+class SigninOffFlowTest :
+    DescribeSpec({
+        lateinit var context: ConfigurableApplicationContext
 
-    fun get(path: String): HttpResponse<String> =
-        client.send(
-            java.net.http.HttpRequest.newBuilder(URI.create(base + path)).GET().build(),
-            HttpResponse.BodyHandlers.ofString(),
-        )
-}
+        beforeSpec { context = startApp() }
+        afterSpec { context.close() }
 
-@SpringBootTest(webEnvironment = RANDOM_PORT)
-class SigninOffFlowTest {
-    @Value("\${local.server.port}") private var port: Int = 0
+        describe("a request with sign-in off") {
+            it("finds the whoami route unregistered, answering 404 with no body") {
+                val response = context.get("/api/whoami")
+                response.statusCode() shouldBe 404
+                response.body() shouldNotContain "signedIn"
+            }
 
-    @Test
-    fun `with sign-in off the whoami route is not registered and answers 404, with no body`() {
-        val response = Http("http://localhost:$port").get("/api/whoami")
-        assertEquals(404, response.statusCode())
-        assertFalse(response.body().contains("signedIn"), response.body())
-    }
-
-    @Test
-    fun `with sign-in off the health probe and the existing route answer as before, with no session cookie`() {
-        val http = Http("http://localhost:$port")
-        assertEquals(200, http.get("/actuator/health").statusCode())
-        val ping = http.get("/api/ping")
-        assertEquals(200, ping.statusCode())
-        assertEquals("pong", ping.body())
-        assertTrue(ping.headers().allValues("Set-Cookie").isEmpty())
-    }
-}
-
-@SpringBootTest(
-    webEnvironment = RANDOM_PORT,
-    properties =
-        [
-            "GOLDEN_PATH_SIGNIN=true",
-            "GOLDEN_PATH_BFF_SHARED_SESSION=true",
-            "OIDC_CLIENT_ID=golden-path",
-            "OIDC_CLIENT_SECRET=test-only-secret-value",
-            "spring.datasource.url=jdbc:h2:mem:flow;DB_CLOSE_DELAY=-1",
-            "spring.datasource.username=sa",
-            "spring.datasource.password=test-only-password-value",
-        ],
-)
-class SigninOnFlowTest {
-    companion object {
-        @JvmStatic
-        @DynamicPropertySource
-        fun properties(registry: DynamicPropertyRegistry) {
-            registry.add("OIDC_ISSUER_URI") { FakeIssuer.uri }
+            it(
+                "answers the health probe and the existing route as before, with no session cookie"
+            ) {
+                context.get("/actuator/health").statusCode() shouldBe 200
+                val ping = context.get("/api/ping")
+                ping.statusCode() shouldBe 200
+                ping.body() shouldBe "pong"
+                ping.headers().allValues("Set-Cookie").shouldBeEmpty()
+            }
         }
-    }
+    })
 
-    @Value("\${local.server.port}") private var port: Int = 0
+class SigninOnFlowTest :
+    DescribeSpec({
+        lateinit var context: ConfigurableApplicationContext
 
-    @Test
-    fun `an unauthenticated request to a protected route is refused and sent to sign-in, never served`() {
-        val response = Http("http://localhost:$port").get("/api/ping")
-        assertEquals(302, response.statusCode())
-        val location = response.headers().firstValue("Location").orElse("")
-        assertEquals("/oauth2/authorization/golden-path", URI.create(location).path)
-        assertFalse(response.body().contains("pong"))
-    }
+        beforeSpec {
+            context =
+                startApp(
+                    "GOLDEN_PATH_SIGNIN=true",
+                    "GOLDEN_PATH_BFF_SHARED_SESSION=true",
+                    "OIDC_ISSUER_URI=${FakeIssuer.uri}",
+                    "OIDC_CLIENT_ID=golden-path",
+                    "OIDC_CLIENT_SECRET=test-only-secret-value",
+                    "spring.datasource.url=jdbc:h2:mem:flow;DB_CLOSE_DELAY=-1",
+                    "spring.datasource.username=sa",
+                    "spring.datasource.password=test-only-password-value",
+                )
+        }
+        afterSpec { context.close() }
 
-    @Test
-    fun `an unauthenticated request to the whoami route is sent to sign-in and never answered 200`() {
-        val response = Http("http://localhost:$port").get("/api/whoami")
-        assertEquals(302, response.statusCode())
-        val location = response.headers().firstValue("Location").orElse("")
-        assertEquals("/oauth2/authorization/golden-path", URI.create(location).path)
-        assertFalse(response.body().contains("signedIn"), response.body())
-    }
+        describe("a request with sign-in on") {
+            it(
+                "refuses an unauthenticated request to a protected route and sends it to sign-in, never served"
+            ) {
+                val response = context.get("/api/ping")
+                response.statusCode() shouldBe 302
+                URI.create(response.headers().firstValue("Location").orElse("")).path shouldBe
+                    "/oauth2/authorization/golden-path"
+                response.body() shouldNotContain "pong"
+            }
 
-    @Test
-    fun `the health probe stays public with sign-in on`() {
-        assertEquals(200, Http("http://localhost:$port").get("/actuator/health").statusCode())
-    }
+            it(
+                "sends an unauthenticated request to the whoami route to sign-in and never answers 200"
+            ) {
+                val response = context.get("/api/whoami")
+                response.statusCode() shouldBe 302
+                URI.create(response.headers().firstValue("Location").orElse("")).path shouldBe
+                    "/oauth2/authorization/golden-path"
+                response.body() shouldNotContain "signedIn"
+            }
 
-    @Test
-    fun `with golden-path-bff-shared-session on the session cookie is host-only, HttpOnly, Secure and SameSite lax`() {
-        val response = Http("http://localhost:$port").get("/oauth2/authorization/golden-path")
-        val cookie = response.headers().allValues("Set-Cookie").single { it.startsWith("SESSION=") }
-        val attributes = cookie.split(";").map { it.trim() }.drop(1)
-        assertEquals(setOf("Path=/", "Secure", "HttpOnly", "SameSite=Lax"), attributes.toSet())
-        assertFalse(cookie.contains("Domain=", ignoreCase = true), cookie)
-    }
-}
+            it("keeps the health probe public") {
+                context.get("/actuator/health").statusCode() shouldBe 200
+            }
+
+            it("sets a session cookie that is host-only, HttpOnly, Secure and SameSite lax") {
+                val response = context.get("/oauth2/authorization/golden-path")
+                val cookie =
+                    response.headers().allValues("Set-Cookie").single { it.startsWith("SESSION=") }
+                val attributes = cookie.split(";").map { it.trim() }.drop(1)
+                attributes.toSet() shouldBe setOf("Path=/", "Secure", "HttpOnly", "SameSite=Lax")
+                cookie shouldNotContain "Domain="
+            }
+        }
+    })

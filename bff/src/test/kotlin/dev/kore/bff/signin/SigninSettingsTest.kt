@@ -1,90 +1,77 @@
 package dev.kore.bff.signin
 
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertThrows
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 
-class SigninSettingsTest {
-    private val complete =
-        mapOf(
-            "GOLDEN_PATH_SIGNIN" to "true",
-            "OIDC_ISSUER_URI" to "https://issuer.example.test/realms/kore",
-            "OIDC_CLIENT_ID" to "golden-path",
-            "OIDC_CLIENT_SECRET" to "test-only-secret-value",
-        )
+class SigninSettingsTest :
+    DescribeSpec({
+        val complete =
+            mapOf(
+                "GOLDEN_PATH_SIGNIN" to "true",
+                "OIDC_ISSUER_URI" to "https://issuer.example.test/realms/kore",
+                "OIDC_CLIENT_ID" to "golden-path",
+                "OIDC_CLIENT_SECRET" to "test-only-secret-value",
+            )
 
-    private fun from(variables: Map<String, String>): SigninSettings = SigninSettings.from {
-        variables[it]
-    }
+        fun from(variables: Map<String, String>): SigninSettings = SigninSettings.from {
+            variables[it]
+        }
 
-    @Test
-    fun `sign-in is off when the flag variable is absent, and then no OIDC variable is required`() {
-        assertEquals(SigninSettings.Disabled, from(emptyMap()))
-    }
-
-    @Test
-    fun `sign-in is off for the value false, even with OIDC variables set`() {
-        assertEquals(
-            SigninSettings.Disabled,
-            from(mapOf("GOLDEN_PATH_SIGNIN" to "false", "OIDC_CLIENT_SECRET" to "x")),
-        )
-    }
-
-    @Test
-    fun `a blank flag variable counts as absent`() {
-        assertEquals(SigninSettings.Disabled, from(mapOf("GOLDEN_PATH_SIGNIN" to " ")))
-    }
-
-    @Test
-    fun `a flag value that is neither true nor false is refused, naming the variable and the value`() {
-        val error =
-            assertThrows(IllegalArgumentException::class.java) {
-                from(mapOf("GOLDEN_PATH_SIGNIN" to "yes"))
+        describe("the sign-in flag") {
+            it("is off when the flag variable is absent, and then no OIDC variable is required") {
+                from(emptyMap()) shouldBe SigninSettings.Disabled
             }
-        assertEquals(
-            "GOLDEN_PATH_SIGNIN must be true or false, not \"yes\"; the Service's chart sets it from the golden-path-signin flag",
-            error.message,
-        )
-    }
 
-    @Test
-    fun `enabled sign-in reads the issuer, client id and client secret from the three variables`() {
-        val enabled = from(complete) as SigninSettings.Enabled
-        assertEquals("https://issuer.example.test/realms/kore", enabled.issuerUri)
-        assertEquals("golden-path", enabled.clientId)
-        assertEquals("test-only-secret-value", enabled.clientSecret())
-    }
-
-    @Test
-    fun `enabled sign-in refuses to start when a variable is missing, naming it and never a value`() {
-        val error =
-            assertThrows(IllegalStateException::class.java) {
-                from(complete - "OIDC_CLIENT_SECRET")
+            it("is off for the value false, even with OIDC variables set") {
+                from(mapOf("GOLDEN_PATH_SIGNIN" to "false", "OIDC_CLIENT_SECRET" to "x")) shouldBe
+                    SigninSettings.Disabled
             }
-        assertEquals(
-            "OIDC_CLIENT_SECRET is not set; golden-path-signin needs OIDC_ISSUER_URI, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET at run time",
-            error.message,
-        )
-    }
 
-    @Test
-    fun `a blank OIDC variable counts as missing`() {
-        val error =
-            assertThrows(IllegalStateException::class.java) {
-                from(complete + ("OIDC_CLIENT_ID" to ""))
+            it("treats a blank flag variable as absent") {
+                from(mapOf("GOLDEN_PATH_SIGNIN" to " ")) shouldBe SigninSettings.Disabled
             }
-        assertEquals(
-            "OIDC_CLIENT_ID is not set; golden-path-signin needs OIDC_ISSUER_URI, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET at run time",
-            error.message,
-        )
-    }
 
-    @Test
-    fun `the enabled settings print without the client secret`() {
-        val printed = from(complete).toString()
-        assertFalse(printed.contains("test-only-secret-value"), printed)
-        assertTrue(printed.contains("clientSecret=***"), printed)
-    }
-}
+            it(
+                "refuses a value that is neither true nor false, naming the variable and the value"
+            ) {
+                val error =
+                    shouldThrow<IllegalArgumentException> {
+                        from(mapOf("GOLDEN_PATH_SIGNIN" to "yes"))
+                    }
+                error.message shouldBe
+                    "GOLDEN_PATH_SIGNIN must be true or false, not \"yes\"; the Service's chart sets it from the golden-path-signin flag"
+            }
+        }
+
+        describe("enabled sign-in") {
+            it("reads the issuer, client id and client secret from the three variables") {
+                val enabled = from(complete) as SigninSettings.Enabled
+                enabled.issuerUri shouldBe "https://issuer.example.test/realms/kore"
+                enabled.clientId shouldBe "golden-path"
+                enabled.clientSecret() shouldBe "test-only-secret-value"
+            }
+
+            it("refuses to start when a variable is missing, naming it and never a value") {
+                val error =
+                    shouldThrow<IllegalStateException> { from(complete - "OIDC_CLIENT_SECRET") }
+                error.message shouldBe
+                    "OIDC_CLIENT_SECRET is not set; golden-path-signin needs OIDC_ISSUER_URI, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET at run time"
+            }
+
+            it("treats a blank OIDC variable as missing") {
+                val error =
+                    shouldThrow<IllegalStateException> { from(complete + ("OIDC_CLIENT_ID" to "")) }
+                error.message shouldBe
+                    "OIDC_CLIENT_ID is not set; golden-path-signin needs OIDC_ISSUER_URI, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET at run time"
+            }
+
+            it("prints without the client secret") {
+                val printed = from(complete).toString()
+                printed shouldNotContain "test-only-secret-value"
+                printed shouldContain "clientSecret=***"
+            }
+        }
+    })
