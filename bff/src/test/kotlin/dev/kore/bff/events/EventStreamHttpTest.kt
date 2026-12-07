@@ -3,6 +3,7 @@ package dev.kore.bff.events
 import dev.kore.bff.PostgresForTests
 import dev.kore.bff.port
 import dev.kore.bff.startApp
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
@@ -27,11 +28,17 @@ private data class Received(
 
 private val SLOW_POLL = arrayOf("events.poll-interval-ms=50")
 
+private val FAST_HEARTBEAT =
+    arrayOf("events.poll-interval-ms=50", "events.heartbeat-interval-ms=100")
+
 private fun ConfigurableApplicationContext.eventsRequest(lastEventId: String?): Request {
     val request = Request.Builder().url("http://localhost:${port()}/api/events")
     if (lastEventId != null) request.header("Last-Event-ID", lastEventId)
     return request.build()
 }
+
+private fun eventStreamThreads(): Set<Thread> =
+    Thread.getAllStackTraces().keys.filter { it.name == "event-stream" }.toSet()
 
 class EventStreamHttpTest :
     DescribeSpec({
@@ -93,6 +100,64 @@ class EventStreamHttpTest :
                 } finally {
                     context.close()
                 }
+            }
+        }
+
+        describe("the event stream heartbeat over HTTP") {
+            it(
+                "writes a heartbeat comment line on an idle stream once the heartbeat interval passes"
+            ) {
+                val database = PostgresForTests.migratedDatabase()
+                val context = startApp(*database.properties().toTypedArray(), *FAST_HEARTBEAT)
+                try {
+                    val client = OkHttpClient.Builder().readTimeout(Duration.ofSeconds(20)).build()
+
+                    client.newCall(context.eventsRequest(lastEventId = null)).execute().use {
+                        response: Response ->
+                        response.code shouldBe 200
+                        response.body.source().readUtf8Line() shouldBe ": heartbeat"
+                    }
+                } finally {
+                    context.close()
+                }
+            }
+
+            it("ends the stream's thread once the client has left") {
+                val database = PostgresForTests.migratedDatabase()
+                val context = startApp(*database.properties().toTypedArray(), *FAST_HEARTBEAT)
+                try {
+                    val client = OkHttpClient.Builder().readTimeout(Duration.ofSeconds(20)).build()
+                    val threadsBefore = eventStreamThreads()
+                    val call = client.newCall(context.eventsRequest(lastEventId = null))
+                    val response = call.execute()
+                    response.body.source().readUtf8Line() shouldBe ": heartbeat"
+                    val streamThreads = eventStreamThreads() - threadsBefore
+                    streamThreads.size shouldBe 1
+
+                    response.close()
+                    call.cancel()
+
+                    streamThreads.forEach { thread -> thread.join(TimeUnit.SECONDS.toMillis(10)) }
+                    streamThreads.none { it.isAlive } shouldBe true
+                } finally {
+                    context.close()
+                }
+            }
+
+            it(
+                "refuses to start with an error that names events.heartbeat-interval-ms when it is 0"
+            ) {
+                val database = PostgresForTests.migratedDatabase()
+                val error =
+                    shouldThrow<Exception> {
+                        startApp(
+                            *database.properties().toTypedArray(),
+                            "events.heartbeat-interval-ms=0",
+                        )
+                    }
+                generateSequence<Throwable>(error) { it.cause }
+                    .joinToString("\n") { it.message.orEmpty() } shouldContain
+                    "events.heartbeat-interval-ms"
             }
         }
     })

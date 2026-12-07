@@ -1,21 +1,19 @@
 package dev.kore.bff.events
 
-import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
-import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
-import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.BDDMockito.given
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
-import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 
 private val POLL_INTERVAL: Duration = Duration.ofSeconds(1)
+
+private val HEARTBEAT_INTERVAL: Duration = Duration.ofSeconds(15)
 
 private const val HEARTBEAT: String = ": heartbeat\n\n"
 
@@ -63,7 +61,7 @@ class EventStreamTest :
                 val clock = FakeClock()
                 val sent = mutableListOf<String>()
 
-                EventStream(held.repository, POLL_INTERVAL, clock).serve(
+                EventStream(held.repository, POLL_INTERVAL, HEARTBEAT_INTERVAL, clock).serve(
                     lastEventId = 5L,
                     isOpen = ONE_PASS(clock),
                 ) {
@@ -86,7 +84,7 @@ class EventStreamTest :
                     }
                 }
 
-                EventStream(held.repository, POLL_INTERVAL, clock).serve(
+                EventStream(held.repository, POLL_INTERVAL, HEARTBEAT_INTERVAL, clock).serve(
                     lastEventId = null,
                     isOpen = { clock.waits.size < 2 },
                 ) {
@@ -110,7 +108,7 @@ class EventStreamTest :
                     }
                 }
 
-                EventStream(held.repository, POLL_INTERVAL, clock).serve(
+                EventStream(held.repository, POLL_INTERVAL, HEARTBEAT_INTERVAL, clock).serve(
                     lastEventId = 8L,
                     isOpen = { clock.waits.size < 2 },
                 ) {
@@ -128,7 +126,7 @@ class EventStreamTest :
                 val clock = FakeClock()
                 val sent = mutableListOf<String>()
 
-                EventStream(held.repository, POLL_INTERVAL, clock).serve(
+                EventStream(held.repository, POLL_INTERVAL, HEARTBEAT_INTERVAL, clock).serve(
                     lastEventId = 0L,
                     isOpen = ONE_PASS(clock),
                 ) {
@@ -146,55 +144,12 @@ class EventStreamTest :
             it("reads the table no more once the stream is no longer open") {
                 val held = HeldEvents((1L..3L).toList())
 
-                EventStream(held.repository, POLL_INTERVAL, FakeClock()).serve(
+                EventStream(held.repository, POLL_INTERVAL, HEARTBEAT_INTERVAL, FakeClock()).serve(
                     lastEventId = null,
                     isOpen = { false },
                 ) {}
 
                 verify(held.repository, never()).readAfter(anyLong())
-            }
-        }
-
-        describe("the event stream on a poll with no event") {
-            it("writes a comment line, with no id, event or data, at each such poll") {
-                val held = HeldEvents()
-                val clock = FakeClock()
-                val sent = mutableListOf<String>()
-
-                EventStream(held.repository, POLL_INTERVAL, clock).serve(
-                    lastEventId = 0L,
-                    isOpen = { clock.waits.size < 2 },
-                ) {
-                    sent += it
-                }
-
-                sent shouldContainExactly listOf(HEARTBEAT, HEARTBEAT)
-                sent
-                    .flatMap { it.lines() }
-                    .filter { it.isNotEmpty() }
-                    .forEach { line ->
-                        line.startsWith(":") shouldBe true
-                    }
-            }
-
-            it("ends the stream when the write fails, and reads the table no more") {
-                val held = HeldEvents((1L..3L).toList())
-                val clock = FakeClock()
-                val failure = IOException("the client has gone")
-
-                val thrown =
-                    shouldThrow<IOException> {
-                        EventStream(held.repository, POLL_INTERVAL, clock).serve(
-                            lastEventId = 3L,
-                            isOpen = { clock.waits.size < 5 },
-                        ) {
-                            throw failure
-                        }
-                    }
-
-                thrown shouldBe failure
-                clock.waits.shouldBeEmpty()
-                verify(held.repository, times(1)).readAfter(anyLong())
             }
         }
     })
