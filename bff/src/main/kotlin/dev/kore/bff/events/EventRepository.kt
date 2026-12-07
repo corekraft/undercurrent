@@ -27,6 +27,7 @@ class EventRepository(private val dataSource: DataSource) {
             try {
                 lockAppends(connection)
                 val seq = insert(connection, kind, payload)
+                announce(connection, seq)
                 deleteOlderThan(connection, seq - keepNewest)
                 connection.commit()
                 committed = true
@@ -96,6 +97,16 @@ class EventRepository(private val dataSource: DataSource) {
                     rows.getLong(1)
                 }
             }
+
+    private fun announce(
+        connection: Connection,
+        seq: Long,
+    ) {
+        connection.prepareStatement("SELECT pg_notify('events', ?)").use { notify ->
+            notify.setString(1, seq.toString())
+            notify.execute()
+        }
+    }
 
     private fun deleteOlderThan(
         connection: Connection,
