@@ -36,6 +36,7 @@ dependencies {
     implementation("org.flywaydb:flyway-core:12.4.0")
     implementation("org.flywaydb:flyway-database-postgresql:12.4.0")
     implementation("org.postgresql:postgresql:42.7.14")
+    implementation("org.jdbi:jdbi3-core:3.55.0")
     testImplementation("org.springframework.boot:spring-boot-starter-test:4.1.2")
     testImplementation("io.kotest:kotest-runner-junit5:6.2.7")
     testImplementation("io.kotest:kotest-assertions-core:6.2.7")
