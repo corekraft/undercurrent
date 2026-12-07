@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const agentsPath = new URL('../AGENTS.md', import.meta.url);
 const templatePath = new URL('../.github/pull_request_template.md', import.meta.url);
+const readmePath = new URL('../README.md', import.meta.url);
 
 const safetyPatterns = [
   'no-behaviour-change',
@@ -75,6 +76,12 @@ for (const [rule, keyword] of agentsRules) {
     assert.ok(read(agentsPath).includes(keyword), `AGENTS.md does not contain "${keyword}"`);
   });
 }
+
+test('the README says the BFF follows the Kotlin BFF template of kore and names the template path', () => {
+  const readme = read(readmePath);
+  assert.ok(readme.includes('templates/kotlin-bff'), 'README does not name templates/kotlin-bff');
+  assert.match(readme, /BFF[^\n]*follows[^\n]*template[^\n]*kore|kore[^\n]*template[^\n]*BFF/i);
+});
 
 test('AGENTS.md names no kore-only file, tool or term', () => {
   const agents = read(agentsPath);
