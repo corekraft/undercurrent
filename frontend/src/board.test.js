@@ -170,7 +170,7 @@ test('the page opens one stream on /api/events, and its first id is the seq of t
   const board = await start(doc, fetchFn, streams.EventSourceFn);
   assert.equal(streams.sources.length, 1);
   assert.equal(streams.sources[0].url, '/api/events');
-  await streams.sources[0].dispatch('tile', { data: '{"x":0,"y":0,"color":"red"}', lastEventId: '9' });
+  await streams.sources[0].dispatch('tile', { data: '{"x":0,"y":0,"color":"red"}', id: '9' });
   assert.equal(board.stream.lostEvents, 1, 'id 8 was lost between the snapshot seq 7 and id 9');
 });
 
@@ -179,7 +179,7 @@ test('a tile event from the stream draws its tile at its own cell and in its own
   const streams = fakeEventSource();
   const { fetchFn } = fakeFetch(() => reply(200, { seq: 7, tiles: [] }));
   await start(doc, fetchFn, streams.EventSourceFn);
-  await streams.sources[0].dispatch('tile', { data: '{"x":2,"y":3,"color":"blue"}', lastEventId: '8' });
+  await streams.sources[0].dispatch('tile', { data: '{"x":2,"y":3,"color":"blue"}', id: '8' });
   assert.equal(cellAt(doc, 2, 3).style.backgroundColor, 'blue');
   assert.equal(paintedCells(doc).length, 1);
 });
@@ -191,7 +191,7 @@ test('a reset event from the stream loads /api/tiles again and draws the snapsho
   const { fetchFn, calls } = fakeFetch(() => reply(200, snapshot));
   const board = await start(doc, fetchFn, streams.EventSourceFn);
   snapshot = { seq: 9, tiles: [{ x: 5, y: 5, color: 'green' }] };
-  await streams.sources[0].dispatch('reset', { data: '{"seq": 9}', lastEventId: '' });
+  await streams.sources[0].dispatch('reset', { data: '{"seq": 9}' });
   const loads = calls.filter((call) => call.method === 'GET' && call.url === '/api/tiles');
   assert.equal(loads.length, 2, 'the reset did not load the snapshot once more');
   assert.equal(cellAt(doc, 5, 5).style.backgroundColor, 'green');
@@ -205,6 +205,6 @@ test('a reset whose snapshot the server refuses shows the reload message', async
   const { fetchFn } = fakeFetch(() => answer);
   await start(doc, fetchFn, streams.EventSourceFn);
   answer = reply(500, {});
-  await streams.sources[0].dispatch('reset', { data: '{"seq": 9}', lastEventId: '' });
+  await streams.sources[0].dispatch('reset', { data: '{"seq": 9}' });
   assert.equal(doc.byId.status.textContent, 'Could not load the board. Reload the page.');
 });

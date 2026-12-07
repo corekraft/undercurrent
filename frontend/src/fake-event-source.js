@@ -6,6 +6,7 @@ export function fakeEventSource() {
       this.url = url;
       this.closed = false;
       this.listeners = {};
+      this.lastEventId = '';
       sources.push(this);
     }
 
@@ -17,8 +18,10 @@ export function fakeEventSource() {
       this.closed = true;
     }
 
-    dispatch(type, message) {
-      return Promise.all((this.listeners[type] ?? []).map((listener) => listener(message)));
+    dispatch(type, { data, id }) {
+      if (id !== undefined) this.lastEventId = id;
+      const event = { data, lastEventId: this.lastEventId };
+      return Promise.all((this.listeners[type] ?? []).map((listener) => listener(event)));
     }
   }
 

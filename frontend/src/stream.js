@@ -7,16 +7,18 @@ export function openStream({
   lastId = null,
   url = EVENTS_PATH,
 }) {
-  const state = { lastId, lostEvents: 0 };
+  const state = { lastId, highest: lastId ?? 0, lostEvents: 0 };
   const source = new EventSourceFn(url);
 
   function noteId(raw) {
     if (!raw) return;
     const seq = Number(raw);
+    if (seq <= state.highest) return;
     if (state.lastId !== null && seq > state.lastId + 1) {
       state.lostEvents += seq - state.lastId - 1;
     }
     state.lastId = seq;
+    state.highest = seq;
   }
 
   source.addEventListener('tile', (event) => {

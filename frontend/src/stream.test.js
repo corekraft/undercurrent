@@ -6,15 +6,15 @@ import { fakeEventSource } from './fake-event-source.js';
 const TILE = { x: 1, y: 2, color: 'red' };
 
 function tileMessage(id) {
-  return { data: JSON.stringify(TILE), lastEventId: id };
+  return { data: JSON.stringify(TILE), id };
 }
 
 function resetMessage() {
-  return { data: '{"seq": 20}', lastEventId: '' };
+  return { data: '{"seq": 20}' };
 }
 
 function platformMessage() {
-  return { data: '{"kind": "platform"}', lastEventId: '' };
+  return { data: '{"kind": "platform"}' };
 }
 
 function openWith({ lastId = 5, onTile = () => {}, onReset = async () => 20 } = {}) {
@@ -109,6 +109,26 @@ test('a tile event that arrives while the reset load runs adds nothing to the lo
 test('a reset whose snapshot load fails leaves the last id unknown, so the next event adds nothing to the counter', async () => {
   const { stream, source } = openWith({ lastId: 5, onReset: async () => null });
   await source.dispatch('reset', resetMessage());
+  await source.dispatch('tile', tileMessage('9'));
+  assert.equal(stream.lostEvents, 0);
+  assert.equal(stream.lastId, 9);
+});
+
+test('a platform event with no id after a reset carries the id from before the reset, which does not set the last id back, so the next tile adds nothing to the counter', async () => {
+  const { stream, source } = openWith({ lastId: 5, onReset: async () => 20 });
+  await source.dispatch('tile', tileMessage('6'));
+  await source.dispatch('reset', resetMessage());
+  await source.dispatch('platform', platformMessage());
+  assert.equal(stream.lastId, 20);
+  await source.dispatch('tile', tileMessage('21'));
+  assert.equal(stream.lostEvents, 0);
+});
+
+test('a platform event with no id after a reset whose load failed carries the id from before the reset, which does not set the last id back', async () => {
+  const { stream, source } = openWith({ lastId: 4, onReset: async () => null });
+  await source.dispatch('tile', tileMessage('5'));
+  await source.dispatch('reset', resetMessage());
+  await source.dispatch('platform', platformMessage());
   await source.dispatch('tile', tileMessage('9'));
   assert.equal(stream.lostEvents, 0);
   assert.equal(stream.lastId, 9);
