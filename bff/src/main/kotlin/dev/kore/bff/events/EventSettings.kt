@@ -31,19 +31,19 @@ class EventSettings(
                         )
                     ),
             )
-
-        private fun wholeNumber(
-            lookup: (String) -> String?,
-            property: String,
-            default: Long,
-            meaning: String,
-        ): Long {
-            val raw = lookup(property)?.takeIf { it.isNotBlank() } ?: return default
-            val value = raw.trim().toLongOrNull()
-            if (value == null || value < 1) {
-                error("$property must be a whole number of at least 1, not \"$raw\"; $meaning")
-            }
-            return value
-        }
     }
+}
+
+internal fun wholeNumber(
+    lookup: (String) -> String?,
+    property: String,
+    default: Long,
+    meaning: String,
+): Long {
+    val raw = lookup(property)?.takeIf { it.isNotBlank() } ?: return default
+    val value = raw.trim().toLongOrNull()
+    if (value == null || value < 1) {
+        error("$property must be a whole number of at least 1, not \"$raw\"; $meaning")
+    }
+    return value
 }
