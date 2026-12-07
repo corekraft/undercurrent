@@ -9,11 +9,17 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const workflowPath = join(root, '.github', 'workflows', 'check.yml');
 const scriptPath = join(root, 'scripts', 'check.sh');
+const fullWorkflowPath = join(root, '.github', 'workflows', 'full.yml');
+const fullScriptPath = join(root, 'scripts', 'full.sh');
 
 const pinnedCheckout = 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1';
 
 function loadWorkflow() {
   return JSON.parse(readFileSync(workflowPath, 'utf8'));
+}
+
+function loadFullWorkflow() {
+  return JSON.parse(readFileSync(fullWorkflowPath, 'utf8'));
 }
 
 function collectUses(node, found = []) {
@@ -39,10 +45,23 @@ function scratchDir(t, files = {}) {
   return dir;
 }
 
-function runCheck(cwd) {
+function runScript(path, cwd) {
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
-  return spawnSync(scriptPath, [], { cwd, env, encoding: 'utf8' });
+  return spawnSync(path, [], { cwd, env, encoding: 'utf8' });
+}
+
+function runCheck(cwd) {
+  return runScript(scriptPath, cwd);
+}
+
+function fullGate() {
+  return loadFullWorkflow().jobs.full.steps[0].run;
+}
+
+function runGate(testsResult) {
+  const env = { ...process.env, TESTS_RESULT: testsResult };
+  return spawnSync('bash', ['-c', fullGate()], { env, encoding: 'utf8' });
 }
 
 const passingTest = `import { test } from 'node:test';
@@ -153,4 +172,112 @@ test('check.sh does nothing for bff/ or frontend/ and exits 0 without printing n
   const result = runCheck(scratchDir(t, { 'frontend/.keep': '' }));
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(result.stdout, /no tests yet/);
+});
+
+test('full.yml parses as JSON', () => {
+  assert.equal(typeof loadFullWorkflow(), 'object');
+});
+
+test('full.yml runs on workflow_dispatch and on nothing else', () => {
+  assert.deepEqual(Object.keys(loadFullWorkflow().on), ['workflow_dispatch']);
+});
+
+test('full.yml grants only read access to repository contents', () => {
+  assert.deepEqual(loadFullWorkflow().permissions, { contents: 'read' });
+});
+
+test('full.yml has exactly two jobs, named tests and full', () => {
+  assert.deepEqual(Object.keys(loadFullWorkflow().jobs).sort(), ['full', 'tests']);
+});
+
+test('the full job needs the tests job', () => {
+  assert.deepEqual(loadFullWorkflow().jobs.full.needs, ['tests']);
+});
+
+test('the full job runs even when the tests job did not succeed, so its own result decides', () => {
+  assert.equal(loadFullWorkflow().jobs.full.if, 'always()');
+});
+
+test('every uses line in full.yml pins a 40-character commit SHA', () => {
+  const uses = collectUses(loadFullWorkflow());
+  assert.ok(uses.length > 0, 'the workflow should name at least one action');
+  for (const reference of uses) {
+    assert.match(reference, /@[0-9a-f]{40}$/, `${reference} is not pinned to a commit SHA`);
+  }
+});
+
+test('the tests job runs on the pinned ubuntu-24.04 runner and is bounded to fifteen minutes', () => {
+  const job = loadFullWorkflow().jobs.tests;
+  assert.equal(job['runs-on'], 'ubuntu-24.04');
+  assert.equal(job['timeout-minutes'], 15);
+});
+
+test('the tests job checks out with the kore pin and keeps no credentials in the checkout', () => {
+  const checkout = loadFullWorkflow().jobs.tests.steps.find((step) => step.uses === pinnedCheckout);
+  assert.ok(checkout, `no step uses ${pinnedCheckout}`);
+  assert.equal(checkout.with['persist-credentials'], false);
+});
+
+test('the tests job sets the exact Node version 24.23.0 before it runs scripts/full.sh', () => {
+  const steps = loadFullWorkflow().jobs.tests.steps;
+  const setupIndex = steps.findIndex((step) => typeof step.uses === 'string' && step.uses.startsWith('actions/setup-node@'));
+  const runIndex = steps.findIndex((step) => step.run === 'scripts/full.sh');
+  assert.ok(setupIndex >= 0, 'no step sets up Node');
+  assert.equal(steps[setupIndex].with['node-version'], '24.23.0');
+  assert.ok(runIndex > setupIndex, 'Node must be set up before scripts/full.sh runs');
+});
+
+test('the tests job runs scripts/full.sh and nothing else', () => {
+  const runs = loadFullWorkflow().jobs.tests.steps
+    .filter((step) => typeof step.run === 'string')
+    .map((step) => step.run);
+  assert.deepEqual(runs, ['scripts/full.sh']);
+});
+
+test('the full job has one step, and that step takes the tests job result from needs', () => {
+  const steps = loadFullWorkflow().jobs.full.steps;
+  assert.equal(steps.length, 1);
+  assert.equal(steps[0].env.TESTS_RESULT, '${{ needs.tests.result }}');
+});
+
+test('the full job gate names needs.tests.result and success, and never skipped', () => {
+  assert.match(fullGate(), /\bsuccess\b/);
+  assert.doesNotMatch(JSON.stringify(loadFullWorkflow().jobs.full), /skipped/);
+});
+
+test('the full job passes when the tests job succeeded', () => {
+  const gate = runGate('success');
+  assert.equal(gate.status, 0, gate.stdout + gate.stderr);
+});
+
+for (const testsResult of ['failure', 'cancelled', 'skipped']) {
+  test(`the full job fails when the tests job result is ${testsResult}`, () => {
+    const gate = runGate(testsResult);
+    assert.notEqual(gate.status, 0, gate.stdout + gate.stderr);
+  });
+}
+
+test('full.sh prints no tests yet and exits 0 in a directory with no tests/, bff/ or frontend/', (t) => {
+  const result = runScript(fullScriptPath, scratchDir(t));
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /no tests yet/);
+});
+
+test('full.sh runs node --test on the test files directly under tests/', () => {
+  const lines = readFileSync(fullScriptPath, 'utf8').split('\n').map((line) => line.trim());
+  assert.ok(
+    lines.includes('node --test tests/*.test.mjs || exit 1'),
+    'full.sh should run node --test with the tests/*.test.mjs glob',
+  );
+});
+
+test('full.sh runs the tests in tests/ and passes when they pass', (t) => {
+  const result = runScript(fullScriptPath, scratchDir(t, { 'tests/passing.test.mjs': passingTest }));
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /passes/);
+});
+
+test('full.sh exits 1 when a test under tests/ fails', (t) => {
+  const result = runScript(fullScriptPath, scratchDir(t, { 'tests/failing.test.mjs': failingTest }));
+  assert.equal(result.status, 1, result.stdout + result.stderr);
 });
