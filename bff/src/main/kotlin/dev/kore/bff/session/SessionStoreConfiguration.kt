@@ -1,0 +1,30 @@
+package dev.kore.bff.session
+
+import com.zaxxer.hikari.HikariDataSource
+import dev.kore.bff.signin.SigninEnabledCondition
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Conditional
+import org.springframework.context.annotation.Configuration
+import org.springframework.core.env.Environment
+import javax.sql.DataSource
+
+@Configuration(proxyBeanMethods = false)
+@Conditional(SigninEnabledCondition::class, SharedSessionCondition::class)
+class SessionStoreConfiguration {
+    @Bean
+    fun sessionStoreSettings(environment: Environment): SessionStoreSettings =
+        SessionStoreSettings.from { environment.getProperty(it) }
+
+    @Bean(destroyMethod = "close")
+    fun dataSource(settings: SessionStoreSettings): DataSource =
+        HikariDataSource().apply {
+            poolName = "session-store"
+            jdbcUrl = settings.url
+            username = settings.username
+            password = settings.password()
+            maximumPoolSize = 5
+        }
+
+    @Bean
+    fun sessionSchema(dataSource: DataSource): SessionSchema = SessionSchema(dataSource)
+}
