@@ -2,9 +2,36 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <title>Kore static frontend</title>
+    <title>Undercurrent</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+      }
+      .board {
+        display: grid;
+        gap: 2px;
+        width: max-content;
+      }
+      .cell {
+        width: 1.5rem;
+        height: 1.5rem;
+        padding: 0;
+        border: 1px solid #ccc;
+        background: #fff;
+        cursor: pointer;
+      }
+    </style>
   </head>
   <body>
-    <h1>Kore static frontend</h1>
+    <h1>Undercurrent</h1>
+    <p>
+      <label>Color <input id="color" type="color" value="#1f6feb" /></label>
+      <span id="status" role="status"></span>
+    </p>
+    <div id="board" class="board"></div>
+    <script type="module">
+      import { start } from './board.js';
+      start(document);
+    </script>
   </body>
 </html>

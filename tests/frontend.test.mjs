@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import '../frontend/src/board.test.js';
 
 const repoDir = fileURLToPath(new URL('..', import.meta.url));
 const frontendDir = join(repoDir, 'frontend');
 const dockerfilePath = join(frontendDir, 'Dockerfile');
 const nginxPath = join(frontendDir, 'nginx.conf');
-const samplePath = join(frontendDir, 'src', 'index.html');
+const pagePath = join(frontendDir, 'src', 'index.html');
 const skippedDirs = new Set(['.git', 'node_modules', 'build', '.gradle']);
 const commentMarkers = [/<!--/, /\/\*/, /^\s*\/\//m, /^\s*#/m];
 
@@ -24,8 +25,8 @@ function filesUnder(dir) {
   });
 }
 
-test('the frontend folder holds the Dockerfile, the nginx file and the sample page of the template', () => {
-  for (const path of [dockerfilePath, nginxPath, samplePath]) {
+test('the frontend folder holds the Dockerfile, the nginx file and the board page', () => {
+  for (const path of [dockerfilePath, nginxPath, pagePath]) {
     assert.ok(existsSync(path), `${path} is missing`);
   }
 });
@@ -40,17 +41,23 @@ test('the nginx file declares no location block for /api, so the frontend server
   }
 });
 
-test('the sample page loads with no network call, names its title and heading, and fetches no outside resource', () => {
-  const html = read(samplePath);
+test('the board page names its title and heading, runs only inline module scripts, and fetches no outside resource', () => {
+  const html = read(pagePath);
   assert.match(html, /^<!doctype html>/i);
-  assert.ok(html.includes('<title>Kore static frontend</title>'), 'the sample page has no title');
-  assert.ok(html.includes('<h1>Kore static frontend</h1>'), 'the sample page has no heading');
+  assert.ok(html.includes('<title>Undercurrent</title>'), 'the board page has no title');
+  assert.ok(html.includes('<h1>Undercurrent</h1>'), 'the board page has no heading');
   assert.doesNotMatch(
     html,
     /\b(src|href|action)\s*=\s*["']?\s*(https?:)?\/\//i,
-    'the sample page names an outside resource',
+    'the board page names an outside resource',
   );
-  assert.doesNotMatch(html, /<(script|link|img|iframe)\b/i, 'the sample page loads a resource');
+  assert.doesNotMatch(html, /<(link|img|iframe)\b/i, 'the board page loads a resource');
+  const scriptTags = html.match(/<script\b[^>]*>/gi) ?? [];
+  assert.ok(scriptTags.length > 0, 'the board page has no script');
+  for (const tag of scriptTags) {
+    assert.match(tag, /type="module"/, `a script is not a module: ${tag}`);
+    assert.doesNotMatch(tag, /\bsrc\s*=/, `a script loads an outside file: ${tag}`);
+  }
 });
 
 test('the Dockerfile pins every base image by its sha256 digest', () => {
