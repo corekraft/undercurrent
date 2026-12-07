@@ -166,7 +166,7 @@ class SessionStoreOffTest :
             }
 
             it(
-                "keeps the sessions in memory with sign-in on and the shared session off, so the replica starts with no database and still signs in"
+                "keeps sessions in memory with sign-in on and the shared session off, and the replica still signs in"
             ) {
                 val context =
                     startApp(
@@ -213,7 +213,7 @@ class SessionStoreOffTest :
             }
 
             it(
-                "refuses to start with the shared session on and no database configured, naming the missing variable and the flag"
+                "refuses to start with the shared session on and no database, naming the missing variable"
             ) {
                 val error =
                     shouldThrow<Exception> {

@@ -12,6 +12,7 @@ const checkPath = join(appDir, 'scripts', 'check.sh');
 
 const versions = {
   spotless: '8.12.0',
+  detekt: '2.0.0-alpha.7',
   ktfmt: '0.64',
   ktlint: '1.8.0',
   kotest: '6.2.7',
@@ -148,6 +149,33 @@ test('the session-store data source reads its pool settings from spring.datasour
       assert.doesNotMatch(read(path), new RegExp(`\\b${setter}\\s*=\\s*\\d`), `${path} sets ${setter} in code`);
     }
   }
+});
+
+test('detekt is pinned to 2.0.0-alpha.7 under the dev.detekt plugin id, and the check task runs its main and test tasks', () => {
+  const build = buildText();
+  assert.ok(build.includes(`id("dev.detekt") version "${versions.detekt}"`), `detekt is not pinned to ${versions.detekt}`);
+  assert.doesNotMatch(build, /io\.gitlab\.arturbosch\.detekt/, 'the detekt 1.x plugin is still applied');
+  assert.match(build, /buildUponDefaultConfig = true/);
+  assert.match(build, /tasks\.named\("check"\) \{ dependsOn\("detektMain", "detektTest"\) \}/);
+});
+
+test('no detekt finding is ignored, and no baseline or second JDK toolchain is used', () => {
+  const build = buildText();
+  assert.doesNotMatch(build, /toolchain|languageVersion/, 'the build uses a JDK toolchain');
+  assert.doesNotMatch(build, /ignoreFailures|isIgnoreFailures/);
+  assert.doesNotMatch(build, /baseline/i);
+});
+
+test('scripts/check.sh and scripts/full.sh both run the Gradle check task, so detekt runs in CI', () => {
+  for (const script of ['check.sh', 'full.sh']) {
+    assert.match(read(join(appDir, 'scripts', script)), /gradlew --no-daemon check\b/, `${script} does not run check`);
+  }
+});
+
+test('the README records the detekt alpha pin and the condition to move to a stable release', () => {
+  const readme = read(join(appDir, 'README.md'));
+  assert.ok(readme.includes(`detekt ${versions.detekt}`), 'README does not record the detekt alpha pin');
+  assert.match(readme, /2\.0\.0 or later with no pre-release suffix/);
 });
 
 const migrationsDir = join(appDir, 'migrations');

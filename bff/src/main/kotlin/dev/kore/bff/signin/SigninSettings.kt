@@ -34,7 +34,8 @@ sealed interface SigninSettings {
 
                 else -> {
                     throw IllegalArgumentException(
-                        "$FLAG_VARIABLE must be true or false, not \"$flag\"; the Service's chart sets it from the golden-path-signin flag"
+                        "$FLAG_VARIABLE must be true or false, not \"$flag\"; " +
+                            "the Service's chart sets it from the golden-path-signin flag"
                     )
                 }
             }
@@ -45,8 +46,9 @@ sealed interface SigninSettings {
             name: String,
         ): String =
             lookup(name)?.takeIf { it.isNotBlank() }
-                ?: throw IllegalStateException(
-                    "$name is not set; golden-path-signin needs OIDC_ISSUER_URI, OIDC_CLIENT_ID and OIDC_CLIENT_SECRET at run time"
+                ?: error(
+                    "$name is not set; golden-path-signin needs OIDC_ISSUER_URI, OIDC_CLIENT_ID and " +
+                        "OIDC_CLIENT_SECRET at run time"
                 )
     }
 }

@@ -52,11 +52,11 @@ class SecurityConfiguration {
 
             is SigninSettings.Enabled -> {
                 http
-                    .authorizeHttpRequests {
-                        it.requestMatchers(*RoutePolicy.publicPatterns.toTypedArray())
-                            .permitAll()
-                            .anyRequest()
-                            .authenticated()
+                    .authorizeHttpRequests { authorize ->
+                        RoutePolicy.publicPatterns.forEach {
+                            authorize.requestMatchers(it).permitAll()
+                        }
+                        authorize.anyRequest().authenticated()
                     }
                     .oauth2Login {}
                     .build()

@@ -13,7 +13,8 @@ class SessionTables(private val dataSource: DataSource) : InitializingBean {
                         statement.executeQuery("SELECT * FROM $table WHERE 1=0").close()
                     } catch (failure: SQLException) {
                         throw IllegalStateException(
-                            "the session table $table is missing or unreadable in the session database: ${failure.message}; run the migrate command against it before the app starts",
+                            "the session table $table is missing or unreadable in the session database: " +
+                                "${failure.message}; run the migrate command against it before the app starts",
                             failure,
                         )
                     }

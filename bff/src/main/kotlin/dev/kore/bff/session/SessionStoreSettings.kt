@@ -26,7 +26,8 @@ class SessionStoreSettings(
 
                 else -> {
                     throw IllegalArgumentException(
-                        "$FLAG_VARIABLE must be true or false, not \"$flag\"; the Service's chart sets it from the golden-path-bff-shared-session flag"
+                        "$FLAG_VARIABLE must be true or false, not \"$flag\"; " +
+                            "the Service's chart sets it from the golden-path-bff-shared-session flag"
                     )
                 }
             }
@@ -46,8 +47,10 @@ class SessionStoreSettings(
             variable: String,
         ): String =
             lookup(property)?.takeIf { it.isNotBlank() }
-                ?: throw IllegalStateException(
-                    "$variable is not set; golden-path-bff-shared-session keeps the sessions in the database the Service's chart claims, which sets SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME and SPRING_DATASOURCE_PASSWORD"
+                ?: error(
+                    "$variable is not set; golden-path-bff-shared-session keeps the sessions in the database " +
+                        "the Service's chart claims, which sets SPRING_DATASOURCE_URL, " +
+                        "SPRING_DATASOURCE_USERNAME and SPRING_DATASOURCE_PASSWORD"
                 )
     }
 }

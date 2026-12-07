@@ -9,6 +9,7 @@ plugins {
     id("org.springframework.boot") version "4.1.2"
     id("com.google.cloud.tools.jib") version "3.5.4"
     id("com.diffplug.spotless") version "8.12.0"
+    id("dev.detekt") version "2.0.0-alpha.7"
 }
 
 repositories {
@@ -44,6 +45,12 @@ dependencies {
 tasks.test {
     useJUnitPlatform()
 }
+
+detekt {
+    buildUponDefaultConfig = true
+}
+
+tasks.named("check") { dependsOn("detektMain", "detektTest") }
 
 tasks.processResources {
     from("../migrations") { into("db/migration") }
