@@ -329,3 +329,12 @@ test('full.sh exits 1 when the BFF tests fail', (t) => {
   const result = runScript(fullScriptPath, scratchWithGradlew(t, 1));
   assert.equal(result.status, 1, result.stdout + result.stderr);
 });
+
+const pinTestLine = 'node --test "$(dirname "$0")/check-workflow-pins.test.mjs" || exit 1';
+
+for (const [name, path] of [['check.sh', scriptPath], ['full.sh', fullScriptPath]]) {
+  test(`${name} runs the workflow pin test beside itself in scripts/`, () => {
+    const lines = readFileSync(path, 'utf8').split('\n').map((line) => line.trim());
+    assert.ok(lines.includes(pinTestLine), `${name} should run the workflow pin test`);
+  });
+}

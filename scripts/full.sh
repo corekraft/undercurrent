@@ -5,6 +5,8 @@ if [ -d tests ]; then
   node --test tests/*.test.mjs || exit 1
 fi
 
+node --test "$(dirname "$0")/check-workflow-pins.test.mjs" || exit 1
+
 if [ -d migrations ]; then
   for migration in migrations/*.sql; do
     case "$migration" in
