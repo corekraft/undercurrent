@@ -55,6 +55,27 @@ private fun scalar(
         }
     }
 
+private fun rows(
+    database: TestDatabase,
+    sql: String,
+): List<List<String>> =
+    DriverManager.getConnection(database.url, database.username, database.password).use { connection
+        ->
+        connection.createStatement().use { statement ->
+            statement.executeQuery(sql).use { results ->
+                val columns = results.metaData.columnCount
+                buildList {
+                    while (results.next()) {
+                        add((1..columns).map { results.getString(it) })
+                    }
+                }
+            }
+        }
+    }
+
+private fun migrationFiles(): List<File> =
+    File("../migrations").listFiles { file -> file.name.endsWith(".sql") }!!.sortedBy { it.name }
+
 private fun migrateWith(database: TestDatabase) =
     migrate(MigrationSettings(database.url, database.username, database.password))
 
@@ -75,6 +96,36 @@ class MigrationTest :
                 val database = PostgresForTests.emptyDatabase()
                 migrateWith(database)
                 tableCount(database, "spring_session", "spring_session_attributes") shouldBe 2
+            }
+
+            it(
+                "creates the events table with seq, kind, payload and created_at on an empty database"
+            ) {
+                val database = PostgresForTests.emptyDatabase()
+                migrateWith(database)
+                val columns =
+                    rows(
+                        database,
+                        "SELECT column_name, data_type, is_identity FROM information_schema.columns " +
+                            "WHERE table_name = 'events' ORDER BY ordinal_position",
+                    )
+                columns shouldBe
+                    listOf(
+                        listOf("seq", "bigint", "YES"),
+                        listOf("kind", "text", "NO"),
+                        listOf("payload", "jsonb", "NO"),
+                        listOf("created_at", "timestamp with time zone", "NO"),
+                    )
+                val primaryKey =
+                    rows(
+                        database,
+                        "SELECT kcu.column_name FROM information_schema.table_constraints tc " +
+                            "JOIN information_schema.key_column_usage kcu " +
+                            "ON kcu.constraint_name = tc.constraint_name " +
+                            "AND kcu.table_schema = tc.table_schema " +
+                            "WHERE tc.table_name = 'events' AND tc.constraint_type = 'PRIMARY KEY'",
+                    )
+                primaryKey shouldBe listOf(listOf("seq"))
             }
 
             it("neither fails nor drops the sessions already stored when it runs again") {
@@ -140,7 +191,7 @@ class MigrationTest :
 
             it("records its history in schema_migrations and not in Flyway's default table") {
                 val database = PostgresForTests.migratedDatabase()
-                scalar(database, "SELECT COUNT(*) FROM schema_migrations WHERE success") shouldBe 2
+                scalar(database, "SELECT COUNT(*) FROM schema_migrations WHERE success") shouldBe 3
                 tableCount(database, "flyway_schema_history") shouldBe 0
             }
 
@@ -225,6 +276,31 @@ class MigrationTest :
                 File("../migrations")
                     .listFiles { file -> file.name.endsWith(".sql") }!!
                     .filter { statements.containsMatchIn(it.readText()) }
+                    .map { it.name } shouldBe emptyList()
+            }
+
+            it(
+                "lets every migration file hold only expand statements, with no DROP or RENAME in any letter case"
+            ) {
+                val allowed =
+                    listOf("CREATE TABLE IF NOT EXISTS", "CREATE INDEX CONCURRENTLY IF NOT EXISTS")
+                val statements =
+                    migrationFiles().flatMap { file ->
+                        file
+                            .readText()
+                            .split(";")
+                            .map { it.trim() }
+                            .filter { it.isNotEmpty() }
+                            .map { file.name to it }
+                    }
+                withClue("every statement must start with one of $allowed") {
+                    statements.filterNot { (_, statement) ->
+                        allowed.any { statement.startsWith(it) }
+                    } shouldBe emptyList()
+                }
+                val destructive = Regex("""\b(DROP|RENAME)\b""", RegexOption.IGNORE_CASE)
+                migrationFiles()
+                    .filter { destructive.containsMatchIn(it.readText()) }
                     .map { it.name } shouldBe emptyList()
             }
 
