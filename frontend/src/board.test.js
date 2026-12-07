@@ -308,3 +308,32 @@ test('a first snapshot load that fails still opens the stream, and its first til
   assert.equal(board.stream.lastId, 9);
   assert.equal(board.stream.lostEvents, 0);
 });
+
+test('an earlier reset load that fails first shows no message while the later one runs, and the later one sets the board', async () => {
+  const { doc, board, reloads, reset } = await boardWithHeldReloads();
+  const first = reset();
+  const second = reset();
+  reloads[0](reply(500, {}));
+  await first;
+  assert.equal(doc.byId.status.textContent, '');
+  assert.equal(board.stream.lastId, null);
+  reloads[1](snapshotOf(30, 'green'));
+  await second;
+  assert.equal(cellAt(doc, 1, 1).style.backgroundColor, 'green');
+  assert.equal(board.stream.lastId, 30);
+});
+
+test('an earlier reset load that succeeds first draws nothing, and a later one that fails shows the message', async () => {
+  const { doc, board, reloads, reset } = await boardWithHeldReloads();
+  const first = reset();
+  const second = reset();
+  reloads[0](snapshotOf(20, 'blue'));
+  await first;
+  assert.equal(paintedCells(doc).length, 0);
+  assert.equal(board.stream.lastId, null);
+  reloads[1](reply(500, {}));
+  await second;
+  assert.equal(paintedCells(doc).length, 0);
+  assert.equal(board.stream.lastId, null);
+  assert.equal(doc.byId.status.textContent, 'Could not load the board. Reload the page.');
+});
