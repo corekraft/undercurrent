@@ -12,6 +12,8 @@ import org.mockito.Mockito.mock
 
 private val POLL_INTERVAL: Duration = Duration.ofSeconds(1)
 
+private val HEARTBEAT_INTERVAL: Duration = Duration.ofSeconds(15)
+
 private const val HEARTBEAT: String = ": heartbeat\n\n"
 
 private fun resetFrame(seq: Long): String =
@@ -62,14 +64,14 @@ class EventStreamResetTest :
                 val clock = ResetTestClock()
                 val sent = mutableListOf<String>()
 
-                EventStream(kept.repository, POLL_INTERVAL, clock).serve(
+                EventStream(kept.repository, POLL_INTERVAL, HEARTBEAT_INTERVAL, clock).serve(
                     lastEventId = 50L,
                     isOpen = ONE_PASS(clock),
                 ) {
                     sent += it
                 }
 
-                sent shouldContainExactly listOf(resetFrame(102L), HEARTBEAT)
+                sent shouldContainExactly listOf(resetFrame(102L))
             }
 
             it("writes the reset with no id line and the newest kept seq as data, the cursor") {
@@ -77,7 +79,7 @@ class EventStreamResetTest :
                 val clock = ResetTestClock()
                 val sent = mutableListOf<String>()
 
-                EventStream(kept.repository, POLL_INTERVAL, clock).serve(
+                EventStream(kept.repository, POLL_INTERVAL, HEARTBEAT_INTERVAL, clock).serve(
                     lastEventId = 50L,
                     isOpen = ONE_PASS(clock),
                 ) {
@@ -97,7 +99,7 @@ class EventStreamResetTest :
                 val clock = ResetTestClock()
                 val sent = mutableListOf<String>()
 
-                EventStream(kept.repository, POLL_INTERVAL, clock).serve(
+                EventStream(kept.repository, POLL_INTERVAL, HEARTBEAT_INTERVAL, clock).serve(
                     lastEventId = 50L,
                     isOpen = ONE_PASS(clock),
                 ) { frame ->
@@ -115,7 +117,7 @@ class EventStreamResetTest :
                 }
                 val sent = mutableListOf<String>()
 
-                EventStream(kept.repository, POLL_INTERVAL, clock).serve(
+                EventStream(kept.repository, POLL_INTERVAL, HEARTBEAT_INTERVAL, clock).serve(
                     lastEventId = 50L,
                     isOpen = { clock.waits.size < 2 },
                 ) {
@@ -130,7 +132,7 @@ class EventStreamResetTest :
                 val clock = ResetTestClock()
                 val sent = mutableListOf<String>()
 
-                EventStream(kept.repository, POLL_INTERVAL, clock).serve(
+                EventStream(kept.repository, POLL_INTERVAL, HEARTBEAT_INTERVAL, clock).serve(
                     lastEventId = 99L,
                     isOpen = ONE_PASS(clock),
                 ) {
@@ -146,15 +148,14 @@ class EventStreamResetTest :
                 val clock = ResetTestClock()
                 val sent = mutableListOf<String>()
 
-                EventStream(kept.repository, POLL_INTERVAL, clock).serve(
+                EventStream(kept.repository, POLL_INTERVAL, HEARTBEAT_INTERVAL, clock).serve(
                     lastEventId = 50L,
                     isOpen = ONE_PASS(clock),
                 ) {
                     sent += it
                 }
 
-                sent shouldContainExactly listOf(HEARTBEAT)
-                eventFrames(sent).shouldBeEmpty()
+                sent.shouldBeEmpty()
             }
         }
     })

@@ -10,4 +10,9 @@ class EventSettingsConfiguration {
     fun eventSettings(environment: Environment): EventSettings = EventSettings.from {
         environment.getProperty(it)
     }
+
+    @Bean
+    fun heartbeatSettings(environment: Environment): HeartbeatSettings = HeartbeatSettings.from {
+        environment.getProperty(it)
+    }
 }

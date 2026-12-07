@@ -15,6 +15,7 @@ object SystemStreamClock : StreamClock {
 class EventStream(
     private val repository: EventRepository,
     private val pollInterval: Duration,
+    private val heartbeatInterval: Duration,
     private val clock: StreamClock,
 ) {
     fun serve(
@@ -24,16 +25,21 @@ class EventStream(
     ) {
         if (!isOpen()) return
         var cursor = resumeCursor(lastEventId, send)
+        var sinceWrite = Duration.ZERO
         while (isOpen()) {
             val events = repository.readAfter(cursor)
-            if (events.isEmpty()) {
-                send(HEARTBEAT_FRAME)
-            }
             for (event in events) {
                 send(frameOf(event))
                 cursor = event.seq
             }
-            clock.sleep(pollInterval)
+            if (events.isNotEmpty()) sinceWrite = Duration.ZERO
+            val wait = minOf(pollInterval, heartbeatInterval.minus(sinceWrite))
+            clock.sleep(wait)
+            sinceWrite = sinceWrite.plus(wait)
+            if (sinceWrite >= heartbeatInterval) {
+                send(HEARTBEAT_FRAME)
+                sinceWrite = Duration.ZERO
+            }
         }
     }
 
