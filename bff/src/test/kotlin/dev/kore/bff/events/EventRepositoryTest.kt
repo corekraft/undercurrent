@@ -1,31 +1,31 @@
 package dev.kore.bff.events
 
-import com.zaxxer.hikari.HikariDataSource
+import dev.kore.bff.CountingPool
 import dev.kore.bff.PostgresForTests
 import dev.kore.bff.TestDatabase
+import dev.kore.bff.borrowingOneConnection
+import dev.kore.bff.withPool
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
+import java.sql.Connection
 import java.sql.DriverManager
 import java.sql.SQLException
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
+import org.jdbi.v3.core.Jdbi
+import org.jdbi.v3.core.statement.UnableToExecuteStatementException
+import org.postgresql.PGConnection
 
 private fun <T> withRepository(
     database: TestDatabase,
     block: (EventRepository) -> T,
-): T =
-    HikariDataSource()
-        .apply {
-            jdbcUrl = database.url
-            username = database.username
-            password = database.password
-        }
-        .use { block(EventRepository(it)) }
+): T = withPool(database) { pool -> block(EventRepository(Jdbi.create(pool))) }
 
 private fun execute(
     database: TestDatabase,
@@ -35,6 +35,11 @@ private fun execute(
         ->
         connection.createStatement().use { it.execute(sql) }
     }
+}
+
+private fun Connection.notificationsAfterQuery(): List<String> {
+    createStatement().use { it.execute("SELECT 1") }
+    return unwrap(PGConnection::class.java).notifications.orEmpty().map { it.parameter }
 }
 
 private const val REFUSE_DELETE_FUNCTION =
@@ -79,8 +84,42 @@ class EventRepositoryTest :
                         "CREATE TRIGGER refuse_delete BEFORE DELETE ON events " +
                             "FOR EACH ROW EXECUTE FUNCTION refuse_delete()",
                     )
-                    shouldThrow<SQLException> { repository.append("tick", """{"n": 3}""", 2) }
+                    val failure =
+                        shouldThrow<UnableToExecuteStatementException> {
+                            repository.append("tick", """{"n": 3}""", 2)
+                        }
+                    failure.cause.shouldBeInstanceOf<SQLException>()
                     repository.readAfter(0).map { it.seq } shouldContainExactly listOf(1L, 2L)
+                }
+            }
+
+            it("sends no notification for an append whose delete fails") {
+                val database = PostgresForTests.migratedDatabase()
+                withRepository(database) { repository ->
+                    DriverManager.getConnection(database.url, database.username, database.password)
+                        .use { listener ->
+                            listener.createStatement().use { it.execute("LISTEN events") }
+                            repeat(2) { repository.append("tick", """{"n": $it}""", 2) }
+                            listener.notificationsAfterQuery() shouldContainExactly listOf("1", "2")
+                            execute(database, REFUSE_DELETE_FUNCTION)
+                            execute(
+                                database,
+                                "CREATE TRIGGER refuse_delete BEFORE DELETE ON events " +
+                                    "FOR EACH ROW EXECUTE FUNCTION refuse_delete()",
+                            )
+                            shouldThrow<UnableToExecuteStatementException> {
+                                repository.append("tick", """{"n": 3}""", 2)
+                            }
+                            listener.notificationsAfterQuery().shouldBeEmpty()
+                        }
+                }
+            }
+
+            it("borrows one pool connection and returns it") {
+                withPool(PostgresForTests.migratedDatabase()) { pool ->
+                    val counting = CountingPool(pool)
+                    val repository = EventRepository(Jdbi.create(counting))
+                    counting.borrowingOneConnection { repository.append("tick", "{}", 10) }
                 }
             }
 
@@ -118,6 +157,15 @@ class EventRepositoryTest :
         }
 
         describe("readAfter") {
+            it("borrows one pool connection and returns it") {
+                withPool(PostgresForTests.migratedDatabase()) { pool ->
+                    val counting = CountingPool(pool)
+                    val repository = EventRepository(Jdbi.create(counting))
+                    repository.append("tick", "{}", 10)
+                    counting.borrowingOneConnection { repository.readAfter(0) }
+                }
+            }
+
             it(
                 "returns the events above the given seq, in seq order, with their kind and payload"
             ) {
@@ -140,6 +188,14 @@ class EventRepositoryTest :
         }
 
         describe("oldestSeq") {
+            it("borrows one pool connection and returns it") {
+                withPool(PostgresForTests.migratedDatabase()) { pool ->
+                    val counting = CountingPool(pool)
+                    val repository = EventRepository(Jdbi.create(counting))
+                    counting.borrowingOneConnection { repository.oldestSeq() }
+                }
+            }
+
             it("returns null for an empty table") {
                 withRepository(PostgresForTests.migratedDatabase()) { repository ->
                     repository.oldestSeq() shouldBe null
@@ -155,6 +211,14 @@ class EventRepositoryTest :
         }
 
         describe("maxSeq") {
+            it("borrows one pool connection and returns it") {
+                withPool(PostgresForTests.migratedDatabase()) { pool ->
+                    val counting = CountingPool(pool)
+                    val repository = EventRepository(Jdbi.create(counting))
+                    counting.borrowingOneConnection { repository.maxSeq() }
+                }
+            }
+
             it("returns 0 for an empty table") {
                 withRepository(PostgresForTests.migratedDatabase()) { repository ->
                     repository.maxSeq() shouldBe 0L
@@ -165,6 +229,33 @@ class EventRepositoryTest :
                 withRepository(PostgresForTests.migratedDatabase()) { repository ->
                     repeat(3) { repository.append("tick", "{}", 2) }
                     repository.maxSeq() shouldBe 3L
+                }
+            }
+        }
+
+        describe("the events table check at startup") {
+            it("names the events table and the migrate command when the table is missing") {
+                withRepository(PostgresForTests.emptyDatabase()) { repository ->
+                    val failure =
+                        shouldThrow<IllegalStateException> { repository.checkEventsTable() }
+                    failure.message shouldBe
+                        "the events table is missing or unreadable in the event database: " +
+                            "${failure.cause?.message}; run the migrate command against it before the app starts"
+                    failure.cause.shouldBeInstanceOf<SQLException>()
+                }
+            }
+
+            it("passes when the events table exists") {
+                withRepository(PostgresForTests.migratedDatabase()) { repository ->
+                    repository.checkEventsTable()
+                }
+            }
+
+            it("borrows one pool connection and returns it") {
+                withPool(PostgresForTests.migratedDatabase()) { pool ->
+                    val counting = CountingPool(pool)
+                    val repository = EventRepository(Jdbi.create(counting))
+                    counting.borrowingOneConnection { repository.checkEventsTable() }
                 }
             }
         }
