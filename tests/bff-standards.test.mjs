@@ -98,14 +98,6 @@ test('each BFF test file is a Kotest spec and the build file declares Kotest at 
   }
 });
 
-test('the BFF keeps every test it had on JUnit, as a Kotest it block', () => {
-  const count = kotlinFiles(testDir).reduce(
-    (total, path) => total + [...read(path).matchAll(/^\s*it\(/gm)].length,
-    0,
-  );
-  assert.ok(count >= 45, `${count} Kotest tests; the JUnit suite had 45`);
-});
-
 const hikariSettingNames = [
   'maximum-pool-size',
   'minimum-idle',

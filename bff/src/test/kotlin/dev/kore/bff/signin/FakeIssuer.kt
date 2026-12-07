@@ -18,6 +18,8 @@ import java.util.concurrent.Executors
 
 internal object FakeIssuer {
     const val SUBJECT = "probe-subject"
+    const val ACCESS_TOKEN = "test-only-access-token"
+    const val REFRESH_TOKEN = "test-only-refresh-token"
     private const val LIFETIME_SECONDS = 300L
 
     private val key: RSAKey = RSAKeyGenerator(2048).keyID("fake-issuer").generate()
@@ -47,7 +49,7 @@ internal object FakeIssuer {
             .removePrefix("code=")
 
     private fun tokens(nonce: String): String =
-        """{"access_token":"test-only-access-token","refresh_token":"test-only-refresh-token",""" +
+        """{"access_token":"$ACCESS_TOKEN","refresh_token":"$REFRESH_TOKEN",""" +
             """"token_type":"Bearer","expires_in":$LIFETIME_SECONDS,"id_token":"${idToken(nonce)}"}"""
 
     private fun idToken(nonce: String): String {

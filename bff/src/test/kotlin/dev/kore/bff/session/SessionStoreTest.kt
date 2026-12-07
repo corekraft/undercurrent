@@ -12,6 +12,8 @@ import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
 import java.net.URI
 import java.net.http.HttpResponse
@@ -45,6 +47,17 @@ private fun repository(context: ConfigurableApplicationContext) =
 
 private fun HttpResponse<String>.sessionCookie(): String =
     headers().allValues("Set-Cookie").single { it.startsWith("SESSION=") }.substringBefore(";")
+
+private fun storedSessionAttributes(context: ConfigurableApplicationContext): String =
+    context.getBean(DataSource::class.java).connection.use { connection ->
+        connection.createStatement().use { statement ->
+            statement.executeQuery("SELECT ATTRIBUTE_BYTES FROM SPRING_SESSION_ATTRIBUTES").use {
+                rows ->
+                generateSequence { if (rows.next()) rows.getBytes(1) else null }
+                    .joinToString("\n") { it.toString(Charsets.ISO_8859_1) }
+            }
+        }
+    }
 
 private fun expectTrue(
     condition: Boolean,
@@ -153,6 +166,10 @@ class SessionStoreOnTest :
                     .getBean(OAuth2AuthorizedClientService::class.java)
                     .loadAuthorizedClient<OAuth2AuthorizedClient>("golden-path", FakeIssuer.SUBJECT)
                     .shouldBeNull()
+                val stored = storedSessionAttributes(first)
+                stored shouldContain FakeIssuer.SUBJECT
+                stored shouldNotContain FakeIssuer.ACCESS_TOKEN
+                stored shouldNotContain FakeIssuer.REFRESH_TOKEN
             }
 
             it(
