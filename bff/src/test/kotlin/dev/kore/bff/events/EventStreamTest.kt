@@ -1,17 +1,25 @@
 package dev.kore.bff.events
 
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import java.io.IOException
 import java.time.Duration
 import java.time.Instant
 import org.mockito.ArgumentMatchers.anyLong
 import org.mockito.BDDMockito.given
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.never
+import org.mockito.Mockito.times
 import org.mockito.Mockito.verify
 
 private val POLL_INTERVAL: Duration = Duration.ofSeconds(1)
+
+private const val HEARTBEAT: String = ": heartbeat\n\n"
+
+private fun eventFrames(frames: List<String>): List<String> = frames.filter { it != HEARTBEAT }
 
 private class HeldEvents(seqs: List<Long> = emptyList()) {
     private val events = mutableListOf<Event>()
@@ -72,7 +80,7 @@ class EventStreamTest :
                 val clock = FakeClock { waitNumber ->
                     when (waitNumber) {
                         1 -> {
-                            sentBeforeFirstWaitEnded = sent.size
+                            sentBeforeFirstWaitEnded = eventFrames(sent).size
                             held.add(9L)
                         }
                     }
@@ -86,7 +94,7 @@ class EventStreamTest :
                 }
 
                 sentBeforeFirstWaitEnded shouldBe 0
-                sent.map(::idLine) shouldContainExactly listOf("id: 9")
+                eventFrames(sent).map(::idLine) shouldContainExactly listOf("id: 9")
             }
 
             it(
@@ -98,7 +106,7 @@ class EventStreamTest :
                 val clock = FakeClock { waitNumber ->
                     when (waitNumber) {
                         1 -> held.add(9L)
-                        2 -> sentBeforeSecondWait = sent.toList()
+                        2 -> sentBeforeSecondWait = eventFrames(sent)
                     }
                 }
 
@@ -144,6 +152,49 @@ class EventStreamTest :
                 ) {}
 
                 verify(held.repository, never()).readAfter(anyLong())
+            }
+        }
+
+        describe("the event stream on a poll with no event") {
+            it("writes a comment line, with no id, event or data, at each such poll") {
+                val held = HeldEvents()
+                val clock = FakeClock()
+                val sent = mutableListOf<String>()
+
+                EventStream(held.repository, POLL_INTERVAL, clock).serve(
+                    lastEventId = 0L,
+                    isOpen = { clock.waits.size < 2 },
+                ) {
+                    sent += it
+                }
+
+                sent shouldContainExactly listOf(HEARTBEAT, HEARTBEAT)
+                sent
+                    .flatMap { it.lines() }
+                    .filter { it.isNotEmpty() }
+                    .forEach { line ->
+                        line.startsWith(":") shouldBe true
+                    }
+            }
+
+            it("ends the stream when the write fails, and reads the table no more") {
+                val held = HeldEvents((1L..3L).toList())
+                val clock = FakeClock()
+                val failure = IOException("the client has gone")
+
+                val thrown =
+                    shouldThrow<IOException> {
+                        EventStream(held.repository, POLL_INTERVAL, clock).serve(
+                            lastEventId = 3L,
+                            isOpen = { clock.waits.size < 5 },
+                        ) {
+                            throw failure
+                        }
+                    }
+
+                thrown shouldBe failure
+                clock.waits.shouldBeEmpty()
+                verify(held.repository, times(1)).readAfter(anyLong())
             }
         }
     })

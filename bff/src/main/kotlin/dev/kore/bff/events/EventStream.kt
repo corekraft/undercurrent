@@ -24,7 +24,11 @@ class EventStream(
     ) {
         var cursor = lastEventId ?: repository.maxSeq()
         while (isOpen()) {
-            for (event in repository.readAfter(cursor)) {
+            val events = repository.readAfter(cursor)
+            if (events.isEmpty()) {
+                send(HEARTBEAT_FRAME)
+            }
+            for (event in events) {
                 send(frameOf(event))
                 cursor = event.seq
             }
@@ -32,6 +36,8 @@ class EventStream(
         }
     }
 }
+
+internal val HEARTBEAT_FRAME: String = listOf(": heartbeat", "", "").joinToString("\n")
 
 internal fun frameOf(event: Event): String =
     listOf("id: ${event.seq}", "event: ${event.kind}", "data: ${event.payload}", "", "")
