@@ -1,5 +1,6 @@
 package dev.kore.bff.session
 
+import com.zaxxer.hikari.HikariDataSource
 import dev.kore.bff.get
 import dev.kore.bff.signin.FakeIssuer
 import dev.kore.bff.startApp
@@ -119,6 +120,19 @@ class SessionStoreOnTest :
                     onOtherReplica.attributeNames.any { it.contains("AUTHORIZATION_REQUEST") },
                     onOtherReplica.attributeNames.toString(),
                 )
+            }
+
+            it(
+                "gives the session pool the size, minimum idle and timeouts that application.yaml sets"
+            ) {
+                val pool = first.getBean(DataSource::class.java) as HikariDataSource
+                pool.maximumPoolSize shouldBe 5
+                pool.minimumIdle shouldBe 1
+                pool.connectionTimeout shouldBe 30000L
+                pool.validationTimeout shouldBe 5000L
+                pool.idleTimeout shouldBe 600000L
+                pool.maxLifetime shouldBe 1800000L
+                pool.keepaliveTime shouldBe 300000L
             }
 
             it("sends a request with no session cookie to sign-in and never serves it") {

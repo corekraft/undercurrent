@@ -102,7 +102,52 @@ test('the BFF keeps every test it had on JUnit, as a Kotest it block', () => {
   assert.ok(count >= 45, `${count} Kotest tests; the JUnit suite had 45`);
 });
 
-const otherSpecStyles = /\b(FunSpec|StringSpec|WordSpec|BehaviorSpec|FreeSpec|ShouldSpec|ExpectSpec|FeatureSpec|AnnotationSpec|FunSpec)\b/;
+const hikariSettingNames = [
+  'maximum-pool-size',
+  'minimum-idle',
+  'connection-timeout',
+  'validation-timeout',
+  'idle-timeout',
+  'max-lifetime',
+  'keepalive-time',
+];
+
+function hikariBlock() {
+  const lines = read(join(mainDir, 'resources', 'application.yaml')).split('\n');
+  const spring = lines.indexOf('spring:');
+  const datasource = lines.indexOf('  datasource:', spring);
+  const hikari = lines.indexOf('    hikari:', datasource);
+  const values = {};
+  if (spring < 0 || datasource < 0 || hikari < 0) return values;
+  for (const line of lines.slice(hikari + 1)) {
+    if (line.trim() === '') continue;
+    if (!line.startsWith('      ')) break;
+    const [key, value] = line.trim().split(/:\s*/);
+    values[key] = value;
+  }
+  return values;
+}
+
+test('application.yaml sets the session-store pool size, minimum idle and times under spring.datasource.hikari', () => {
+  const values = hikariBlock();
+  for (const name of hikariSettingNames) {
+    assert.match(values[name] ?? '', /^\d+$/, `spring.datasource.hikari.${name} is missing or not a whole number of milliseconds`);
+  }
+});
+
+test('the session-store data source reads its pool settings from spring.datasource.hikari, not from code', () => {
+  const bindings = kotlinFiles(mainDir).filter((path) =>
+    /ConfigurationProperties\(\s*(prefix\s*=\s*)?"spring\.datasource\.hikari"/.test(read(path)),
+  );
+  assert.equal(bindings.length, 1, 'no class binds spring.datasource.hikari');
+  for (const path of kotlinFiles(mainDir)) {
+    for (const setter of ['maximumPoolSize', 'minimumIdle', 'connectionTimeout', 'validationTimeout', 'idleTimeout', 'maxLifetime', 'keepaliveTime']) {
+      assert.doesNotMatch(read(path), new RegExp(`\\b${setter}\\s*=\\s*\\d`), `${path} sets ${setter} in code`);
+    }
+  }
+});
+
+const otherSpecStyles =/\b(FunSpec|StringSpec|WordSpec|BehaviorSpec|FreeSpec|ShouldSpec|ExpectSpec|FeatureSpec|AnnotationSpec|FunSpec)\b/;
 
 test('each BFF Kotest class is a DescribeSpec, built from describe and it blocks, and no other spec style', () => {
   for (const path of kotlinFiles(testDir).filter((path) => /Test\.kt$/.test(path))) {
