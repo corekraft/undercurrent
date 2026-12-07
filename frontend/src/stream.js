@@ -9,6 +9,7 @@ export function openStream({
 }) {
   const state = { lastId, highest: lastId ?? 0, lostEvents: 0 };
   const source = new EventSourceFn(url);
+  let resets = 0;
 
   function noteId(raw) {
     if (!raw) return;
@@ -23,7 +24,7 @@ export function openStream({
 
   source.addEventListener('tile', (event) => {
     noteId(event.lastEventId);
-    onTile(JSON.parse(event.data));
+    onTile(JSON.parse(event.data), Number(event.lastEventId));
   });
 
   source.addEventListener('platform', (event) => {
@@ -31,8 +32,13 @@ export function openStream({
   });
 
   source.addEventListener('reset', async () => {
+    resets += 1;
+    const reset = resets;
     state.lastId = null;
-    state.lastId = await onReset();
+    const seq = await onReset();
+    if (reset !== resets || seq === null) return;
+    state.highest = Math.max(seq, state.highest);
+    state.lastId = state.highest;
   });
 
   return {

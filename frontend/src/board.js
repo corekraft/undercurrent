@@ -15,7 +15,7 @@ export async function start(
   const seq = await board.load();
   const stream = openStream({
     EventSourceFn,
-    onTile: board.draw,
+    onTile: board.receive,
     onReset: board.load,
     lastId: seq,
   });
@@ -28,6 +28,8 @@ function createBoard(doc, fetchFn) {
   const color = doc.getElementById('color');
   const cells = [];
   const state = { seq: 0 };
+  const streamed = new Map();
+  let loads = 0;
 
   root.style.gridTemplateColumns = `repeat(${BOARD_SIZE}, 1.5rem)`;
   for (let y = 0; y < BOARD_SIZE; y += 1) {
@@ -52,21 +54,33 @@ function createBoard(doc, fetchFn) {
     cells[tile.y * BOARD_SIZE + tile.x].style.backgroundColor = tile.color;
   }
 
+  function receive(tile, seq) {
+    streamed.set(`${tile.x},${tile.y}`, { tile, seq });
+    draw(tile);
+  }
+
+  function refuse(attempt) {
+    if (attempt === loads) say(LOAD_FAILED);
+    return null;
+  }
+
   async function load() {
+    loads += 1;
+    const mine = loads;
     try {
       const response = await fetchFn(TILES_PATH);
-      if (!response.ok) {
-        say(LOAD_FAILED);
-        return null;
-      }
+      if (!response.ok) return refuse(mine);
       const snapshot = await response.json();
+      if (mine !== loads) return null;
       state.seq = snapshot.seq;
       snapshot.tiles.forEach((tile) => draw(tile));
+      streamed.forEach(({ tile, seq }) => {
+        if (seq > snapshot.seq) draw(tile);
+      });
       say('');
       return snapshot.seq;
     } catch {
-      say(LOAD_FAILED);
-      return null;
+      return refuse(mine);
     }
   }
 
@@ -89,5 +103,5 @@ function createBoard(doc, fetchFn) {
     }
   }
 
-  return { state, load, place, draw };
+  return { state, load, place, receive };
 }

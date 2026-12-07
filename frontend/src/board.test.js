@@ -208,3 +208,103 @@ test('a reset whose snapshot the server refuses shows the reload message', async
   await streams.sources[0].dispatch('reset', { data: '{"seq": 9}' });
   assert.equal(doc.byId.status.textContent, 'Could not load the board. Reload the page.');
 });
+
+async function boardWithHeldReloads() {
+  const doc = fakeDocument();
+  const streams = fakeEventSource();
+  const reloads = [];
+  const { fetchFn, calls } = fakeFetch(() => {
+    if (calls.length === 1) return reply(200, { seq: 5, tiles: [] });
+    return new Promise((resolve) => {
+      reloads.push(resolve);
+    });
+  });
+  const board = await start(doc, fetchFn, streams.EventSourceFn);
+  const source = streams.sources[0];
+  const reset = () => source.dispatch('reset', { data: '{"seq": 9}' });
+  const tile = (id, color) =>
+    source.dispatch('tile', { data: JSON.stringify({ x: 1, y: 1, color }), id });
+  return { doc, board, reloads, reset, tile };
+}
+
+function snapshotOf(seq, color) {
+  return reply(200, { seq, tiles: [{ x: 1, y: 1, color }] });
+}
+
+test('a newer tile that arrives while the reset load runs stays drawn over the older snapshot', async () => {
+  const { doc, reloads, reset, tile } = await boardWithHeldReloads();
+  const loading = reset();
+  await tile('11', 'blue');
+  await tile('12', 'red');
+  reloads[0](snapshotOf(10, 'green'));
+  await loading;
+  assert.equal(cellAt(doc, 1, 1).style.backgroundColor, 'red');
+});
+
+test('a tile the snapshot already covers does not paint over the snapshot', async () => {
+  const { doc, reloads, reset, tile } = await boardWithHeldReloads();
+  const loading = reset();
+  await tile('10', 'blue');
+  reloads[0](snapshotOf(10, 'green'));
+  await loading;
+  assert.equal(cellAt(doc, 1, 1).style.backgroundColor, 'green');
+});
+
+test('a tile that arrives while a failing reset load runs stays drawn', async () => {
+  const { doc, reloads, reset, tile } = await boardWithHeldReloads();
+  const loading = reset();
+  await tile('11', 'blue');
+  reloads[0](reply(500, {}));
+  await loading;
+  assert.equal(cellAt(doc, 1, 1).style.backgroundColor, 'blue');
+  assert.equal(doc.byId.status.textContent, 'Could not load the board. Reload the page.');
+});
+
+test('the snapshot of an earlier reset that returns last does not paint over the later one', async () => {
+  const { doc, board, reloads, reset } = await boardWithHeldReloads();
+  const first = reset();
+  const second = reset();
+  reloads[1](snapshotOf(30, 'green'));
+  await second;
+  reloads[0](snapshotOf(20, 'blue'));
+  await first;
+  assert.equal(cellAt(doc, 1, 1).style.backgroundColor, 'green');
+  assert.equal(board.state.seq, 30);
+  assert.equal(board.stream.lastId, 30);
+});
+
+test('an earlier reset load that fails after a later one succeeded shows no failure message', async () => {
+  const { doc, reloads, reset } = await boardWithHeldReloads();
+  const first = reset();
+  const second = reset();
+  reloads[1](snapshotOf(30, 'green'));
+  await second;
+  reloads[0](reply(500, {}));
+  await first;
+  assert.equal(doc.byId.status.textContent, '');
+});
+
+test('an earlier reset load that succeeds after a later one failed draws nothing and keeps the failure message', async () => {
+  const { doc, board, reloads, reset } = await boardWithHeldReloads();
+  const first = reset();
+  const second = reset();
+  reloads[1](reply(500, {}));
+  await second;
+  reloads[0](snapshotOf(20, 'blue'));
+  await first;
+  assert.equal(paintedCells(doc).length, 0);
+  assert.equal(board.state.seq, 5);
+  assert.equal(doc.byId.status.textContent, 'Could not load the board. Reload the page.');
+});
+
+test('a first snapshot load that fails still opens the stream, and its first tile draws and counts nothing', async () => {
+  const doc = fakeDocument();
+  const streams = fakeEventSource();
+  const { fetchFn } = fakeFetch(() => reply(500, {}));
+  const board = await start(doc, fetchFn, streams.EventSourceFn);
+  assert.equal(streams.sources.length, 1);
+  await streams.sources[0].dispatch('tile', { data: '{"x":1,"y":1,"color":"red"}', id: '9' });
+  assert.equal(cellAt(doc, 1, 1).style.backgroundColor, 'red');
+  assert.equal(board.stream.lastId, 9);
+  assert.equal(board.stream.lostEvents, 0);
+});
