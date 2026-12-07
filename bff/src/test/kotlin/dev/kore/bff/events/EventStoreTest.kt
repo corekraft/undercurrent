@@ -44,6 +44,16 @@ class EventStoreTest :
                 }
             }
 
+            it("gives the app no event stream controller when no database URL is set") {
+                val context = startApp()
+                try {
+                    context.getBeansOfType(EventStreamController::class.java).isEmpty() shouldBe
+                        true
+                } finally {
+                    context.close()
+                }
+            }
+
             it(
                 "refuses to start when the events table is missing, naming the events table and the migrate command"
             ) {
