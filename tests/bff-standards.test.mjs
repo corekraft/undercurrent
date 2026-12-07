@@ -225,11 +225,23 @@ test('the migrations create every table, column and index of the Spring Session 
   }
 });
 
-test('the second migration creates its indexes concurrently and outside a transaction', () => {
+test('the second migration creates its indexes concurrently', () => {
   const second = migrationFiles()[1];
   const sql = read(join(migrationsDir, second));
-  assert.match(sql, /-- flyway:executeInTransaction=false/);
   assert.match(sql, /CREATE INDEX CONCURRENTLY IF NOT EXISTS/);
+});
+
+test('no migration file carries a comment', () => {
+  for (const name of migrationFiles()) {
+    assert.doesNotMatch(read(join(migrationsDir, name)), /--|\/\*/, `${name} has a comment`);
+  }
+});
+
+test('the migrate command sets the timeouts, allows no mixed migration and takes no transactional lock', () => {
+  const migrate = read(join(mainDir, 'kotlin', 'dev', 'kore', 'bff', 'migration', 'Migrate.kt'));
+  assert.ok(migrate.includes(`.initSql("SET lock_timeout = '5s'; SET statement_timeout = '60s'")`), 'no initSql timeouts');
+  assert.doesNotMatch(migrate, /flyway\.mixed|\.mixed\(/, 'mixed migrations are allowed');
+  assert.match(migrate, /"flyway\.postgresql\.transactional\.lock" to "false"/);
 });
 
 test('the Kotlin code holds no table DDL, and SessionSchema is gone', () => {
@@ -244,6 +256,16 @@ test('scripts/check.sh and scripts/full.sh lint each migration with squawk at th
     const text = read(join(appDir, 'scripts', script));
     assert.ok(text.includes(`squawk-cli@${versions.squawk}`), `${script} does not pin squawk to ${versions.squawk}`);
     assert.match(text, /migrations\/\*\.sql/, `${script} does not lint each migration`);
+  }
+});
+
+test('squawk skips the timeout rule for each migration and the column type rules for the first one only', () => {
+  const columnTypes = 'ban-char-field,prefer-bigint-over-int,prefer-text-field';
+  for (const script of ['check.sh', 'full.sh']) {
+    const text = read(join(appDir, 'scripts', script));
+    const excluded = [...text.matchAll(/squawk-cli@\S+(?: --exclude (\S+))? "\$migration"/g)].map((match) => match[1]);
+    assert.deepEqual(excluded, [`require-timeout-settings,${columnTypes}`, 'require-timeout-settings'], script);
+    assert.match(text, new RegExp(`migrations/V1__create_session_tables\\.sql\\)\\s+npx \\S+ \\S+ --exclude require-timeout-settings,${columnTypes} `), script);
   }
 });
 

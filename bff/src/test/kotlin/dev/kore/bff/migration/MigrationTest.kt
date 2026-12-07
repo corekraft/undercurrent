@@ -7,14 +7,20 @@ import dev.kore.bff.startApp
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import java.io.File
 import java.sql.DriverManager
+import java.sql.SQLException
 import java.util.concurrent.Callable
 import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import org.springframework.core.io.ClassPathResource
+
+private const val LOCK_NOT_AVAILABLE = "55P03"
 
 private fun tableCount(
     database: TestDatabase,
@@ -107,6 +113,31 @@ class MigrationTest :
                 tableCount(database, "spring_session", "spring_session_attributes") shouldBe 2
             }
 
+            it("gives up with a lock timeout when another transaction holds a table it creates") {
+                val database = PostgresForTests.emptyDatabase()
+                val pool = Executors.newSingleThreadExecutor()
+                try {
+                    DriverManager.getConnection(database.url, database.username, database.password)
+                        .use { holder ->
+                            holder.autoCommit = false
+                            holder.createStatement().use {
+                                it.executeUpdate("CREATE TABLE SPRING_SESSION (x int)")
+                            }
+                            val run = pool.submit(Callable { migrateWith(database) })
+
+                            val failure =
+                                shouldThrow<ExecutionException> { run.get(30, TimeUnit.SECONDS) }
+
+                            generateSequence(failure.cause) { it.cause }
+                                .filterIsInstance<SQLException>()
+                                .map { it.sqlState }
+                                .toList() shouldContain LOCK_NOT_AVAILABLE
+                        }
+                } finally {
+                    pool.shutdown()
+                }
+            }
+
             it("records its history in schema_migrations and not in Flyway's default table") {
                 val database = PostgresForTests.migratedDatabase()
                 scalar(database, "SELECT COUNT(*) FROM schema_migrations WHERE success") shouldBe 2
@@ -177,15 +208,24 @@ class MigrationTest :
                 columns.forEach { ours shouldContainWithClue it }
             }
 
-            it("creates the second migration's indexes concurrently and outside a transaction") {
+            it("creates the second migration's indexes concurrently, opening no transaction") {
                 val sql = File("../migrations/V2__create_session_indexes.sql").readText()
                 sql shouldNotContain "BEGIN;"
-                withClue("the second migration must not run in a transaction") {
-                    sql.contains("-- flyway:executeInTransaction=false") shouldBe true
-                }
                 withClue("the second migration must build its indexes concurrently") {
                     sql.contains("CREATE INDEX CONCURRENTLY IF NOT EXISTS") shouldBe true
                 }
+            }
+
+            it("hold no SET statement, so kore classes each one as an expand migration") {
+                val statements =
+                    Regex(
+                        """(^|;)\s*SET\b""",
+                        setOf(RegexOption.IGNORE_CASE, RegexOption.MULTILINE),
+                    )
+                File("../migrations")
+                    .listFiles { file -> file.name.endsWith(".sql") }!!
+                    .filter { statements.containsMatchIn(it.readText()) }
+                    .map { it.name } shouldBe emptyList()
             }
 
             it("names the missing PostgreSQL variable and never prints the password") {

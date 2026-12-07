@@ -8,12 +8,8 @@ fun migrate(settings: MigrationSettings) {
         .dataSource(settings.url, settings.username, settings.password())
         .locations("classpath:db/migration")
         .table("schema_migrations")
-        .configuration(
-            mapOf(
-                "flyway.postgresql.transactional.lock" to "false",
-                "flyway.mixed" to "true",
-            )
-        )
+        .initSql("SET lock_timeout = '5s'; SET statement_timeout = '60s'")
+        .configuration(mapOf("flyway.postgresql.transactional.lock" to "false"))
         .load()
         .migrate()
 }

@@ -1,7 +1,3 @@
-SET lock_timeout = '5s';
-
-SET statement_timeout = '60s';
-
 CREATE TABLE IF NOT EXISTS SPRING_SESSION (
     PRIMARY_ID CHAR(36) NOT NULL,
     SESSION_ID CHAR(36) NOT NULL,
