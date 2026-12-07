@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -13,6 +13,7 @@ const fullWorkflowPath = join(root, '.github', 'workflows', 'full.yml');
 const fullScriptPath = join(root, 'scripts', 'full.sh');
 
 const pinnedCheckout = 'actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1';
+const pinnedSetupJava = 'actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880';
 
 function loadWorkflow() {
   return JSON.parse(readFileSync(workflowPath, 'utf8'));
@@ -53,6 +54,16 @@ function runScript(path, cwd) {
 
 function runCheck(cwd) {
   return runScript(scriptPath, cwd);
+}
+
+function scratchWithGradlew(t, exitCode) {
+  const dir = scratchDir(t, { 'bff/gradlew': `#!/bin/sh\necho "gradlew $*"\nexit ${exitCode}\n` });
+  chmodSync(join(dir, 'bff', 'gradlew'), 0o755);
+  return dir;
+}
+
+function jdkSetupIndex(steps) {
+  return steps.findIndex((step) => step.uses === pinnedSetupJava);
 }
 
 function fullGate() {
@@ -136,6 +147,16 @@ test('the check job sets up Node before it runs scripts/check.sh', () => {
   assert.ok(setupIndex >= 0 && runIndex > setupIndex, 'Node must be set up before scripts/check.sh runs');
 });
 
+test('the check job sets up JDK 25.0.2 from Temurin through setup-java before it runs scripts/check.sh', () => {
+  const steps = loadWorkflow().jobs.check.steps;
+  const setupIndex = jdkSetupIndex(steps);
+  const runIndex = steps.findIndex((step) => step.run === 'scripts/check.sh');
+  assert.ok(setupIndex >= 0, `no step uses ${pinnedSetupJava}`);
+  assert.equal(steps[setupIndex].with['java-version'], '25.0.2');
+  assert.equal(steps[setupIndex].with.distribution, 'temurin');
+  assert.ok(runIndex > setupIndex, 'JDK 25 must be set up before scripts/check.sh runs');
+});
+
 test('the check job runs scripts/check.sh and nothing else', () => {
   const runs = loadWorkflow().jobs.check.steps
     .filter((step) => typeof step.run === 'string')
@@ -168,7 +189,18 @@ test('check.sh exits 1 when a test under tests/ fails', (t) => {
   assert.equal(result.status, 1, result.stdout + result.stderr);
 });
 
-test('check.sh does nothing for bff/ or frontend/ and exits 0 without printing no tests yet', (t) => {
+test('check.sh runs the BFF tests with the Gradle wrapper when bff/ exists, and passes when they pass', (t) => {
+  const result = runCheck(scratchWithGradlew(t, 0));
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /gradlew --no-daemon check/);
+});
+
+test('check.sh exits 1 when the BFF tests fail', (t) => {
+  const result = runCheck(scratchWithGradlew(t, 1));
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+});
+
+test('check.sh does nothing for frontend/ and exits 0 without printing no tests yet', (t) => {
   const result = runCheck(scratchDir(t, { 'frontend/.keep': '' }));
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(result.stdout, /no tests yet/);
@@ -227,6 +259,16 @@ test('the tests job sets the exact Node version 24.23.0 before it runs scripts/f
   assert.ok(runIndex > setupIndex, 'Node must be set up before scripts/full.sh runs');
 });
 
+test('the tests job sets up JDK 25.0.2 from Temurin through setup-java before it runs scripts/full.sh', () => {
+  const steps = loadFullWorkflow().jobs.tests.steps;
+  const setupIndex = jdkSetupIndex(steps);
+  const runIndex = steps.findIndex((step) => step.run === 'scripts/full.sh');
+  assert.ok(setupIndex >= 0, `no step uses ${pinnedSetupJava}`);
+  assert.equal(steps[setupIndex].with['java-version'], '25.0.2');
+  assert.equal(steps[setupIndex].with.distribution, 'temurin');
+  assert.ok(runIndex > setupIndex, 'JDK 25 must be set up before scripts/full.sh runs');
+});
+
 test('the tests job runs scripts/full.sh and nothing else', () => {
   const runs = loadFullWorkflow().jobs.tests.steps
     .filter((step) => typeof step.run === 'string')
@@ -274,5 +316,16 @@ test('full.sh runs the tests in tests/ and passes when they pass', (t) => {
 
 test('full.sh exits 1 when a test under tests/ fails', (t) => {
   const result = runScript(fullScriptPath, scratchDir(t, { 'tests/failing.test.mjs': failingTest }));
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+});
+
+test('full.sh runs the BFF tests with the Gradle wrapper when bff/ exists, and passes when they pass', (t) => {
+  const result = runScript(fullScriptPath, scratchWithGradlew(t, 0));
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.match(result.stdout, /gradlew --no-daemon check/);
+});
+
+test('full.sh exits 1 when the BFF tests fail', (t) => {
+  const result = runScript(fullScriptPath, scratchWithGradlew(t, 1));
   assert.equal(result.status, 1, result.stdout + result.stderr);
 });
