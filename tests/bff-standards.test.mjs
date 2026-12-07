@@ -178,6 +178,10 @@ test('the README records the detekt alpha pin and the condition to move to a sta
   assert.match(readme, /2\.0\.0 or later with no pre-release suffix/);
 });
 
+test('the README says the BFF keeps no access or refresh token after sign-in', () => {
+  assert.match(read(join(appDir, 'README.md')), /The BFF keeps no access or refresh token after sign-in\./);
+});
+
 const migrationsDir = join(appDir, 'migrations');
 
 function migrationFiles() {

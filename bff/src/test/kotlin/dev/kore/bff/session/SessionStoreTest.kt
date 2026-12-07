@@ -9,10 +9,12 @@ import dev.kore.bff.startApp
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import java.net.URI
+import java.net.http.HttpResponse
 import java.time.Duration
 import java.util.Base64
 import javax.sql.DataSource
@@ -20,6 +22,8 @@ import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.core.context.SecurityContextImpl
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClient
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository
 import org.springframework.session.Session
 import org.springframework.session.SessionRepository
@@ -38,6 +42,9 @@ private fun replica(database: TestDatabase): ConfigurableApplicationContext =
 @Suppress("UNCHECKED_CAST")
 private fun repository(context: ConfigurableApplicationContext) =
     context.getBean(SessionRepository::class.java) as SessionRepository<Session>
+
+private fun HttpResponse<String>.sessionCookie(): String =
+    headers().allValues("Set-Cookie").single { it.startsWith("SESSION=") }.substringBefore(";")
 
 private fun expectTrue(
     condition: Boolean,
@@ -121,6 +128,31 @@ class SessionStoreOnTest :
                     onOtherReplica.attributeNames.any { it.contains("AUTHORIZATION_REQUEST") },
                     onOtherReplica.attributeNames.toString(),
                 )
+            }
+
+            it(
+                "signs a user in on both replicas through a completed callback and keeps no access or refresh token"
+            ) {
+                val started = first.get("/oauth2/authorization/golden-path")
+                val query =
+                    URI.create(started.headers().firstValue("Location").get())
+                        .rawQuery
+                        .split("&")
+                        .associate { it.substringBefore("=") to it.substringAfter("=") }
+
+                val callback =
+                    first.get(
+                        "/login/oauth2/code/golden-path?code=${query["nonce"]}&state=${query["state"]}",
+                        started.sessionCookie(),
+                    )
+
+                callback.statusCode() shouldBe 302
+                URI.create(callback.headers().firstValue("Location").get()).path shouldBe "/"
+                second.get("/api/whoami", callback.sessionCookie()).statusCode() shouldBe 200
+                first
+                    .getBean(OAuth2AuthorizedClientService::class.java)
+                    .loadAuthorizedClient<OAuth2AuthorizedClient>("golden-path", FakeIssuer.SUBJECT)
+                    .shouldBeNull()
             }
 
             it(

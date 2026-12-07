@@ -1,13 +1,18 @@
 package dev.kore.bff.signin
 
+import jakarta.servlet.http.HttpServletRequest
+import jakarta.servlet.http.HttpServletResponse
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.core.env.Environment
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
+import org.springframework.security.core.Authentication
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClient
 import org.springframework.security.oauth2.client.registration.ClientRegistration
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository
 import org.springframework.security.oauth2.client.registration.ClientRegistrations
 import org.springframework.security.oauth2.client.registration.InMemoryClientRegistrationRepository
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository
 import org.springframework.security.web.SecurityFilterChain
 
 @Configuration(proxyBeanMethods = false)
@@ -35,6 +40,8 @@ class SecurityConfiguration {
                 )
             }
         }
+
+    @Bean fun authorizedClientRepository(): OAuth2AuthorizedClientRepository = NoAuthorizedClients
 
     @Bean
     fun filterChain(
@@ -69,5 +76,27 @@ class SecurityConfiguration {
 
     private object NoClientRegistrations : ClientRegistrationRepository {
         override fun findByRegistrationId(registrationId: String): ClientRegistration? = null
+    }
+
+    private object NoAuthorizedClients : OAuth2AuthorizedClientRepository {
+        override fun <T : OAuth2AuthorizedClient> loadAuthorizedClient(
+            clientRegistrationId: String,
+            principal: Authentication,
+            request: HttpServletRequest,
+        ): T? = null
+
+        override fun saveAuthorizedClient(
+            authorizedClient: OAuth2AuthorizedClient,
+            principal: Authentication,
+            request: HttpServletRequest,
+            response: HttpServletResponse,
+        ) = Unit
+
+        override fun removeAuthorizedClient(
+            clientRegistrationId: String,
+            principal: Authentication,
+            request: HttpServletRequest,
+            response: HttpServletResponse,
+        ) = Unit
     }
 }
