@@ -22,7 +22,8 @@ class EventStream(
         isOpen: () -> Boolean = { true },
         send: (String) -> Unit,
     ) {
-        var cursor = lastEventId ?: repository.maxSeq()
+        if (!isOpen()) return
+        var cursor = resumeCursor(lastEventId, send)
         while (isOpen()) {
             val events = repository.readAfter(cursor)
             if (events.isEmpty()) {
@@ -35,9 +36,29 @@ class EventStream(
             clock.sleep(pollInterval)
         }
     }
+
+    private fun resumeCursor(
+        lastEventId: Long?,
+        send: (String) -> Unit,
+    ): Long {
+        if (lastEventId != null && isBehindKept(lastEventId)) {
+            val newest = repository.maxSeq()
+            send(resetFrameOf(newest))
+            return newest
+        }
+        return lastEventId ?: repository.maxSeq()
+    }
+
+    private fun isBehindKept(lastEventId: Long): Boolean {
+        val oldest = repository.oldestSeq() ?: return false
+        return lastEventId < oldest - 1
+    }
 }
 
 internal val HEARTBEAT_FRAME: String = listOf(": heartbeat", "", "").joinToString("\n")
+
+internal fun resetFrameOf(seq: Long): String =
+    listOf("event: reset", """data: {"seq": $seq}""", "", "").joinToString("\n")
 
 internal fun frameOf(event: Event): String =
     listOf("id: ${event.seq}", "event: ${event.kind}", "data: ${event.payload}", "", "")
