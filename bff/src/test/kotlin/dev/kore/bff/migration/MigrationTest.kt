@@ -73,6 +73,15 @@ private fun rows(
         }
     }
 
+private fun createEventsTable(database: TestDatabase) {
+    DriverManager.getConnection(database.url, database.username, database.password).use { connection
+        ->
+        connection.createStatement().use { statement ->
+            statement.executeUpdate(File("../migrations/V3__create_events_table.sql").readText())
+        }
+    }
+}
+
 private fun migrationFiles(): List<File> =
     File("../migrations").listFiles { file -> file.name.endsWith(".sql") }!!.sortedBy { it.name }
 
@@ -199,6 +208,7 @@ class MigrationTest :
                 "makes the BFF refuse to start without the session tables, naming the migrate command"
             ) {
                 val database = PostgresForTests.emptyDatabase()
+                createEventsTable(database)
                 val error =
                     shouldThrow<Exception> {
                         startApp(

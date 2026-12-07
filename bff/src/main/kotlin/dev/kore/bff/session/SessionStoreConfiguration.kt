@@ -4,7 +4,6 @@ import com.zaxxer.hikari.HikariConfig
 import com.zaxxer.hikari.HikariDataSource
 import dev.kore.bff.signin.SigninEnabledCondition
 import javax.sql.DataSource
-import org.springframework.boot.context.properties.ConfigurationProperties
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Conditional
 import org.springframework.context.annotation.Configuration
@@ -18,10 +17,6 @@ class SessionStoreConfiguration {
         SessionStoreSettings.from {
             environment.getProperty(it)
         }
-
-    @Bean
-    @ConfigurationProperties("spring.datasource.hikari")
-    fun hikariSettings(): HikariConfig = HikariConfig()
 
     @Bean(destroyMethod = "close")
     fun dataSource(
