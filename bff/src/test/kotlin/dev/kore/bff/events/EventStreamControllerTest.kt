@@ -1,7 +1,6 @@
 package dev.kore.bff.events
 
 import io.kotest.core.spec.style.DescribeSpec
-import io.kotest.matchers.comparables.shouldBeLessThanOrEqualTo
 import io.kotest.matchers.shouldBe
 import jakarta.servlet.AsyncEvent
 import java.io.IOException
@@ -67,7 +66,7 @@ class EventStreamControllerTest :
 
                 stream.join(THREAD_END_TIMEOUT_MS)
                 stream.isAlive shouldBe false
-                idle.reads.get() shouldBeLessThanOrEqualTo readsAfterCompletion + 1
+                idle.reads.get() shouldBe readsAfterCompletion
             }
 
             it("ends its thread once the response errors, and reads the table no more after that") {
@@ -85,7 +84,7 @@ class EventStreamControllerTest :
 
                 stream.join(THREAD_END_TIMEOUT_MS)
                 stream.isAlive shouldBe false
-                idle.reads.get() shouldBeLessThanOrEqualTo readsAfterError + 1
+                idle.reads.get() shouldBe readsAfterError
             }
         }
     })
