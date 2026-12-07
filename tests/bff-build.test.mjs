@@ -42,3 +42,9 @@ test('the BFF Gradle wrapper pins Gradle 9.9.3 with a distribution SHA-256', () 
   assert.match(properties, /^distributionUrl=https\\:\/\/services\.gradle\.org\/distributions\/gradle-9\.9\.3-bin\.zip$/m);
   assert.match(properties, /^distributionSha256Sum=4f2135b741f272acc88c168a52202a0a63fceee0cd61ee753da79694cd2b1e4b$/m);
 });
+
+test('the BFF build file declares jdbi3-core at exactly 3.55.0 and no other org.jdbi artifact', () => {
+  const build = buildFile();
+  assert.ok(build.includes('implementation("org.jdbi:jdbi3-core:3.55.0")'), 'org.jdbi:jdbi3-core is not declared at 3.55.0');
+  assert.doesNotMatch(build, /org\.jdbi:(?!jdbi3-core:)/, 'a second org.jdbi artifact is declared');
+});
