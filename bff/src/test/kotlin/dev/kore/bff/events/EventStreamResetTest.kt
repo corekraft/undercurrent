@@ -14,14 +14,8 @@ private val POLL_INTERVAL: Duration = Duration.ofSeconds(1)
 
 private const val HEARTBEAT: String = ": heartbeat\n\n"
 
-private val RESET: String =
-    """
-    event: reset
-    data: {}
-
-
-    """
-        .trimIndent()
+private fun resetFrame(seq: Long): String =
+    listOf("event: reset", """data: {"seq": $seq}""", "", "").joinToString("\n")
 
 private class KeptEvents(seqs: List<Long>) {
     private val events = mutableListOf<Event>()
@@ -61,7 +55,9 @@ private val ONE_PASS: (ResetTestClock) -> () -> Boolean = { clock -> { clock.wai
 class EventStreamResetTest :
     DescribeSpec({
         describe("the event stream when Last-Event-ID is older than the kept events") {
-            it("sends one reset and no replay when the id is below the oldest kept id minus 1") {
+            it(
+                "sends one reset with the newest kept seq and no replay below the oldest kept id minus 1"
+            ) {
                 val kept = KeptEvents((100L..102L).toList())
                 val clock = ResetTestClock()
                 val sent = mutableListOf<String>()
@@ -73,10 +69,10 @@ class EventStreamResetTest :
                     sent += it
                 }
 
-                sent shouldContainExactly listOf(RESET, HEARTBEAT)
+                sent shouldContainExactly listOf(resetFrame(102L), HEARTBEAT)
             }
 
-            it("writes the reset frame with no id line, so the client keeps its last id") {
+            it("writes the reset with no id line and the newest kept seq as data, the cursor") {
                 val kept = KeptEvents((100L..102L).toList())
                 val clock = ResetTestClock()
                 val sent = mutableListOf<String>()
@@ -91,6 +87,25 @@ class EventStreamResetTest :
                 val reset = sent.filter { frame -> frame.contains("event: reset") }
                 reset.size shouldBe 1
                 reset.single().lines().none { line -> line.startsWith("id:") } shouldBe true
+                reset.single() shouldBe resetFrame(102L)
+            }
+
+            it(
+                "reads the newest seq before the reset, so an event written during it is still sent"
+            ) {
+                val kept = KeptEvents((100L..102L).toList())
+                val clock = ResetTestClock()
+                val sent = mutableListOf<String>()
+
+                EventStream(kept.repository, POLL_INTERVAL, clock).serve(
+                    lastEventId = 50L,
+                    isOpen = ONE_PASS(clock),
+                ) { frame ->
+                    sent += frame
+                    if (frame.startsWith("event: reset")) kept.add(103L)
+                }
+
+                eventFrames(sent) shouldContainExactly listOf(resetFrame(102L), expectedFrame(103L))
             }
 
             it("sends the events that appear after the reset, and none of the kept events") {
@@ -107,7 +122,7 @@ class EventStreamResetTest :
                     sent += it
                 }
 
-                eventFrames(sent) shouldContainExactly listOf(RESET, expectedFrame(103L))
+                eventFrames(sent) shouldContainExactly listOf(resetFrame(102L), expectedFrame(103L))
             }
 
             it("replays from the oldest kept id and sends no reset when the id is one below it") {

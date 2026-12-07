@@ -42,8 +42,9 @@ class EventStream(
         send: (String) -> Unit,
     ): Long {
         if (lastEventId != null && isBehindKept(lastEventId)) {
-            send(RESET_FRAME)
-            return repository.maxSeq()
+            val newest = repository.maxSeq()
+            send(resetFrameOf(newest))
+            return newest
         }
         return lastEventId ?: repository.maxSeq()
     }
@@ -56,7 +57,8 @@ class EventStream(
 
 internal val HEARTBEAT_FRAME: String = listOf(": heartbeat", "", "").joinToString("\n")
 
-internal val RESET_FRAME: String = listOf("event: reset", "data: {}", "", "").joinToString("\n")
+internal fun resetFrameOf(seq: Long): String =
+    listOf("event: reset", """data: {"seq": $seq}""", "", "").joinToString("\n")
 
 internal fun frameOf(event: Event): String =
     listOf("id: ${event.seq}", "event: ${event.kind}", "data: ${event.payload}", "", "")
