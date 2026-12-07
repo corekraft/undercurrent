@@ -25,6 +25,14 @@ function filesUnder(dir) {
   });
 }
 
+function inlineScripts(html) {
+  return [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map((match) => match[1]);
+}
+
+function importSpecifiers(code) {
+  return [...code.matchAll(/\bimport\b[^'"`;]*?(['"`])([^'"`]*)\1/g)].map((match) => match[2]);
+}
+
 test('the frontend folder holds the Dockerfile, the nginx file and the board page', () => {
   for (const path of [dockerfilePath, nginxPath, pagePath]) {
     assert.ok(existsSync(path), `${path} is missing`);
@@ -41,7 +49,7 @@ test('the nginx file declares no location block for /api, so the frontend server
   }
 });
 
-test('the board page names its title and heading, runs only inline module scripts, and fetches no outside resource', () => {
+test('the board page names its title and heading, its scripts are modules that import only local files and fetch only under /api, and it loads no outside resource', () => {
   const html = read(pagePath);
   assert.match(html, /^<!doctype html>/i);
   assert.ok(html.includes('<title>Undercurrent</title>'), 'the board page has no title');
@@ -57,6 +65,21 @@ test('the board page names its title and heading, runs only inline module script
   for (const tag of scriptTags) {
     assert.match(tag, /type="module"/, `a script is not a module: ${tag}`);
     assert.doesNotMatch(tag, /\bsrc\s*=/, `a script loads an outside file: ${tag}`);
+  }
+  for (const code of inlineScripts(html)) {
+    assert.doesNotMatch(
+      code,
+      /\bimport\s*\((?!\s*['"`])/,
+      'a script imports through a dynamic import that names no literal file',
+    );
+    for (const specifier of importSpecifiers(code)) {
+      assert.ok(specifier.startsWith('./'), `a script imports from outside ./: "${specifier}"`);
+    }
+    assert.doesNotMatch(
+      code,
+      /\bfetch\s*\((?!\s*['"`]\/api\/)/,
+      'a script fetches a path outside /api',
+    );
   }
 });
 
