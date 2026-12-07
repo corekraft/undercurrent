@@ -337,3 +337,162 @@ test('an earlier reset load that succeeds first draws nothing, and a later one t
   assert.equal(board.stream.lastId, null);
   assert.equal(doc.byId.status.textContent, 'Could not load the board. Reload the page.');
 });
+
+test('a tile the drawn snapshot covers that arrives after the load does not paint over it', async () => {
+  const { doc, reloads, reset, tile } = await boardWithHeldReloads();
+  const loading = reset();
+  reloads[0](snapshotOf(20, 'blue'));
+  await loading;
+  await tile('19', 'red');
+  assert.equal(cellAt(doc, 1, 1).style.backgroundColor, 'blue');
+});
+
+test('a tile with no id, from a stream that has seen no id, is drawn over a loaded snapshot', async () => {
+  const { doc, reloads, reset, tile } = await boardWithHeldReloads();
+  const loading = reset();
+  reloads[0](snapshotOf(20, 'blue'));
+  await loading;
+  await tile(undefined, 'red');
+  assert.equal(cellAt(doc, 1, 1).style.backgroundColor, 'red');
+});
+
+async function boardAfterReload(snapshot) {
+  const held = await boardWithHeldReloads();
+  const loading = held.reset();
+  held.reloads[0](snapshot);
+  await loading;
+  return held;
+}
+
+const cellColor = (doc) => cellAt(doc, 1, 1).style.backgroundColor;
+
+test('after a load, a tile whose id is the snapshot seq is not drawn and one with the next id is', async () => {
+  const { doc, tile } = await boardAfterReload(snapshotOf(20, 'blue'));
+  await tile('20', 'red');
+  assert.equal(cellColor(doc), 'blue');
+  await tile('21', 'green');
+  assert.equal(cellColor(doc), 'green');
+});
+
+test('a covered tile that arrives late does not displace the newer tile kept for the next load', async () => {
+  const { doc, reloads, reset, tile } = await boardAfterReload(snapshotOf(20, 'blue'));
+  await tile('21', 'green');
+  await tile('19', 'red');
+  const loading = reset();
+  reloads[1](snapshotOf(20, 'blue'));
+  await loading;
+  assert.equal(cellColor(doc), 'green');
+});
+
+test('a tile that arrived before a load is drawn over a snapshot older than it and under one that covers it', async () => {
+  const { doc, reloads, reset, tile } = await boardWithHeldReloads();
+  await tile('11', 'red');
+  const older = reset();
+  reloads[0](snapshotOf(10, 'green'));
+  await older;
+  assert.equal(cellColor(doc), 'red');
+  const covering = reset();
+  reloads[1](snapshotOf(11, 'blue'));
+  await covering;
+  assert.equal(cellColor(doc), 'blue');
+});
+
+test('a tile that arrived before a load that fails stays drawn', async () => {
+  const { doc, reloads, reset, tile } = await boardWithHeldReloads();
+  await tile('11', 'red');
+  const loading = reset();
+  reloads[0](reply(500, {}));
+  await loading;
+  assert.equal(cellColor(doc), 'red');
+});
+
+test('while a later load runs, a tile that the drawn snapshot covers does not paint over it', async () => {
+  const { doc, reloads, reset, tile } = await boardAfterReload(snapshotOf(20, 'blue'));
+  const loading = reset();
+  await tile('19', 'red');
+  assert.equal(cellColor(doc), 'blue');
+  reloads[1](snapshotOf(30, 'green'));
+  await loading;
+  assert.equal(cellColor(doc), 'green');
+});
+
+test('after a failed load, a tile that the last good snapshot covers is not drawn and a newer one is', async () => {
+  const { doc, reloads, reset, tile } = await boardAfterReload(snapshotOf(20, 'blue'));
+  const loading = reset();
+  reloads[1](reply(500, {}));
+  await loading;
+  await tile('19', 'red');
+  assert.equal(cellColor(doc), 'blue');
+  await tile('21', 'green');
+  assert.equal(cellColor(doc), 'green');
+});
+
+test('after the later of two overlapping loads, a tile that its snapshot covers is not drawn while the earlier one runs or after it returns', async () => {
+  const { doc, reloads, reset, tile } = await boardWithHeldReloads();
+  const first = reset();
+  const second = reset();
+  reloads[1](snapshotOf(30, 'green'));
+  await second;
+  await tile('25', 'red');
+  assert.equal(cellColor(doc), 'green');
+  reloads[0](snapshotOf(20, 'blue'));
+  await first;
+  await tile('26', 'red');
+  assert.equal(cellColor(doc), 'green');
+});
+
+test('a replaced load that returns does not make its tiles covered, and the later snapshot then paints over them', async () => {
+  const { doc, reloads, reset, tile } = await boardWithHeldReloads();
+  const first = reset();
+  const second = reset();
+  reloads[0](snapshotOf(20, 'blue'));
+  await first;
+  await tile('19', 'red');
+  assert.equal(cellColor(doc), 'red');
+  reloads[1](snapshotOf(30, 'green'));
+  await second;
+  assert.equal(cellColor(doc), 'green');
+});
+
+test('a tile with no id that arrives before or during a load is drawn at once, and the snapshot paints over it', async () => {
+  const { doc, reloads, reset, tile } = await boardWithHeldReloads();
+  await tile(undefined, 'red');
+  assert.equal(cellColor(doc), 'red');
+  const loading = reset();
+  await tile(undefined, 'blue');
+  assert.equal(cellColor(doc), 'blue');
+  reloads[0](snapshotOf(20, 'green'));
+  await loading;
+  assert.equal(cellColor(doc), 'green');
+});
+
+test('a tile with no id stays drawn after a load that fails, and one that arrives after the failure is drawn', async () => {
+  const { doc, reloads, reset, tile } = await boardWithHeldReloads();
+  const loading = reset();
+  await tile(undefined, 'red');
+  reloads[0](reply(500, {}));
+  await loading;
+  assert.equal(cellColor(doc), 'red');
+  await tile(undefined, 'blue');
+  assert.equal(cellColor(doc), 'blue');
+});
+
+test('a tile with no id carries the id seen last, so it is not drawn over a snapshot that covers that id', async () => {
+  const { doc, reloads, reset, tile } = await boardWithHeldReloads();
+  await tile('11', 'red');
+  const loading = reset();
+  reloads[0](snapshotOf(20, 'blue'));
+  await loading;
+  await tile(undefined, 'red');
+  assert.equal(cellColor(doc), 'blue');
+});
+
+test('a tile with no id that follows an id newer than the snapshot is drawn over it', async () => {
+  const { doc, reloads, reset, tile } = await boardWithHeldReloads();
+  const loading = reset();
+  await tile('21', 'red');
+  await tile(undefined, 'green');
+  reloads[0](snapshotOf(20, 'blue'));
+  await loading;
+  assert.equal(cellColor(doc), 'green');
+});

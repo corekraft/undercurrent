@@ -55,6 +55,7 @@ function createBoard(doc, fetchFn) {
   }
 
   function receive(tile, seq) {
+    if (seq > 0 && seq <= state.seq) return;
     streamed.set(`${tile.x},${tile.y}`, { tile, seq });
     draw(tile);
   }
