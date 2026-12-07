@@ -2,154 +2,78 @@ package dev.kore.bff.events
 
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldContainExactly
-import io.kotest.matchers.shouldBe
-import java.time.Duration
-import java.time.Instant
-import org.mockito.ArgumentMatchers.anyLong
-import org.mockito.BDDMockito.given
-import org.mockito.Mockito.mock
-import org.mockito.Mockito.never
-import org.mockito.Mockito.verify
-
-private val POLL_INTERVAL: Duration = Duration.ofSeconds(1)
-
-private val HEARTBEAT_INTERVAL: Duration = Duration.ofSeconds(15)
-
-private const val HEARTBEAT: String = ": heartbeat\n\n"
-
-private fun eventFrames(frames: List<String>): List<String> = frames.filter { it != HEARTBEAT }
-
-private class HeldEvents(seqs: List<Long> = emptyList()) {
-    private val events = mutableListOf<Event>()
-    val repository: EventRepository = mock(EventRepository::class.java)
-
-    init {
-        seqs.forEach { add(it) }
-        given(repository.readAfter(anyLong())).willAnswer { call ->
-            val after: Long = call.getArgument(0)
-            events.filter { it.seq > after }
-        }
-        given(repository.maxSeq()).willAnswer { events.maxOfOrNull { event -> event.seq } ?: 0L }
-    }
-
-    fun add(seq: Long) {
-        events += Event(seq, "tick", """{"n": $seq}""", Instant.EPOCH)
-    }
-}
-
-private class FakeClock(private val onWait: (waitNumber: Int) -> Unit = {}) : StreamClock {
-    val waits = mutableListOf<Duration>()
-
-    override fun sleep(duration: Duration) {
-        waits += duration
-        onWait(waits.size)
-    }
-}
-
-private fun idLine(frame: String): String = frame.substringBefore("\n")
-
-private fun expectedFrame(seq: Long): String =
-    listOf("id: $seq", "event: tick", """data: {"n": $seq}""", "", "").joinToString("\n")
-
-private val ONE_PASS: (FakeClock) -> () -> Boolean = { clock -> { clock.waits.size < 1 } }
 
 class EventStreamTest :
     DescribeSpec({
         describe("the event stream replay") {
             it("sends the events above Last-Event-ID 5, as 6, 7 and 8, and none at or below 5") {
-                val held = HeldEvents((1L..8L).toList())
-                val clock = FakeClock()
-                val sent = mutableListOf<String>()
+                val table = FakeTable((1L..8L).toList())
 
-                EventStream(held.repository, POLL_INTERVAL, HEARTBEAT_INTERVAL, clock).serve(
-                    lastEventId = 5L,
-                    isOpen = ONE_PASS(clock),
-                ) {
-                    sent += it
-                }
+                val served =
+                    serveUntilPoll(
+                        EventDispatcher(table.repository),
+                        lastEventId = 5L,
+                        closeAtPoll = 4,
+                    )
 
-                sent.map(::idLine) shouldContainExactly listOf("id: 6", "id: 7", "id: 8")
+                served.sent.map(::idLine) shouldContainExactly listOf("id: 6", "id: 7", "id: 8")
             }
 
             it("sends no replay when no Last-Event-ID is given, and starts at the next new event") {
-                val held = HeldEvents((1L..8L).toList())
-                val sent = mutableListOf<String>()
-                var sentBeforeFirstWaitEnded = -1
-                val clock = FakeClock { waitNumber ->
-                    when (waitNumber) {
-                        1 -> {
-                            sentBeforeFirstWaitEnded = eventFrames(sent).size
-                            held.add(9L)
+                val table = FakeTable((1L..8L).toList())
+                val dispatcher = EventDispatcher(table.repository)
+
+                val served =
+                    serveUntilPoll(dispatcher, lastEventId = null, closeAtPoll = 2) { pollNumber ->
+                        if (pollNumber == 1) {
+                            table.add(9L)
+                            dispatcher.onEvent(9L)
                         }
                     }
-                }
 
-                EventStream(held.repository, POLL_INTERVAL, HEARTBEAT_INTERVAL, clock).serve(
-                    lastEventId = null,
-                    isOpen = { clock.waits.size < 2 },
-                ) {
-                    sent += it
-                }
-
-                sentBeforeFirstWaitEnded shouldBe 0
-                eventFrames(sent).map(::idLine) shouldContainExactly listOf("id: 9")
+                eventFrames(served.sent) shouldContainExactly listOf(tickFrame(9L))
             }
 
             it(
-                "sends an event appended during one wait before the next wait, one poll interval later"
+                "waits one heartbeat interval at a time, and sends an event fanned out during a wait"
             ) {
-                val held = HeldEvents((1L..8L).toList())
-                val sent = mutableListOf<String>()
-                var sentBeforeSecondWait: List<String> = emptyList()
-                val clock = FakeClock { waitNumber ->
-                    when (waitNumber) {
-                        1 -> held.add(9L)
-                        2 -> sentBeforeSecondWait = eventFrames(sent)
+                val table = FakeTable((1L..8L).toList())
+                val dispatcher = EventDispatcher(table.repository)
+
+                val served =
+                    serveUntilPoll(dispatcher, lastEventId = 8L, closeAtPoll = 2) { pollNumber ->
+                        if (pollNumber == 1) {
+                            table.add(9L)
+                            dispatcher.onEvent(9L)
+                        }
                     }
-                }
 
-                EventStream(held.repository, POLL_INTERVAL, HEARTBEAT_INTERVAL, clock).serve(
-                    lastEventId = 8L,
-                    isOpen = { clock.waits.size < 2 },
-                ) {
-                    sent += it
-                }
-
-                clock.waits shouldContainExactly listOf(POLL_INTERVAL, POLL_INTERVAL)
-                sentBeforeSecondWait.map(::idLine) shouldContainExactly listOf("id: 9")
+                served.queue.waits shouldContainExactly
+                    listOf(HEARTBEAT_INTERVAL, HEARTBEAT_INTERVAL)
+                eventFrames(served.sent) shouldContainExactly listOf(tickFrame(9L))
             }
 
             it(
                 "starts each event with an id line that holds its seq, then its event name and its data"
             ) {
-                val held = HeldEvents((1L..3L).toList())
-                val clock = FakeClock()
-                val sent = mutableListOf<String>()
+                val table = FakeTable((1L..3L).toList())
 
-                EventStream(held.repository, POLL_INTERVAL, HEARTBEAT_INTERVAL, clock).serve(
-                    lastEventId = 0L,
-                    isOpen = ONE_PASS(clock),
-                ) {
-                    sent += it
-                }
-
-                sent shouldContainExactly
-                    listOf(
-                        expectedFrame(1),
-                        expectedFrame(2),
-                        expectedFrame(3),
+                val served =
+                    serveUntilPoll(
+                        EventDispatcher(table.repository),
+                        lastEventId = 0L,
+                        closeAtPoll = 4,
                     )
+
+                served.sent shouldContainExactly listOf(tickFrame(1L), tickFrame(2L), tickFrame(3L))
             }
 
-            it("reads the table no more once the stream is no longer open") {
-                val held = HeldEvents((1L..3L).toList())
+            it("reads the table once, when the stream opens, and on no timer while it waits") {
+                val table = FakeTable((1L..3L).toList())
 
-                EventStream(held.repository, POLL_INTERVAL, HEARTBEAT_INTERVAL, FakeClock()).serve(
-                    lastEventId = null,
-                    isOpen = { false },
-                ) {}
+                serveUntilPoll(EventDispatcher(table.repository), lastEventId = 0L, closeAtPoll = 6)
 
-                verify(held.repository, never()).readAfter(anyLong())
+                table.reads shouldContainExactly listOf(0L)
             }
         }
     })

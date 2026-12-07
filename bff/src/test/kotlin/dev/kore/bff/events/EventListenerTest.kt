@@ -23,8 +23,6 @@ private const val POLL_MILLIS: Long = 50L
 private const val QUIET_MILLIS: Long = 500L
 private val RETRY_WAIT: Duration = Duration.ofMillis(50)
 
-private const val LISTEN_QUERY: String = "LISTEN events"
-
 private const val REFUSE_DELETE_FUNCTION =
     """CREATE FUNCTION refuse_delete() RETURNS trigger LANGUAGE plpgsql AS $$
         BEGIN RAISE EXCEPTION 'delete refused'; END $$"""
@@ -43,6 +41,16 @@ private class RecordingHandler : EventHandler {
     fun next(): String =
         calls.poll(WAIT_SECONDS, TimeUnit.SECONDS)
             ?: error("the handler got no call within $WAIT_SECONDS seconds")
+}
+
+private class ThrowingHandler : EventHandler {
+    override fun onEvent(seq: Long) {
+        error("the handler failed on event $seq")
+    }
+
+    override fun onReconnect() {
+        error("the handler failed on reconnect")
+    }
 }
 
 private fun listenerFor(
@@ -79,30 +87,6 @@ private fun listenerConnections(database: TestDatabase): List<Int> =
                         "AND application_name = '$EVENT_LISTENER_APPLICATION_NAME'"
                 )
                 .use { rows: ResultSet -> buildList { while (rows.next()) add(rows.getInt(1)) } }
-        }
-    }
-
-private fun awaitListening(database: TestDatabase) {
-    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(WAIT_SECONDS)
-    while (!isListening(database)) {
-        check(System.nanoTime() < deadline) {
-            "the listener did not run \"$LISTEN_QUERY\" within $WAIT_SECONDS seconds"
-        }
-        Thread.sleep(POLL_MILLIS)
-    }
-}
-
-private fun isListening(database: TestDatabase): Boolean =
-    DriverManager.getConnection(database.url, database.username, database.password).use { connection
-        ->
-        connection.createStatement().use { statement ->
-            statement
-                .executeQuery(
-                    "SELECT 1 FROM pg_stat_activity WHERE datname = current_database() " +
-                        "AND application_name = '$EVENT_LISTENER_APPLICATION_NAME' " +
-                        "AND state = 'idle' AND query = '$LISTEN_QUERY'"
-                )
-                .use { rows -> rows.next() }
         }
     }
 
@@ -174,6 +158,29 @@ class EventListenerTest :
                     withEvents(database) { events -> events.append("tick", "{}", 10) }
                     handler.next() shouldBe "event 1"
                 }
+            }
+
+            it(
+                "keeps delivering each append to the other handlers and to the listener, when a handler throws"
+            ) {
+                val database = PostgresForTests.migratedDatabase()
+                val recording = RecordingHandler()
+                EventListener(database.url, database.username, database.password, RETRY_WAIT)
+                    .apply {
+                        register(ThrowingHandler())
+                        register(recording)
+                        start()
+                    }
+                    .use {
+                        awaitListening(database)
+                        withEvents(database) { events ->
+                            events.append("tick", "{}", 10)
+                            events.append("tick", "{}", 10)
+                        }
+                        recording.next() shouldBe "event 1"
+                        recording.next() shouldBe "event 2"
+                        listenerConnections(database).shouldHaveSize(1)
+                    }
             }
 
             it(

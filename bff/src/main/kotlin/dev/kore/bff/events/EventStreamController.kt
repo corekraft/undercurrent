@@ -1,6 +1,5 @@
 package dev.kore.bff.events
 
-import java.util.concurrent.atomic.AtomicBoolean
 import org.springframework.context.annotation.Conditional
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -24,29 +23,23 @@ data class EventStreamError(val error: String)
 @RequestMapping("/api/events")
 @Conditional(EventDatabaseCondition::class)
 class EventStreamController(
-    private val repository: EventRepository,
-    private val settings: EventSettings,
+    private val dispatcher: EventDispatcher,
     private val heartbeat: HeartbeatSettings,
 ) {
     @GetMapping(produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
     fun stream(
         @RequestHeader(LAST_EVENT_ID_HEADER, required = false) lastEventId: String?
     ): ResponseEntity<ResponseBodyEmitter> {
-        val cursor = cursorFrom(lastEventId)
-        val stream =
-            EventStream(repository, settings.pollInterval, heartbeat.interval, SystemStreamClock)
-        val connected = AtomicBoolean(true)
+        val stream = EventStream(dispatcher.subscribe(cursorFrom(lastEventId)), heartbeat.interval)
         val emitter =
             ResponseBodyEmitter(-1L).apply {
-                onCompletion { connected.set(false) }
-                onError { connected.set(false) }
+                onCompletion { stream.stop() }
+                onError { stream.stop() }
             }
         Thread(
                 {
                     try {
-                        stream.serve(cursor, isOpen = { connected.get() }) { frame ->
-                            emitter.send(frame)
-                        }
+                        stream.serve { frame -> emitter.send(frame) }
                     } finally {
                         emitter.complete()
                     }
