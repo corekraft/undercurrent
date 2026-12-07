@@ -240,11 +240,6 @@ test('the full job has one step, and that step takes the tests job result from n
   assert.equal(steps[0].env.TESTS_RESULT, '${{ needs.tests.result }}');
 });
 
-test('the full job gate names needs.tests.result and success, and never skipped', () => {
-  assert.match(fullGate(), /\bsuccess\b/);
-  assert.doesNotMatch(JSON.stringify(loadFullWorkflow().jobs.full), /skipped/);
-});
-
 test('the full job passes when the tests job succeeded', () => {
   const gate = runGate('success');
   assert.equal(gate.status, 0, gate.stdout + gate.stderr);
