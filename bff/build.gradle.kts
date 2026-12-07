@@ -40,6 +40,8 @@ dependencies {
     testImplementation("io.kotest:kotest-runner-junit5:6.2.7")
     testImplementation("io.kotest:kotest-assertions-core:6.2.7")
     testImplementation("org.testcontainers:testcontainers-postgresql:2.0.5")
+    testImplementation("com.squareup.okhttp3:okhttp:5.5.1")
+    testImplementation("com.squareup.okhttp3:okhttp-sse:5.5.1")
 }
 
 tasks.test {
