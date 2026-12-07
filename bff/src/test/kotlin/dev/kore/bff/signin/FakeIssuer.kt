@@ -22,7 +22,10 @@ internal object FakeIssuer {
             """"jwks_uri":"$uri/jwks","response_types_supported":["code"],"subject_types_supported":["public"],""" +
             """"id_token_signing_alg_values_supported":["RS256"]}"""
 
-    private fun respond(exchange: HttpExchange, body: String) {
+    private fun respond(
+        exchange: HttpExchange,
+        body: String,
+    ) {
         val bytes = body.toByteArray()
         exchange.responseHeaders.add("Content-Type", "application/json")
         exchange.sendResponseHeaders(200, bytes.size.toLong())

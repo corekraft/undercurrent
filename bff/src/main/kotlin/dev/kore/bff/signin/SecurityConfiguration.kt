@@ -13,40 +13,54 @@ import org.springframework.security.web.SecurityFilterChain
 @Configuration(proxyBeanMethods = false)
 class SecurityConfiguration {
     @Bean
-    fun signinSettings(environment: Environment): SigninSettings =
-        SigninSettings.from { environment.getProperty(it) }
+    fun signinSettings(environment: Environment): SigninSettings = SigninSettings.from {
+        environment.getProperty(it)
+    }
 
     @Bean
     fun clientRegistrationRepository(settings: SigninSettings): ClientRegistrationRepository =
         when (settings) {
-            SigninSettings.Disabled -> NoClientRegistrations
-            is SigninSettings.Enabled -> InMemoryClientRegistrationRepository(
-                ClientRegistrations.fromIssuerLocation(settings.issuerUri)
-                    .registrationId(REGISTRATION_ID)
-                    .clientId(settings.clientId)
-                    .clientSecret(settings.clientSecret())
-                    .scope("openid", "profile")
-                    .build(),
-            )
+            SigninSettings.Disabled -> {
+                NoClientRegistrations
+            }
+
+            is SigninSettings.Enabled -> {
+                InMemoryClientRegistrationRepository(
+                    ClientRegistrations.fromIssuerLocation(settings.issuerUri)
+                        .registrationId(REGISTRATION_ID)
+                        .clientId(settings.clientId)
+                        .clientSecret(settings.clientSecret())
+                        .scope("openid", "profile")
+                        .build()
+                )
+            }
         }
 
     @Bean
-    fun filterChain(http: HttpSecurity, settings: SigninSettings): SecurityFilterChain =
+    fun filterChain(
+        http: HttpSecurity,
+        settings: SigninSettings,
+    ): SecurityFilterChain =
         when (settings) {
-            SigninSettings.Disabled -> http
-                .authorizeHttpRequests { it.anyRequest().permitAll() }
-                .csrf { it.disable() }
-                .headers { it.disable() }
-                .build()
-            is SigninSettings.Enabled -> http
-                .authorizeHttpRequests {
-                    it.requestMatchers(*RoutePolicy.publicPatterns.toTypedArray())
-                        .permitAll()
-                        .anyRequest()
-                        .authenticated()
-                }
-                .oauth2Login { }
-                .build()
+            SigninSettings.Disabled -> {
+                http
+                    .authorizeHttpRequests { it.anyRequest().permitAll() }
+                    .csrf { it.disable() }
+                    .headers { it.disable() }
+                    .build()
+            }
+
+            is SigninSettings.Enabled -> {
+                http
+                    .authorizeHttpRequests {
+                        it.requestMatchers(*RoutePolicy.publicPatterns.toTypedArray())
+                            .permitAll()
+                            .anyRequest()
+                            .authenticated()
+                    }
+                    .oauth2Login {}
+                    .build()
+            }
         }
 
     companion object {

@@ -24,14 +24,15 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import org.springframework.web.context.WebApplicationContext
 
 @SpringBootTest(
-    properties = [
-        "GOLDEN_PATH_SIGNIN=true",
-        "OIDC_CLIENT_ID=golden-path",
-        "OIDC_CLIENT_SECRET=test-only-secret-value",
-        "spring.datasource.url=jdbc:h2:mem:whoami;DB_CLOSE_DELAY=-1",
-        "spring.datasource.username=sa",
-        "spring.datasource.password=test-only-password-value",
-    ],
+    properties =
+        [
+            "GOLDEN_PATH_SIGNIN=true",
+            "OIDC_CLIENT_ID=golden-path",
+            "OIDC_CLIENT_SECRET=test-only-secret-value",
+            "spring.datasource.url=jdbc:h2:mem:whoami;DB_CLOSE_DELAY=-1",
+            "spring.datasource.username=sa",
+            "spring.datasource.password=test-only-password-value",
+        ]
 )
 class WhoamiSignedInTest {
     companion object {
@@ -45,21 +46,23 @@ class WhoamiSignedInTest {
         }
     }
 
-    @Autowired
-    private lateinit var context: WebApplicationContext
+    @Autowired private lateinit var context: WebApplicationContext
 
     private val mockMvc: MockMvc by lazy {
         MockMvcBuilders.webAppContextSetup(context)
-            .addFilters<DefaultMockMvcBuilder>(context.getBean("springSecurityFilterChain", Filter::class.java))
+            .addFilters<DefaultMockMvcBuilder>(
+                context.getBean("springSecurityFilterChain", Filter::class.java)
+            )
             .build()
     }
 
     private fun signedInSession(): MockHttpSession {
-        val authentication = UsernamePasswordAuthenticationToken(
-            SUBJECT,
-            null,
-            listOf(SimpleGrantedAuthority("ROLE_USER")),
-        )
+        val authentication =
+            UsernamePasswordAuthenticationToken(
+                SUBJECT,
+                null,
+                listOf(SimpleGrantedAuthority("ROLE_USER")),
+            )
         return MockHttpSession(null, SESSION_ID).apply {
             setAttribute(
                 HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
@@ -70,7 +73,8 @@ class WhoamiSignedInTest {
 
     @Test
     fun `a signed-in session gets 200 and the fixed body, with no token, claim, name or session id`() {
-        val response = mockMvc.perform(get("/api/whoami").session(signedInSession())).andReturn().response
+        val response =
+            mockMvc.perform(get("/api/whoami").session(signedInSession())).andReturn().response
         assertEquals(200, response.status)
         assertEquals("""{"signedIn":true}""", response.contentAsString)
     }

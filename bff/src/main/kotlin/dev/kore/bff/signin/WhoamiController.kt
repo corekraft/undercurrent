@@ -7,8 +7,7 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @Conditional(SigninEnabledCondition::class)
 class WhoamiController {
-    @GetMapping("/api/whoami")
-    fun whoami(): WhoamiResponse = WhoamiResponse(signedIn = true)
+    @GetMapping("/api/whoami") fun whoami(): WhoamiResponse = WhoamiResponse(signedIn = true)
 }
 
 data class WhoamiResponse(val signedIn: Boolean)

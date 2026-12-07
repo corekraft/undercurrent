@@ -13,18 +13,21 @@ import org.springframework.core.type.AnnotatedTypeMetadata
 class SigninEnabledConditionTest {
     private fun registers(variables: Map<String, String>): Boolean {
         val environment = mock(Environment::class.java)
-        `when`(environment.getProperty(anyString())).thenAnswer { variables[it.getArgument<String>(0)] }
+        `when`(environment.getProperty(anyString())).thenAnswer {
+            variables[it.getArgument<String>(0)]
+        }
         val context = mock(ConditionContext::class.java)
         `when`(context.environment).thenReturn(environment)
         return SigninEnabledCondition().matches(context, mock(AnnotatedTypeMetadata::class.java))
     }
 
-    private val complete = mapOf(
-        "GOLDEN_PATH_SIGNIN" to "true",
-        "OIDC_ISSUER_URI" to "https://issuer.example.test/realms/kore",
-        "OIDC_CLIENT_ID" to "golden-path",
-        "OIDC_CLIENT_SECRET" to "test-only-secret-value",
-    )
+    private val complete =
+        mapOf(
+            "GOLDEN_PATH_SIGNIN" to "true",
+            "OIDC_ISSUER_URI" to "https://issuer.example.test/realms/kore",
+            "OIDC_CLIENT_ID" to "golden-path",
+            "OIDC_CLIENT_SECRET" to "test-only-secret-value",
+        )
 
     @Test
     fun `the whoami route is registered only when the flag is exactly true with its OIDC variables set`() {

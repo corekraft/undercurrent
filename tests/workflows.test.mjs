@@ -192,7 +192,7 @@ test('check.sh exits 1 when a test under tests/ fails', (t) => {
 test('check.sh runs the BFF tests with the Gradle wrapper when bff/ exists, and passes when they pass', (t) => {
   const result = runCheck(scratchWithGradlew(t, 0));
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.match(result.stdout, /gradlew --no-daemon test/);
+  assert.match(result.stdout, /gradlew --no-daemon check/);
 });
 
 test('check.sh exits 1 when the BFF tests fail', (t) => {

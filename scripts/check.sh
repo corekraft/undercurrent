@@ -6,7 +6,7 @@ if [ -d tests ]; then
 fi
 
 if [ -d bff ]; then
-  (cd bff && ./gradlew --no-daemon test) || exit 1
+  (cd bff && ./gradlew --no-daemon check) || exit 1
 fi
 
 if [ ! -d bff ] && [ ! -d frontend ]; then

@@ -12,23 +12,25 @@ class RoutePolicyTest {
 
     @Test
     fun `only the health probes and the sign-in routes are public, and every other path needs a session`() {
-        val publicPaths = listOf(
-            "/actuator/health",
-            "/actuator/health/liveness",
-            "/actuator/health/readiness",
-            "/login",
-            "/oauth2/authorization/golden-path",
-            "/login/oauth2/code/golden-path",
-        )
-        val protectedPaths = listOf(
-            "/",
-            "/api/orders",
-            "/api/whoami",
-            "/actuator/env",
-            "/actuator/healthz",
-            "/actuator/health-admin",
-            "/oauth2x",
-        )
+        val publicPaths =
+            listOf(
+                "/actuator/health",
+                "/actuator/health/liveness",
+                "/actuator/health/readiness",
+                "/login",
+                "/oauth2/authorization/golden-path",
+                "/login/oauth2/code/golden-path",
+            )
+        val protectedPaths =
+            listOf(
+                "/",
+                "/api/orders",
+                "/api/whoami",
+                "/actuator/env",
+                "/actuator/healthz",
+                "/actuator/health-admin",
+                "/oauth2x",
+            )
         assertEquals(publicPaths, publicPaths.filter(::isPublic))
         assertEquals(emptyList<String>(), protectedPaths.filter(::isPublic))
     }

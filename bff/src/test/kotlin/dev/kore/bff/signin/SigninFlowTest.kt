@@ -1,5 +1,8 @@
 package dev.kore.bff.signin
 
+import java.net.URI
+import java.net.http.HttpClient
+import java.net.http.HttpResponse
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -11,15 +14,10 @@ import org.springframework.test.context.DynamicPropertyRegistry
 import org.springframework.test.context.DynamicPropertySource
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.RestController
-import java.net.URI
-import java.net.http.HttpClient
-import java.net.http.HttpResponse
-
 
 @RestController
 class PingController {
-    @GetMapping("/api/ping")
-    fun ping(): String = "pong"
+    @GetMapping("/api/ping") fun ping(): String = "pong"
 }
 
 internal class Http(private val base: String) {
@@ -34,8 +32,7 @@ internal class Http(private val base: String) {
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
 class SigninOffFlowTest {
-    @Value("\${local.server.port}")
-    private var port: Int = 0
+    @Value("\${local.server.port}") private var port: Int = 0
 
     @Test
     fun `with sign-in off the whoami route is not registered and answers 404, with no body`() {
@@ -57,15 +54,16 @@ class SigninOffFlowTest {
 
 @SpringBootTest(
     webEnvironment = RANDOM_PORT,
-    properties = [
-        "GOLDEN_PATH_SIGNIN=true",
-        "GOLDEN_PATH_BFF_SHARED_SESSION=true",
-        "OIDC_CLIENT_ID=golden-path",
-        "OIDC_CLIENT_SECRET=test-only-secret-value",
-        "spring.datasource.url=jdbc:h2:mem:flow;DB_CLOSE_DELAY=-1",
-        "spring.datasource.username=sa",
-        "spring.datasource.password=test-only-password-value",
-    ],
+    properties =
+        [
+            "GOLDEN_PATH_SIGNIN=true",
+            "GOLDEN_PATH_BFF_SHARED_SESSION=true",
+            "OIDC_CLIENT_ID=golden-path",
+            "OIDC_CLIENT_SECRET=test-only-secret-value",
+            "spring.datasource.url=jdbc:h2:mem:flow;DB_CLOSE_DELAY=-1",
+            "spring.datasource.username=sa",
+            "spring.datasource.password=test-only-password-value",
+        ],
 )
 class SigninOnFlowTest {
     companion object {
@@ -76,8 +74,7 @@ class SigninOnFlowTest {
         }
     }
 
-    @Value("\${local.server.port}")
-    private var port: Int = 0
+    @Value("\${local.server.port}") private var port: Int = 0
 
     @Test
     fun `an unauthenticated request to a protected route is refused and sent to sign-in, never served`() {

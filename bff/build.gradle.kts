@@ -8,11 +8,20 @@ plugins {
     id("org.jetbrains.kotlin.plugin.spring") version "2.4.21"
     id("org.springframework.boot") version "4.1.2"
     id("com.google.cloud.tools.jib") version "3.5.4"
+    id("com.diffplug.spotless") version "8.12.0"
 }
 
 repositories {
     mavenCentral()
 }
+
+spotless {
+    kotlin {
+        ktlint("1.8.0")
+        ktfmt("0.64").kotlinlangStyle()
+    }
+}
+
 
 dependencies {
     implementation(platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES))
