@@ -99,6 +99,24 @@ test('the check job is bounded to fifteen minutes', () => {
   assert.equal(loadWorkflow().jobs.check['timeout-minutes'], 15);
 });
 
+test('the check job runs on the pinned ubuntu-24.04 runner', () => {
+  assert.equal(loadWorkflow().jobs.check['runs-on'], 'ubuntu-24.04');
+});
+
+test('the check job sets the exact Node version 24.23.0 through setup-node', () => {
+  const steps = loadWorkflow().jobs.check.steps;
+  const setup = steps.find((step) => typeof step.uses === 'string' && step.uses.startsWith('actions/setup-node@'));
+  assert.ok(setup, 'no step sets up Node');
+  assert.equal(setup.with['node-version'], '24.23.0');
+});
+
+test('the check job sets up Node before it runs scripts/check.sh', () => {
+  const steps = loadWorkflow().jobs.check.steps;
+  const setupIndex = steps.findIndex((step) => typeof step.uses === 'string' && step.uses.startsWith('actions/setup-node@'));
+  const runIndex = steps.findIndex((step) => step.run === 'scripts/check.sh');
+  assert.ok(setupIndex >= 0 && runIndex > setupIndex, 'Node must be set up before scripts/check.sh runs');
+});
+
 test('the check job runs scripts/check.sh and nothing else', () => {
   const runs = loadWorkflow().jobs.check.steps
     .filter((step) => typeof step.run === 'string')
