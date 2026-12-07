@@ -8,5 +8,7 @@ object RoutePolicy {
             "/login",
             "/oauth2/**",
             "/login/oauth2/**",
+            "/api/tiles",
+            "/api/events",
         )
 }

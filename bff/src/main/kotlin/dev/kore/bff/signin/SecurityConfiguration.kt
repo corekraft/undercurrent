@@ -65,6 +65,7 @@ class SecurityConfiguration {
                         }
                         authorize.anyRequest().authenticated()
                     }
+                    .csrf { it.ignoringRequestMatchers("/api/tiles") }
                     .oauth2Login {}
                     .build()
             }
