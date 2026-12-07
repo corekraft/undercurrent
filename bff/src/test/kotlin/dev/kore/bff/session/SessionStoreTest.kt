@@ -6,27 +6,40 @@ import dev.kore.bff.TestDatabase
 import dev.kore.bff.get
 import dev.kore.bff.signin.FakeIssuer
 import dev.kore.bff.startApp
+import io.kotest.assertions.nondeterministic.eventually
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.maps.shouldBeEmpty
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.kotest.matchers.types.shouldBeInstanceOf
+import java.lang.management.ManagementFactory
 import java.net.URI
 import java.net.http.HttpResponse
 import java.time.Duration
 import java.util.Base64
+import javax.management.ObjectName
 import javax.sql.DataSource
+import kotlin.time.Duration.Companion.seconds
 import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken
 import org.springframework.security.core.authority.SimpleGrantedAuthority
 import org.springframework.security.core.context.SecurityContextImpl
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken
+import org.springframework.security.oauth2.client.oidc.session.OidcSessionInformation
+import org.springframework.security.oauth2.core.OAuth2AccessToken
+import org.springframework.security.oauth2.core.OAuth2RefreshToken
+import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest
+import org.springframework.security.oauth2.core.oidc.OidcIdToken
+import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository
+import org.springframework.security.web.csrf.DefaultCsrfToken
 import org.springframework.session.Session
 import org.springframework.session.SessionRepository
 import org.springframework.session.jdbc.JdbcIndexedSessionRepository
@@ -58,6 +71,47 @@ private fun storedSessionAttributes(context: ConfigurableApplicationContext): St
             }
         }
     }
+
+private fun completedSignIn(replica: ConfigurableApplicationContext): HttpResponse<String> {
+    val started = replica.get("/oauth2/authorization/golden-path")
+    val query =
+        URI.create(started.headers().firstValue("Location").get()).rawQuery.split("&").associate {
+            it.substringBefore("=") to it.substringAfter("=")
+        }
+    return replica.get(
+        "/login/oauth2/code/golden-path?code=${query["nonce"]}&state=${query["state"]}",
+        started.sessionCookie(),
+    )
+}
+
+private val signedInUserState: List<String> =
+    listOf(
+            DefaultOidcUser::class.java,
+            OidcIdToken::class.java,
+            OidcSessionInformation::class.java,
+            OAuth2AuthenticationToken::class.java,
+            OAuth2AuthorizationRequest::class.java,
+            OAuth2AccessToken::class.java,
+            OAuth2RefreshToken::class.java,
+            DefaultCsrfToken::class.java,
+        )
+        .map { it.name }
+
+private fun liveInstancesAfterGarbageCollection(classNames: List<String>): Map<String, Long> {
+    val histogram =
+        ManagementFactory.getPlatformMBeanServer()
+            .invoke(
+                ObjectName("com.sun.management:type=DiagnosticCommand"),
+                "gcClassHistogram",
+                arrayOf<Any?>(null),
+                arrayOf(Array<String>::class.java.name),
+            ) as String
+    return histogram
+        .lineSequence()
+        .map { it.trim().split(Regex("\\s+")) }
+        .filter { it.size > 3 && it[3] in classNames }
+        .associate { it[3] to it[1].toLong() }
+}
 
 private fun expectTrue(
     condition: Boolean,
@@ -146,18 +200,7 @@ class SessionStoreOnTest :
             it(
                 "signs a user in on both replicas through a completed callback and keeps no access or refresh token"
             ) {
-                val started = first.get("/oauth2/authorization/golden-path")
-                val query =
-                    URI.create(started.headers().firstValue("Location").get())
-                        .rawQuery
-                        .split("&")
-                        .associate { it.substringBefore("=") to it.substringAfter("=") }
-
-                val callback =
-                    first.get(
-                        "/login/oauth2/code/golden-path?code=${query["nonce"]}&state=${query["state"]}",
-                        started.sessionCookie(),
-                    )
+                val callback = completedSignIn(first)
 
                 callback.statusCode() shouldBe 302
                 URI.create(callback.headers().firstValue("Location").get()).path shouldBe "/"
@@ -170,6 +213,15 @@ class SessionStoreOnTest :
                 stored shouldContain FakeIssuer.SUBJECT
                 stored shouldNotContain FakeIssuer.ACCESS_TOKEN
                 stored shouldNotContain FakeIssuer.REFRESH_TOKEN
+            }
+
+            it("keeps no signed-in user in the memory of a replica after a completed callback") {
+                val callback = completedSignIn(first)
+                second.get("/api/whoami", callback.sessionCookie()).statusCode() shouldBe 200
+
+                eventually(5.seconds) {
+                    liveInstancesAfterGarbageCollection(signedInUserState).shouldBeEmpty()
+                }
             }
 
             it(
