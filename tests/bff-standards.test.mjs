@@ -15,6 +15,9 @@ const versions = {
   ktfmt: '0.64',
   ktlint: '1.8.0',
   kotest: '6.2.7',
+  flyway: '12.4.0',
+  testcontainers: '2.0.5',
+  squawk: '2.75.0',
 };
 
 function files(dir) {
@@ -144,6 +147,85 @@ test('the session-store data source reads its pool settings from spring.datasour
     for (const setter of ['maximumPoolSize', 'minimumIdle', 'connectionTimeout', 'validationTimeout', 'idleTimeout', 'maxLifetime', 'keepaliveTime']) {
       assert.doesNotMatch(read(path), new RegExp(`\\b${setter}\\s*=\\s*\\d`), `${path} sets ${setter} in code`);
     }
+  }
+});
+
+const migrationsDir = join(appDir, 'migrations');
+
+function migrationFiles() {
+  if (!existsSync(migrationsDir)) return [];
+  return readdirSync(migrationsDir).filter((name) => name.endsWith('.sql')).sort();
+}
+
+function migrationText() {
+  return migrationFiles().map((name) => read(join(migrationsDir, name))).join('\n');
+}
+
+test('Flyway and the migrate command are pinned, Flyway is not a Spring Boot module, and the app never migrates at start', () => {
+  const build = buildText();
+  assert.ok(build.includes(`implementation("org.flywaydb:flyway-core:${versions.flyway}")`), 'flyway-core is not pinned');
+  assert.ok(
+    build.includes(`implementation("org.flywaydb:flyway-database-postgresql:${versions.flyway}")`),
+    'flyway-database-postgresql is not pinned',
+  );
+  assert.doesNotMatch(build, /spring-boot-starter-flyway|spring-boot-flyway/, 'the Spring Boot Flyway module is in the build');
+  assert.ok(build.includes('"dev.kore.bff.migration.MigrateKt"'), 'the migrate task does not run MigrateKt');
+  assert.match(build, /register<JavaExec>\("migrate"\)/, 'no migrate Gradle task');
+});
+
+test('the migrations are read from the repository migrations folder as classpath db/migration', () => {
+  assert.match(buildText(), /from\("\.\.\/migrations"\)\s*\{\s*into\("db\/migration"\)/);
+});
+
+test('the migration files are named V<n>__<name>.sql and count up from 1 without a gap', () => {
+  const names = migrationFiles();
+  assert.ok(names.length >= 2, `found ${names.length} migration files in ${migrationsDir}`);
+  names.forEach((name, index) => {
+    assert.match(name, /^V\d+__[a-z0-9_]+\.sql$/, `${name} is not named V<n>__<name>.sql`);
+    assert.equal(name.match(/^V(\d+)__/)[1], String(index + 1), `${name} is not number ${index + 1}`);
+  });
+});
+
+test('the migrations create every table, column and index of the Spring Session PostgreSQL schema they copy', () => {
+  const sql = migrationText();
+  for (const name of ['SPRING_SESSION', 'SPRING_SESSION_ATTRIBUTES', 'SPRING_SESSION_IX1', 'SPRING_SESSION_IX2', 'SPRING_SESSION_IX3']) {
+    assert.ok(sql.includes(name), `no migration defines ${name}`);
+  }
+});
+
+test('the second migration creates its indexes concurrently and outside a transaction', () => {
+  const second = migrationFiles()[1];
+  const sql = read(join(migrationsDir, second));
+  assert.match(sql, /-- flyway:executeInTransaction=false/);
+  assert.match(sql, /CREATE INDEX CONCURRENTLY IF NOT EXISTS/);
+});
+
+test('the Kotlin code holds no table DDL, and SessionSchema is gone', () => {
+  assert.equal(existsSync(join(mainDir, 'kotlin', 'dev', 'kore', 'bff', 'session', 'SessionSchema.kt')), false);
+  for (const path of kotlinFiles(mainDir)) {
+    assert.doesNotMatch(read(path), /CREATE\s+(TABLE|(UNIQUE\s+)?INDEX)\b/i, `${path} still holds table DDL`);
+  }
+});
+
+test('scripts/check.sh and scripts/full.sh lint each migration with squawk at the pinned version', () => {
+  for (const script of ['check.sh', 'full.sh']) {
+    const text = read(join(appDir, 'scripts', script));
+    assert.ok(text.includes(`squawk-cli@${versions.squawk}`), `${script} does not pin squawk to ${versions.squawk}`);
+    assert.match(text, /migrations\/\*\.sql/, `${script} does not lint each migration`);
+  }
+});
+
+test('Testcontainers is pinned, the BFF tests run PostgreSQL 17 by digest, and H2 is gone', () => {
+  const build = buildText();
+  assert.ok(build.includes(`testImplementation("org.testcontainers:testcontainers-postgresql:${versions.testcontainers}")`));
+  assert.doesNotMatch(build, /h2database/, 'the build still declares H2');
+  const support = read(join(testDir, 'kotlin', 'dev', 'kore', 'bff', 'PostgresForTests.kt'));
+  assert.ok(
+    support.includes('ghcr.io/cloudnative-pg/postgresql:17.4@sha256:3c0ba08ea353c9705a755c113e4ae395be76553e0ed68076e5410cb09b9d17d9'),
+    'the tests do not use the pinned PostgreSQL 17 image',
+  );
+  for (const path of kotlinFiles(testDir)) {
+    assert.doesNotMatch(read(path), /import org\.h2|jdbc:h2/, `${path} still uses H2`);
   }
 });
 

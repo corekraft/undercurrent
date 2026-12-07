@@ -36,5 +36,5 @@ class SessionStoreConfiguration {
             password = settings.password()
         }
 
-    @Bean fun sessionSchema(dataSource: DataSource): SessionSchema = SessionSchema(dataSource)
+    @Bean fun sessionTables(dataSource: DataSource): SessionTables = SessionTables(dataSource)
 }

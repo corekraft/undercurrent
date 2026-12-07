@@ -1,5 +1,6 @@
 package dev.kore.bff.signin
 
+import dev.kore.bff.PostgresForTests
 import dev.kore.bff.get
 import dev.kore.bff.startApp
 import io.kotest.core.spec.style.DescribeSpec
@@ -47,6 +48,7 @@ class SigninOnFlowTest :
         lateinit var context: ConfigurableApplicationContext
 
         beforeSpec {
+            val database = PostgresForTests.migratedDatabase()
             context =
                 startApp(
                     "GOLDEN_PATH_SIGNIN=true",
@@ -54,9 +56,7 @@ class SigninOnFlowTest :
                     "OIDC_ISSUER_URI=${FakeIssuer.uri}",
                     "OIDC_CLIENT_ID=golden-path",
                     "OIDC_CLIENT_SECRET=test-only-secret-value",
-                    "spring.datasource.url=jdbc:h2:mem:flow;DB_CLOSE_DELAY=-1",
-                    "spring.datasource.username=sa",
-                    "spring.datasource.password=test-only-password-value",
+                    *database.properties().toTypedArray(),
                 )
         }
         afterSpec { context.close() }

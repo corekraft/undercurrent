@@ -32,15 +32,26 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-oauth2-client:4.1.2")
     implementation("org.springframework.boot:spring-boot-starter-jdbc:4.1.2")
     implementation("org.springframework.boot:spring-boot-starter-session-jdbc:4.1.2")
+    implementation("org.flywaydb:flyway-core:12.4.0")
+    implementation("org.flywaydb:flyway-database-postgresql:12.4.0")
     runtimeOnly("org.postgresql:postgresql:42.7.14")
-    testImplementation("com.h2database:h2:2.4.240")
     testImplementation("org.springframework.boot:spring-boot-starter-test:4.1.2")
     testImplementation("io.kotest:kotest-runner-junit5:6.2.7")
     testImplementation("io.kotest:kotest-assertions-core:6.2.7")
+    testImplementation("org.testcontainers:testcontainers-postgresql:2.0.5")
 }
 
 tasks.test {
     useJUnitPlatform()
+}
+
+tasks.processResources {
+    from("../migrations") { into("db/migration") }
+}
+
+tasks.register<JavaExec>("migrate") {
+    mainClass.set("dev.kore.bff.migration.MigrateKt")
+    classpath = sourceSets["main"].runtimeClasspath
 }
 
 val graalvmBase =

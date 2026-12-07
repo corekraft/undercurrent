@@ -13,3 +13,7 @@ Rules for working in the undercurrent app. Read them before you change a file.
 - Pin every dependency, tool and image to an exact version.
 - Commit subjects follow Conventional Commits, in lowercase imperative form.
 - When the app needs a platform capability that does not exist, stop and file a `Capability request:` issue in `corekraft/kore`. Do not work around it in app code.
+
+## Exceptions
+
+- Sign-in sessions are an exception to "State is never held in memory across replicas". While the platform leaves `GOLDEN_PATH_BFF_SHARED_SESSION` off, the BFF keeps sessions in memory and the platform runs one signed-in BFF replica. A rollout or a restart can end a session, and the user signs in again. No other state has this exception. It ends when the platform turns the flag on in each environment that runs this app with sign-in on. The next BFF release then removes the in-memory path and this exception.

@@ -1,6 +1,8 @@
 package dev.kore.bff.session
 
 import com.zaxxer.hikari.HikariDataSource
+import dev.kore.bff.PostgresForTests
+import dev.kore.bff.TestDatabase
 import dev.kore.bff.get
 import dev.kore.bff.signin.FakeIssuer
 import dev.kore.bff.startApp
@@ -23,16 +25,14 @@ import org.springframework.session.Session
 import org.springframework.session.SessionRepository
 import org.springframework.session.jdbc.JdbcIndexedSessionRepository
 
-private fun replica(): ConfigurableApplicationContext =
+private fun replica(database: TestDatabase): ConfigurableApplicationContext =
     startApp(
         "GOLDEN_PATH_SIGNIN=true",
         "GOLDEN_PATH_BFF_SHARED_SESSION=true",
         "OIDC_ISSUER_URI=${FakeIssuer.uri}",
         "OIDC_CLIENT_ID=golden-path",
         "OIDC_CLIENT_SECRET=test-only-secret-value",
-        "spring.datasource.url=jdbc:h2:mem:shared-sessions;DB_CLOSE_DELAY=-1",
-        "spring.datasource.username=sa",
-        "spring.datasource.password=test-only-password-value",
+        *database.properties().toTypedArray(),
     )
 
 @Suppress("UNCHECKED_CAST")
@@ -50,8 +50,9 @@ class SessionStoreOnTest :
         lateinit var second: ConfigurableApplicationContext
 
         beforeSpec {
-            first = replica()
-            second = replica()
+            val database = PostgresForTests.migratedDatabase()
+            first = replica(database)
+            second = replica(database)
         }
         afterSpec {
             first.close()

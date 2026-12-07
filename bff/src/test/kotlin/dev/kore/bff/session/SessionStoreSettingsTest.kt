@@ -9,7 +9,7 @@ class SessionStoreSettingsTest :
     DescribeSpec({
         val complete =
             mapOf(
-                "spring.datasource.url" to "jdbc:h2:mem:example-sessions",
+                "spring.datasource.url" to "jdbc:postgresql://db.example.test:5432/sessions",
                 "spring.datasource.username" to "app",
                 "spring.datasource.password" to "test-only-password-value",
             )
@@ -19,7 +19,7 @@ class SessionStoreSettingsTest :
         describe("the session store settings") {
             it("reads the URL, username and password from the three datasource properties") {
                 val settings = from(complete)
-                settings.url shouldBe "jdbc:h2:mem:example-sessions"
+                settings.url shouldBe "jdbc:postgresql://db.example.test:5432/sessions"
                 settings.username shouldBe "app"
                 settings.password() shouldBe "test-only-password-value"
             }

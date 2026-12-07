@@ -5,6 +5,19 @@ if [ -d tests ]; then
   node --test tests/*.test.mjs || exit 1
 fi
 
+if [ -d migrations ]; then
+  for migration in migrations/*.sql; do
+    case "$migration" in
+      migrations/V1__create_session_tables.sql)
+        npx --yes squawk-cli@2.75.0 --exclude ban-char-field,prefer-bigint-over-int,prefer-text-field "$migration" || exit 1
+        ;;
+      *)
+        npx --yes squawk-cli@2.75.0 "$migration" || exit 1
+        ;;
+    esac
+  done
+fi
+
 if [ -d bff ]; then
   (cd bff && ./gradlew --no-daemon test) || exit 1
 fi

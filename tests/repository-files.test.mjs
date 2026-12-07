@@ -83,6 +83,16 @@ test('the README says the BFF follows the Kotlin BFF template of kore and names 
   assert.match(readme, /BFF[^\n]*follows[^\n]*template[^\n]*kore|kore[^\n]*template[^\n]*BFF/i);
 });
 
+test('AGENTS.md records the sign-in session exception to the no-memory-state rule, with its end condition', () => {
+  const agents = read(agentsPath);
+  assert.match(agents, /^## Exceptions$/m, 'AGENTS.md has no Exceptions section');
+  const exceptions = agents.slice(agents.indexOf('## Exceptions'));
+  assert.ok(exceptions.includes('Sign-in sessions are an exception to "State is never held in memory across replicas"'));
+  assert.ok(exceptions.includes('GOLDEN_PATH_BFF_SHARED_SESSION'), 'the exception does not name the flag');
+  assert.ok(exceptions.includes('It ends when the platform turns the flag on'), 'the exception has no end condition');
+  assert.ok(exceptions.includes('The next BFF release then removes the in-memory path'), 'the exception names no removal');
+});
+
 test('AGENTS.md names no kore-only file, tool or term', () => {
   const agents = read(agentsPath);
   for (const name of koreOnlyNames) {
