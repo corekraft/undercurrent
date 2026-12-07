@@ -65,6 +65,11 @@ test('the pull request template holds exactly one Safety pattern line', () => {
   assert.equal(lines.filter((line) => line.startsWith('Safety pattern:')).length, 1);
 });
 
+test('the Safety pattern line is the last line of the pull request template', () => {
+  const lines = read(templatePath).trimEnd().split('\n');
+  assert.ok(lines.at(-1).startsWith('Safety pattern:'), `last line is "${lines.at(-1)}"`);
+});
+
 for (const [rule, keyword] of agentsRules) {
   test(`AGENTS.md states the rule that ${rule}`, () => {
     assert.ok(read(agentsPath).includes(keyword), `AGENTS.md does not contain "${keyword}"`);

@@ -1,4 +1,3 @@
-Safety pattern:
 Idea:
 Refs corekraft/kore#
 
@@ -7,3 +6,5 @@ Refs corekraft/kore#
 ## Evidence
 
 <!-- List the checks you ran on this head, with their results. -->
+
+Safety pattern:
