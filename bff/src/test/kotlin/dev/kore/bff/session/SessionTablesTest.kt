@@ -1,13 +1,18 @@
 package dev.kore.bff.session
 
+import dev.kore.bff.CountingPool
 import dev.kore.bff.PostgresForTests
+import dev.kore.bff.borrowingOneConnection
 import dev.kore.bff.withPool
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.types.shouldBeInstanceOf
+import io.kotest.matchers.types.shouldNotBeInstanceOf
+import java.sql.Connection
 import java.sql.SQLException
+import javax.sql.DataSource
 
 class SessionTablesTest :
     DescribeSpec({
@@ -31,6 +36,26 @@ class SessionTablesTest :
             it("passes when every session table exists") {
                 withPool(PostgresForTests.migratedDatabase()) { pool ->
                     SessionTables(pool).afterPropertiesSet()
+                }
+            }
+
+            it("borrows one pool connection and returns it") {
+                withPool(PostgresForTests.migratedDatabase()) { pool ->
+                    val counting = CountingPool(pool)
+                    counting.borrowingOneConnection { SessionTables(counting).afterPropertiesSet() }
+                }
+            }
+
+            it("does not report a refused connection as a missing table") {
+                withPool(PostgresForTests.migratedDatabase()) { pool ->
+                    val refusing =
+                        object : DataSource by pool {
+                            override fun getConnection(): Connection =
+                                throw SQLException("the pool refused a connection")
+                        }
+                    val failure =
+                        shouldThrow<Exception> { SessionTables(refusing).afterPropertiesSet() }
+                    failure.shouldNotBeInstanceOf<IllegalStateException>()
                 }
             }
         }

@@ -1,19 +1,22 @@
 package dev.kore.bff.events
 
-import com.zaxxer.hikari.HikariDataSource
 import dev.kore.bff.PostgresForTests
 import dev.kore.bff.TestDatabase
 import dev.kore.bff.startApp
+import dev.kore.bff.withPool
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.types.shouldBeInstanceOf
 import java.sql.DriverManager
 import java.sql.ResultSet
 import java.sql.SQLException
 import java.time.Duration
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import org.jdbi.v3.core.Jdbi
+import org.jdbi.v3.core.statement.UnableToExecuteStatementException
 
 private const val WAIT_SECONDS: Long = 10L
 private const val POLL_MILLIS: Long = 50L
@@ -54,14 +57,7 @@ private fun listenerFor(
 private fun <T> withEvents(
     database: TestDatabase,
     block: (EventRepository) -> T,
-): T =
-    HikariDataSource()
-        .apply {
-            jdbcUrl = database.url
-            username = database.username
-            password = database.password
-        }
-        .use { block(EventRepository(it)) }
+): T = withPool(database) { pool -> block(EventRepository(Jdbi.create(pool))) }
 
 private fun execute(
     database: TestDatabase,
@@ -153,7 +149,11 @@ class EventListenerTest :
                             "CREATE TRIGGER refuse_delete BEFORE DELETE ON events " +
                                 "FOR EACH ROW EXECUTE FUNCTION refuse_delete()",
                         )
-                        shouldThrow<SQLException> { events.append("tick", "{}", 2) }
+                        val failure =
+                            shouldThrow<UnableToExecuteStatementException> {
+                                events.append("tick", "{}", 2)
+                            }
+                        failure.cause.shouldBeInstanceOf<SQLException>()
                         execute(database, "DROP TRIGGER refuse_delete ON events")
                         events.append("tick", "{}", 2)
                     }
