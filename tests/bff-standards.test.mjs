@@ -277,6 +277,12 @@ test('Testcontainers is pinned, the BFF tests run PostgreSQL 17 by digest, and H
 
 const otherSpecStyles =/\b(FunSpec|StringSpec|WordSpec|BehaviorSpec|FreeSpec|ShouldSpec|ExpectSpec|FeatureSpec|AnnotationSpec|FunSpec)\b/;
 
+test('only the event listener calls prepareStatement or createStatement, because every app query runs through JDBI', () => {
+  for (const path of kotlinFiles(mainDir).filter((path) => !/EventListener\.kt$/.test(path))) {
+    assert.doesNotMatch(read(path), /\b(prepareStatement|createStatement)\(/, `${path} runs plain JDBC`);
+  }
+});
+
 test('each BFF Kotest class is a DescribeSpec, built from describe and it blocks, and no other spec style', () => {
   for (const path of kotlinFiles(testDir).filter((path) => /Test\.kt$/.test(path))) {
     const text = read(path);

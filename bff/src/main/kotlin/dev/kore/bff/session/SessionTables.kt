@@ -1,23 +1,25 @@
 package dev.kore.bff.session
 
-import java.sql.SQLException
 import javax.sql.DataSource
+import org.jdbi.v3.core.Jdbi
+import org.jdbi.v3.core.JdbiException
 import org.springframework.beans.factory.InitializingBean
 
-class SessionTables(private val dataSource: DataSource) : InitializingBean {
+class SessionTables(dataSource: DataSource) : InitializingBean {
+    private val jdbi: Jdbi = Jdbi.create(dataSource)
+
     override fun afterPropertiesSet() {
-        dataSource.connection.use { connection ->
-            connection.createStatement().use { statement ->
-                for (table in TABLES) {
-                    try {
-                        statement.executeQuery("SELECT * FROM $table WHERE 1=0").close()
-                    } catch (failure: SQLException) {
-                        throw IllegalStateException(
-                            "the session table $table is missing or unreadable in the session database: " +
-                                "${failure.message}; run the migrate command against it before the app starts",
-                            failure,
-                        )
-                    }
+        jdbi.useHandle<RuntimeException> { handle ->
+            for (table in TABLES) {
+                try {
+                    handle.createQuery("SELECT * FROM $table WHERE 1=0").mapToMap().list()
+                } catch (failure: JdbiException) {
+                    val cause = failure.cause ?: failure
+                    throw IllegalStateException(
+                        "the session table $table is missing or unreadable in the session database: " +
+                            "${cause.message}; run the migrate command against it before the app starts",
+                        cause,
+                    )
                 }
             }
         }
