@@ -25,7 +25,7 @@ if [ -d bff ]; then
 fi
 
 if [ -f frontend/package.json ]; then
-  (cd frontend && npm ci && npm test) || exit 1
+  (cd frontend && npm ci && npm run typecheck && npm run lint && npm test) || exit 1
 fi
 
 if [ ! -d bff ] && [ ! -d frontend ]; then
