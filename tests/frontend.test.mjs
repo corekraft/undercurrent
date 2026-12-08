@@ -27,17 +27,23 @@ function filesUnder(dir, skipped = skippedDirs) {
   });
 }
 
-function runWithFakeNpm(t, script, npmExit) {
+function runWithFakeNpm(t, script, failingSubcommand = '') {
   const dir = mkdtempSync(join(tmpdir(), 'frontend-check-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, 'frontend'));
   writeFileSync(join(dir, 'frontend', 'package.json'), '{}');
-  writeFileSync(join(dir, 'npm'), `#!/bin/sh\necho "npm $* in \${PWD##*/}"\nexit ${npmExit}\n`, {
-    mode: 0o755,
-  });
+  writeFileSync(
+    join(dir, 'npm'),
+    `#!/bin/sh\necho "npm $* in \${PWD##*/}"\n[ "$1" != "${failingSubcommand}" ]\n`,
+    { mode: 0o755 },
+  );
   const env = { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH}` };
   delete env.NODE_TEST_CONTEXT;
   return spawnSync(join(repoDir, 'scripts', script), [], { cwd: dir, env, encoding: 'utf8' });
+}
+
+function npmCalls(stdout) {
+  return stdout.split('\n').filter((line) => line.startsWith('npm '));
 }
 
 function inlineScripts(html) {
@@ -143,13 +149,20 @@ test('the frontend files carry no comment, in any of their formats', () => {
 
 for (const script of ['check.sh', 'full.sh']) {
   test(`${script} installs from the lockfile, then runs the frontend unit tests`, (t) => {
-    const result = runWithFakeNpm(t, script, 0);
+    const result = runWithFakeNpm(t, script);
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.match(result.stdout, /npm ci in frontend\nnpm test in frontend\n/);
   });
 
-  test(`${script} exits 1 when the frontend install or tests fail`, (t) => {
-    const result = runWithFakeNpm(t, script, 1);
+  test(`${script} exits 1 when the frontend install fails, and does not run the tests`, (t) => {
+    const result = runWithFakeNpm(t, script, 'ci');
     assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.deepEqual(npmCalls(result.stdout), ['npm ci in frontend']);
+  });
+
+  test(`${script} exits 1 when the frontend unit tests fail`, (t) => {
+    const result = runWithFakeNpm(t, script, 'test');
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.deepEqual(npmCalls(result.stdout), ['npm ci in frontend', 'npm test in frontend']);
   });
 }
