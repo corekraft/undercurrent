@@ -1,10 +1,12 @@
-import { notifyManager, QueryClientProvider, type QueryClient } from '@tanstack/react-query';
+import { notifyManager, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeAll, vi } from 'vitest';
 import type { FetchFn } from './api';
 import { BoardView } from './BoardView';
+import { fakeEventSource, type FakeMessage } from './fake-event-source';
 import { createQueryClient } from './query-client';
+import type { Stream } from './stream';
 
 const SIZE = 6;
 
@@ -24,14 +26,14 @@ export function emptySnapshot(): Response {
 
 export function fakeFetch(respond: (call: Call) => Response | Promise<Response>) {
   const calls: Call[] = [];
-  const fetchFn: FetchFn = (input, init) => {
+  const fetchFn: FetchFn = async (input, init) => {
     const call: Call = {
       url: input instanceof Request ? input.url : input.toString(),
       method: init?.method ?? 'GET',
       body: typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined,
     };
     calls.push(call);
-    return Promise.resolve().then(() => respond(call));
+    return respond(call);
   };
   return { fetchFn, calls };
 }
@@ -53,33 +55,61 @@ async function settle(): Promise<void> {
   );
 }
 
-function boardOf(client: QueryClient, fetchFn: FetchFn) {
-  return (
-    <QueryClientProvider client={client}>
-      <BoardView fetchFn={fetchFn} size={SIZE} />
-    </QueryClientProvider>
-  );
+export function actedEventSource() {
+  const recorded = fakeEventSource();
+
+  class Acted extends recorded.EventSourceFn {
+    override dispatch(type: string, message: FakeMessage): Promise<unknown> {
+      let heard: Promise<unknown> = Promise.resolve();
+      act(() => {
+        heard = super.dispatch(type, message);
+      });
+      return heard.then(settle);
+    }
+  }
+
+  return { EventSourceFn: Acted, sources: recorded.sources };
 }
 
 export async function showBoard(fetchFn: FetchFn) {
   const client = createQueryClient();
-  const view = render(boardOf(client, fetchFn));
+  const { EventSourceFn, sources } = actedEventSource();
+  const streams: Stream[] = [];
+  function onStream(stream: Stream): void {
+    streams.push(stream);
+  }
+  function boardWith(currentFetchFn: FetchFn) {
+    return (
+      <QueryClientProvider client={client}>
+        <BoardView
+          fetchFn={currentFetchFn}
+          size={SIZE}
+          EventSourceFn={EventSourceFn}
+          onStream={onStream}
+        />
+      </QueryClientProvider>
+    );
+  }
+  const view = render(boardWith(fetchFn));
   await settle();
   async function showAgain(nextFetchFn: FetchFn): Promise<void> {
-    view.rerender(boardOf(client, nextFetchFn));
+    view.rerender(boardWith(nextFetchFn));
     await settle();
   }
-  return { client, showAgain };
+  return { client, showAgain, sources, streams, remove: view.unmount };
 }
 
-export async function showBoardWithNoFetchFn(globalFetch: FetchFn): Promise<void> {
+export async function showBoardWithNoFetchFn(globalFetch: FetchFn) {
+  const { EventSourceFn, sources } = actedEventSource();
   vi.stubGlobal('fetch', globalFetch);
+  vi.stubGlobal('EventSource', EventSourceFn);
   render(
     <QueryClientProvider client={createQueryClient()}>
       <BoardView size={SIZE} />
     </QueryClientProvider>,
   );
   await settle();
+  return sources;
 }
 
 export function markupWithNoProps(): string {
