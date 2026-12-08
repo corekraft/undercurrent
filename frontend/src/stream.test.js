@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { openStream } from './stream.js';
 import { fakeEventSource } from './fake-event-source.js';
