@@ -20,7 +20,7 @@ class EventStreamResetTest :
                         closeAtPoll = 2,
                     )
 
-                served.sent shouldContainExactly listOf(resetFrame(102L))
+                eventFrames(served.sent) shouldContainExactly listOf(resetFrame(102L))
             }
 
             it("writes the reset with no id line and the newest kept seq as data, the cursor") {
@@ -65,7 +65,7 @@ class EventStreamResetTest :
                         closeAtPoll = 4,
                     )
 
-                served.sent shouldContainExactly
+                eventFrames(served.sent) shouldContainExactly
                     listOf(tickFrame(100L), tickFrame(101L), tickFrame(102L))
             }
 
@@ -79,7 +79,7 @@ class EventStreamResetTest :
                         closeAtPoll = 1,
                     )
 
-                served.sent.shouldBeEmpty()
+                eventFrames(served.sent).shouldBeEmpty()
             }
         }
     })

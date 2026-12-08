@@ -15,7 +15,7 @@ class EventStreamHeartbeatTest :
                 val served =
                     serveUntilPoll(EventDispatcher(FakeTable().repository), null, closeAtPoll = 2)
 
-                served.sent shouldContainExactly listOf(HEARTBEAT)
+                withoutPlatform(served.sent) shouldContainExactly listOf(HEARTBEAT)
                 served.queue.waits shouldContainExactly
                     listOf(HEARTBEAT_INTERVAL, HEARTBEAT_INTERVAL)
             }
@@ -26,7 +26,7 @@ class EventStreamHeartbeatTest :
                 val served =
                     serveUntilPoll(EventDispatcher(FakeTable().repository), null, closeAtPoll = 3)
 
-                served.sent shouldContainExactly listOf(HEARTBEAT, HEARTBEAT)
+                withoutPlatform(served.sent) shouldContainExactly listOf(HEARTBEAT, HEARTBEAT)
                 served.queue.waits shouldContainExactly List(3) { HEARTBEAT_INTERVAL }
             }
 
@@ -34,8 +34,9 @@ class EventStreamHeartbeatTest :
                 val served =
                     serveUntilPoll(EventDispatcher(FakeTable().repository), null, closeAtPoll = 2)
 
-                served.sent.single().lines().filter { it.isNotEmpty() } shouldContainExactly
-                    listOf(": heartbeat")
+                withoutPlatform(served.sent).single().lines().filter {
+                    it.isNotEmpty()
+                } shouldContainExactly listOf(": heartbeat")
             }
 
             it(
@@ -66,7 +67,8 @@ class EventStreamHeartbeatTest :
                         }
                     }
 
-                served.sent shouldContainExactly listOf(HEARTBEAT, tickFrame(1L), HEARTBEAT)
+                withoutPlatform(served.sent) shouldContainExactly
+                    listOf(HEARTBEAT, tickFrame(1L), HEARTBEAT)
                 served.queue.waits shouldContainExactly List(4) { HEARTBEAT_INTERVAL }
             }
 
@@ -79,7 +81,9 @@ class EventStreamHeartbeatTest :
 
                 val thrown =
                     shouldThrow<IOException> {
-                        EventStream(subscription, HEARTBEAT_INTERVAL).serve { throw failure }
+                        EventStream(subscription, HEARTBEAT_INTERVAL, TEST_PLATFORM_FRAME).serve {
+                            throw failure
+                        }
                     }
 
                 thrown shouldBe failure

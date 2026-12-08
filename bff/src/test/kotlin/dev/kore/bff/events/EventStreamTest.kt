@@ -1,7 +1,9 @@
 package dev.kore.bff.events
 
+import dev.kore.bff.platform.PlatformFacts
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.shouldBe
 
 class EventStreamTest :
     DescribeSpec({
@@ -16,7 +18,8 @@ class EventStreamTest :
                         closeAtPoll = 4,
                     )
 
-                served.sent.map(::idLine) shouldContainExactly listOf("id: 6", "id: 7", "id: 8")
+                eventFrames(served.sent).map(::idLine) shouldContainExactly
+                    listOf("id: 6", "id: 7", "id: 8")
             }
 
             it("sends no replay when no Last-Event-ID is given, and starts at the next new event") {
@@ -65,7 +68,8 @@ class EventStreamTest :
                         closeAtPoll = 4,
                     )
 
-                served.sent shouldContainExactly listOf(tickFrame(1L), tickFrame(2L), tickFrame(3L))
+                eventFrames(served.sent) shouldContainExactly
+                    listOf(tickFrame(1L), tickFrame(2L), tickFrame(3L))
             }
 
             it("reads the table once, when the stream opens, and on no timer while it waits") {
@@ -74,6 +78,19 @@ class EventStreamTest :
                 serveUntilPoll(EventDispatcher(table.repository), lastEventId = 0L, closeAtPoll = 6)
 
                 table.reads shouldContainExactly listOf(0L)
+            }
+        }
+
+        describe("the platform event frame") {
+            it("writes one JSON object on its data line, with quotes and backslashes escaped") {
+                platformFrameOf(PlatformFacts(pod = "pod\"a", digest = "sha\\256")) shouldBe
+                    listOf(
+                            "event: platform",
+                            """data: {"pod": "pod\"a", "digest": "sha\\256"}""",
+                            "",
+                            "",
+                        )
+                        .joinToString("\n")
             }
         }
     })

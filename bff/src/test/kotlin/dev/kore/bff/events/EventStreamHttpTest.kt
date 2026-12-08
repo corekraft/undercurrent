@@ -70,8 +70,10 @@ class EventStreamHttpTest :
                                 type: String?,
                                 data: String,
                             ) {
-                                received += Received(id, type, data)
-                                arrived.countDown()
+                                if (type == "tick") {
+                                    received += Received(id, type, data)
+                                    arrived.countDown()
+                                }
                             }
                         }
                     val source =
@@ -111,8 +113,10 @@ class EventStreamHttpTest :
                                 type: String?,
                                 data: String,
                             ) {
-                                received += Received(id, type, data)
-                                arrived.countDown()
+                                if (type == "tick") {
+                                    received += Received(id, type, data)
+                                    arrived.countDown()
+                                }
                             }
                         }
                     val threadsBefore = eventStreamThreads()
@@ -131,6 +135,44 @@ class EventStreamHttpTest :
 
                     received.toList() shouldContainExactly
                         listOf(Received(id = "1", type = "tick", data = """{"n": 7}"""))
+                } finally {
+                    context.close()
+                }
+            }
+
+            it("sends one platform event with no id before the replay, over HTTP") {
+                val database = PostgresForTests.migratedDatabase()
+                val context = startApp(*database.properties().toTypedArray(), *NO_HEARTBEAT_IN_TEST)
+                try {
+                    context.getBean(EventRepository::class.java).append("tick", """{"n": 1}""", 10)
+                    val client = OkHttpClient.Builder().readTimeout(Duration.ZERO).build()
+                    val received = ConcurrentLinkedQueue<Received>()
+                    val arrived = CountDownLatch(2)
+                    val listener =
+                        object : EventSourceListener() {
+                            override fun onEvent(
+                                eventSource: EventSource,
+                                id: String?,
+                                type: String?,
+                                data: String,
+                            ) {
+                                received += Received(id, type, data)
+                                arrived.countDown()
+                            }
+                        }
+                    val source =
+                        EventSources.createFactory(client)
+                            .newEventSource(context.eventsRequest(lastEventId = "0"), listener)
+                    try {
+                        arrived.await(20, TimeUnit.SECONDS) shouldBe true
+                    } finally {
+                        source.cancel()
+                    }
+
+                    val frames = received.toList()
+                    frames.map { it.type } shouldContainExactly listOf("platform", "tick")
+                    frames.first().id shouldBe null
+                    frames.first().data shouldContain "\"digest\""
                 } finally {
                     context.close()
                 }
@@ -165,7 +207,8 @@ class EventStreamHttpTest :
                     client.newCall(context.eventsRequest(lastEventId = null)).execute().use {
                         response: Response ->
                         response.code shouldBe 200
-                        response.body.source().readUtf8Line() shouldBe ": heartbeat"
+                        generateSequence { response.body.source().readUtf8Line() }
+                            .firstOrNull { line -> line == ": heartbeat" } shouldBe ": heartbeat"
                     }
                 } finally {
                     context.close()
@@ -180,7 +223,8 @@ class EventStreamHttpTest :
                     val threadsBefore = eventStreamThreads()
                     val call = client.newCall(context.eventsRequest(lastEventId = null))
                     val response = call.execute()
-                    response.body.source().readUtf8Line() shouldBe ": heartbeat"
+                    generateSequence { response.body.source().readUtf8Line() }
+                        .firstOrNull { line -> line == ": heartbeat" } shouldBe ": heartbeat"
                     val streamThreads = eventStreamThreads() - threadsBefore
                     streamThreads.size shouldBe 1
 

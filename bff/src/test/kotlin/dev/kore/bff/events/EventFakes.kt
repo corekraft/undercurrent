@@ -1,5 +1,6 @@
 package dev.kore.bff.events
 
+import dev.kore.bff.platform.PlatformFacts
 import java.time.Duration
 import java.time.Instant
 import org.mockito.ArgumentMatchers.anyLong
@@ -53,6 +54,9 @@ internal class ServedStream(
     val queue: FakeFrames,
 )
 
+internal val TEST_PLATFORM_FRAME: String =
+    platformFrameOf(PlatformFacts(pod = "pod-test", digest = "sha256:test"))
+
 internal fun serveUntilPoll(
     dispatcher: EventDispatcher,
     lastEventId: Long?,
@@ -67,7 +71,7 @@ internal fun serveUntilPoll(
     }
     subscription = dispatcher.subscribe(lastEventId, queue)
     val sent = mutableListOf<String>()
-    EventStream(subscription, heartbeat).serve { sent += it }
+    EventStream(subscription, heartbeat, TEST_PLATFORM_FRAME).serve { sent += it }
     return ServedStream(sent, queue)
 }
 
@@ -79,4 +83,9 @@ internal fun resetFrame(seq: Long): String =
 
 internal fun idLine(frame: String): String = frame.substringBefore("\n")
 
-internal fun eventFrames(frames: List<String>): List<String> = frames.filter { it != HEARTBEAT }
+internal fun withoutPlatform(frames: List<String>): List<String> = frames.filter {
+    it != TEST_PLATFORM_FRAME
+}
+
+internal fun eventFrames(frames: List<String>): List<String> =
+    withoutPlatform(frames).filter { it != HEARTBEAT }
