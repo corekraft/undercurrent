@@ -82,8 +82,8 @@ class EventStreamHeartbeatTest :
                 val thrown =
                     shouldThrow<IOException> {
                         EventStream(subscription, HEARTBEAT_INTERVAL, testPlatformFrame(seq = 3L))
-                            .serve {
-                                throw failure
+                            .serve { frame ->
+                                if (!isPlatformFrame(frame)) throw failure
                             }
                     }
 
