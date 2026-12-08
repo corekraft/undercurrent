@@ -2,9 +2,8 @@ package dev.kore.bff.signin
 
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
-import org.mockito.ArgumentMatchers.anyString
-import org.mockito.Mockito.mock
-import org.mockito.Mockito.`when`
+import io.mockk.every
+import io.mockk.mockk
 import org.springframework.context.annotation.ConditionContext
 import org.springframework.core.env.Environment
 import org.springframework.core.type.AnnotatedTypeMetadata
@@ -12,14 +11,14 @@ import org.springframework.core.type.AnnotatedTypeMetadata
 class SigninEnabledConditionTest :
     DescribeSpec({
         fun registers(variables: Map<String, String>): Boolean {
-            val environment = mock(Environment::class.java)
-            `when`(environment.getProperty(anyString())).thenAnswer {
-                variables[it.getArgument<String>(0)]
-            }
-            val context = mock(ConditionContext::class.java)
-            `when`(context.environment).thenReturn(environment)
-            return SigninEnabledCondition()
-                .matches(context, mock(AnnotatedTypeMetadata::class.java))
+            val environment = mockk<Environment>()
+            every { environment.getProperty(any<String>()) } answers
+                {
+                    variables[firstArg<String>()]
+                }
+            val context = mockk<ConditionContext>()
+            every { context.environment } returns environment
+            return SigninEnabledCondition().matches(context, mockk<AnnotatedTypeMetadata>())
         }
 
         val complete =

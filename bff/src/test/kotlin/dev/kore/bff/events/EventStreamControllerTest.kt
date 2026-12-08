@@ -3,13 +3,12 @@ package dev.kore.bff.events
 import dev.kore.bff.platform.PlatformFacts
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.mockk
 import jakarta.servlet.AsyncEvent
 import java.io.IOException
 import java.time.Duration
 import java.util.concurrent.atomic.AtomicInteger
-import org.mockito.ArgumentMatchers.anyLong
-import org.mockito.BDDMockito.given
-import org.mockito.Mockito.mock
 import org.springframework.mock.web.MockAsyncContext
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.MvcResult
@@ -29,15 +28,17 @@ private class IdleEventStream {
     private val mockMvc: MockMvc
 
     init {
-        val repository: EventRepository = mock(EventRepository::class.java)
-        given(repository.readAfter(anyLong())).willAnswer {
-            reads.incrementAndGet()
-            emptyList<Event>()
-        }
-        given(repository.maxSeq()).willAnswer {
-            reads.incrementAndGet()
-            0L
-        }
+        val repository: EventRepository = mockk()
+        every { repository.readAfter(any()) } answers
+            {
+                reads.incrementAndGet()
+                emptyList<Event>()
+            }
+        every { repository.maxSeq() } answers
+            {
+                reads.incrementAndGet()
+                0L
+            }
         val heartbeat = HeartbeatSettings(Duration.ofHours(1))
         mockMvc =
             MockMvcBuilders.standaloneSetup(
