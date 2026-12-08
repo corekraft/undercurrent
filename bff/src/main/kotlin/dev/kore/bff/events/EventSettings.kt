@@ -23,11 +23,12 @@ internal fun wholeNumber(
     property: String,
     default: Long,
     meaning: String,
+    minimum: Long = 1L,
 ): Long {
     val raw = lookup(property)?.takeIf { it.isNotBlank() } ?: return default
     val value = raw.trim().toLongOrNull()
-    if (value == null || value < 1) {
-        error("$property must be a whole number of at least 1, not \"$raw\"; $meaning")
+    if (value == null || value < minimum) {
+        error("$property must be a whole number of at least $minimum, not \"$raw\"; $meaning")
     }
     return value
 }

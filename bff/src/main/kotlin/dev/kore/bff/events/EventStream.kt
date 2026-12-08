@@ -2,12 +2,20 @@ package dev.kore.bff.events
 
 import dev.kore.bff.platform.PlatformFacts
 import java.time.Duration
+import java.util.concurrent.atomic.AtomicBoolean
 
 class EventStream(
     private val subscription: Subscription,
     private val heartbeatInterval: Duration,
     private val platformFrame: String,
-) {
+    private val completeResponse: () -> Unit = {},
+) : DrainableStream {
+    private val responseEnding = AtomicBoolean(false)
+    private val responseEnded = AtomicBoolean(false)
+
+    override val open: Boolean
+        get() = !responseEnded.get()
+
     fun serve(send: (String) -> Unit) {
         try {
             send(platformFrame)
@@ -18,11 +26,28 @@ class EventStream(
             }
         } finally {
             subscription.close()
+            endResponse()
         }
     }
 
     fun stop() {
         subscription.close()
+    }
+
+    override fun closeCleanly() {
+        subscription.close()
+    }
+
+    override fun forceClose() {
+        subscription.close()
+        endResponse()
+    }
+
+    private fun endResponse() {
+        if (responseEnding.compareAndSet(false, true)) {
+            completeResponse()
+            responseEnded.set(true)
+        }
     }
 }
 

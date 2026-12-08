@@ -36,3 +36,6 @@ spring:
     jdbc:
       initialize-schema: never
       cleanup-cron: "0 */5 * * * *"
+drain:
+  close-delay-seconds: 0
+  max-wait-seconds: 30
