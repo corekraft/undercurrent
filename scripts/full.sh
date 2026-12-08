@@ -6,6 +6,7 @@ if [ -d tests ]; then
 fi
 
 node --test "$(dirname "$0")/check-workflow-pins.test.mjs" || exit 1
+node --test "$(dirname "$0")/check-built-page.test.mjs" || exit 1
 
 if [ -d migrations ]; then
   for migration in migrations/*.sql; do
@@ -25,7 +26,8 @@ if [ -d bff ]; then
 fi
 
 if [ -f frontend/package.json ]; then
-  (cd frontend && npm ci && npm run typecheck && npm run lint && npm test) || exit 1
+  (cd frontend && npm ci && npm run typecheck && npm run lint && npm test && npm run build) || exit 1
+  node "$(dirname "$0")/check-built-page.mjs" frontend/dist || exit 1
 fi
 
 if [ ! -d bff ] && [ ! -d frontend ]; then

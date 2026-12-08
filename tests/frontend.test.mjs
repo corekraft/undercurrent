@@ -10,7 +10,7 @@ const repoDir = fileURLToPath(new URL('..', import.meta.url));
 const frontendDir = join(repoDir, 'frontend');
 const dockerfilePath = join(frontendDir, 'Dockerfile');
 const nginxPath = join(frontendDir, 'nginx.conf');
-const pagePath = join(frontendDir, 'src', 'index.html');
+const pagePath = join(frontendDir, 'index.html');
 const skippedDirs = new Set(['.git', 'node_modules', 'build', '.gradle']);
 const skippedFrontendDirs = new Set(['node_modules', 'dist']);
 const commentMarkers = [/<!--/, /\/\*/, /^\s*\/\//m, /^\s*#/m];
@@ -27,14 +27,23 @@ function filesUnder(dir, skipped = skippedDirs) {
   });
 }
 
-function runWithFakeNpm(t, script, failingCommand = '') {
+const localPage = '<script type="module" src="/assets/index.js"></script>';
+const writeBuiltPage = (page) => (page === null ? 'true' : `mkdir -p dist && echo '${page}' > dist/index.html`);
+
+function runWithFakeNpm(t, script, { failingCommand = '', builtPage = localPage } = {}) {
   const dir = mkdtempSync(join(tmpdir(), 'frontend-check-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, 'frontend'));
   writeFileSync(join(dir, 'frontend', 'package.json'), '{}');
   writeFileSync(
     join(dir, 'npm'),
-    `#!/bin/sh\necho "npm $* in \${PWD##*/}"\n[ "$*" != "${failingCommand}" ]\n`,
+    [
+      '#!/bin/sh',
+      'echo "npm $* in ${PWD##*/}"',
+      `[ "$*" != "${failingCommand}" ] || exit 1`,
+      `[ "$*" != "run build" ] || { ${writeBuiltPage(builtPage)}; }`,
+      '',
+    ].join('\n'),
     { mode: 0o755 },
   );
   const env = { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH}` };
@@ -118,6 +127,21 @@ test('the Dockerfile pins every base image by its sha256 digest', () => {
   }
 });
 
+test('the runtime stage is the nginx image, and it serves the Vite build and no file of the source folder', () => {
+  const runtime = read(dockerfilePath)
+    .split(/^(?=FROM\s)/m)
+    .at(-1)
+    .split('\n');
+  assert.match(runtime[0], /^FROM nginxinc\/nginx-unprivileged:/);
+  assert.deepEqual(
+    runtime.filter((line) => line.startsWith('COPY ')),
+    [
+      'COPY nginx.conf /etc/nginx/conf.d/default.conf',
+      'COPY --from=build /app/dist/ /usr/share/nginx/html/',
+    ],
+  );
+});
+
 test('the repository holds no Kubernetes manifest', () => {
   const yamlFiles = filesUnder(repoDir).filter((path) => /\.ya?ml$/.test(path));
   for (const path of yamlFiles) {
@@ -174,11 +198,12 @@ const frontendCommands = [
   ['the type check', 'run typecheck'],
   ['ESLint', 'run lint'],
   ['the unit test run', 'test'],
+  ['the build', 'run build'],
 ];
 const frontendCalls = frontendCommands.map(([, command]) => `npm ${command} in frontend`);
 
 for (const script of ['check.sh', 'full.sh']) {
-  test(`${script} installs from the lockfile, then runs the type check, ESLint and the unit tests, in this order`, (t) => {
+  test(`${script} installs from the lockfile, then runs the type check, ESLint, the unit tests and the build, in this order`, (t) => {
     const result = runWithFakeNpm(t, script);
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.deepEqual(npmCalls(result.stdout), frontendCalls);
@@ -186,9 +211,22 @@ for (const script of ['check.sh', 'full.sh']) {
 
   for (const [index, [step, command]] of frontendCommands.entries()) {
     test(`${script} exits 1 when ${step} fails, and runs no later frontend command`, (t) => {
-      const result = runWithFakeNpm(t, script, command);
+      const result = runWithFakeNpm(t, script, { failingCommand: command });
       assert.equal(result.status, 1, result.stdout + result.stderr);
       assert.deepEqual(npmCalls(result.stdout), frontendCalls.slice(0, index + 1));
     });
   }
+
+  test(`${script} exits 1 when the built page loads a resource from a different host`, (t) => {
+    const builtPage = '<script src="https://example.com/a.js"></script>';
+    const result = runWithFakeNpm(t, script, { builtPage });
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.equal(result.stderr, 'index.html: src names a different host: https://example.com/a.js\n');
+  });
+
+  test(`${script} exits 1 when the build writes no page to frontend/dist`, (t) => {
+    const result = runWithFakeNpm(t, script, { builtPage: null });
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.equal(result.stderr, 'frontend/dist/index.html does not exist\n');
+  });
 }
