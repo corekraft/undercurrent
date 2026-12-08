@@ -1,13 +1,25 @@
+import { openStream } from './stream.js';
+
 export const BOARD_SIZE = 16;
 export const TILES_PATH = '/api/tiles';
 
 const LOAD_FAILED = 'Could not load the board. Reload the page.';
 const WRITE_FAILED = 'Could not place the tile. Try again.';
 
-export async function start(doc, fetchFn = globalThis.fetch) {
+export async function start(
+  doc,
+  fetchFn = globalThis.fetch,
+  EventSourceFn = globalThis.EventSource,
+) {
   const board = createBoard(doc, fetchFn);
-  await board.load();
-  return board;
+  const seq = await board.load();
+  const stream = openStream({
+    EventSourceFn,
+    onTile: board.receive,
+    onReset: board.load,
+    lastId: seq,
+  });
+  return { ...board, stream };
 }
 
 function createBoard(doc, fetchFn) {
@@ -16,6 +28,8 @@ function createBoard(doc, fetchFn) {
   const color = doc.getElementById('color');
   const cells = [];
   const state = { seq: 0 };
+  const streamed = new Map();
+  let loads = 0;
 
   root.style.gridTemplateColumns = `repeat(${BOARD_SIZE}, 1.5rem)`;
   for (let y = 0; y < BOARD_SIZE; y += 1) {
@@ -40,19 +54,34 @@ function createBoard(doc, fetchFn) {
     cells[tile.y * BOARD_SIZE + tile.x].style.backgroundColor = tile.color;
   }
 
+  function receive(tile, seq) {
+    if (seq > 0 && seq <= state.seq) return;
+    streamed.set(`${tile.x},${tile.y}`, { tile, seq });
+    draw(tile);
+  }
+
+  function refuse(attempt) {
+    if (attempt === loads) say(LOAD_FAILED);
+    return null;
+  }
+
   async function load() {
+    loads += 1;
+    const mine = loads;
     try {
       const response = await fetchFn(TILES_PATH);
-      if (!response.ok) {
-        say(LOAD_FAILED);
-        return;
-      }
+      if (!response.ok) return refuse(mine);
       const snapshot = await response.json();
+      if (mine !== loads) return null;
       state.seq = snapshot.seq;
       snapshot.tiles.forEach((tile) => draw(tile));
+      streamed.forEach(({ tile, seq }) => {
+        if (seq > snapshot.seq) draw(tile);
+      });
       say('');
+      return snapshot.seq;
     } catch {
-      say(LOAD_FAILED);
+      return refuse(mine);
     }
   }
 
@@ -75,5 +104,5 @@ function createBoard(doc, fetchFn) {
     }
   }
 
-  return { state, load, place };
+  return { state, load, place, receive };
 }
