@@ -32,14 +32,23 @@ test('the snapshot loader calls only /api/tiles', async () => {
   expect(requestedPaths(fetchFn)).toEqual(['/api/tiles']);
 });
 
+function acceptedReply(seq: number): Response {
+  return new Response(JSON.stringify({ seq }), { status: 201 });
+}
+
+test('posting a tile returns the seq that the answer of the write carries', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(acceptedReply(3)));
+  expect(await postTile(fetchFn, tile)).toEqual({ seq: 3 });
+});
+
 test('posting a tile calls only /api/tiles', async () => {
-  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(new Response(null, { status: 204 })));
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(acceptedReply(1)));
   await postTile(fetchFn, tile);
   expect(requestedPaths(fetchFn)).toEqual(['/api/tiles']);
 });
 
 test('posting a tile sends it as a JSON POST', async () => {
-  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(new Response(null, { status: 204 })));
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(acceptedReply(1)));
   await postTile(fetchFn, tile);
   const init = fetchFn.mock.calls[0]?.[1];
   expect(init?.method).toBe('POST');

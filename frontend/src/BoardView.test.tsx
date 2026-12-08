@@ -120,7 +120,7 @@ test('a snapshot the server refuses draws no tile and shows a short message', as
 test('a write the server accepts draws its tile and clears the message of the failed write before it', async () => {
   let status = 500;
   const { fetchFn } = fakeFetch((call) =>
-    call.method === 'POST' ? reply(status, {}) : emptySnapshot(),
+    call.method === 'POST' ? reply(status, { seq: 1 }) : emptySnapshot(),
   );
   await showBoard(fetchFn);
   await clickCell(4, 5);

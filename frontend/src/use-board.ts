@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { postTile, snapshotLoader, type FetchFn } from './api';
 import {
   EMPTY_BOARD,
-  withPlacedTile,
   withSnapshot,
   withStreamedTile,
   type BoardState,
@@ -102,8 +101,8 @@ export function useBoard(
 
   const { mutate: place } = useMutation({
     mutationFn: (tile: Tile) => postTile(fetchFn, tile),
-    onSuccess: (_, tile) => {
-      write((board) => withPlacedTile(board, tile));
+    onSuccess: (answer, tile) => {
+      write((board) => withStreamedTile(board, tile, answer.seq));
       setMessage('');
     },
     onError: () => {
