@@ -5,16 +5,22 @@ import {
   EMPTY_BOARD,
   withPlacedTile,
   withSnapshot,
+  withStreamedTile,
   type BoardState,
   type Tile,
 } from './board-state';
+import { openStream, type EventSourceCtor, type Stream } from './stream';
 
 export const BOARD_KEY = ['board'] as const;
 
 const LOAD_FAILED = 'Could not load the board. Reload the page.';
 const WRITE_FAILED = 'Could not place the tile. Try again.';
 
-export function useBoard(fetchFn: FetchFn) {
+export function useBoard(
+  fetchFn: FetchFn,
+  EventSourceFn: EventSourceCtor,
+  onStream?: (stream: Stream) => void,
+) {
   const client = useQueryClient();
   const [message, setMessage] = useState('');
   const loads = useRef(0);
@@ -51,11 +57,28 @@ export function useBoard(fetchFn: FetchFn) {
   }, [client, fetchFn, write]);
 
   useEffect(() => {
+    const opened: Stream[] = [];
+    let left = false;
     async function start() {
-      await load();
+      const seq = await load();
+      if (left) return;
+      const stream = openStream({
+        EventSourceFn,
+        onTile: (tile, tileSeq) => {
+          write((board) => withStreamedTile(board, tile, tileSeq));
+        },
+        onReset: load,
+        lastId: seq,
+      });
+      opened.push(stream);
+      onStream?.(stream);
     }
     void start();
-  }, [load]);
+    return () => {
+      left = true;
+      for (const stream of opened) stream.close();
+    };
+  }, [load, write, EventSourceFn, onStream]);
 
   const { mutate: place } = useMutation({
     mutationFn: (tile: Tile) => postTile(fetchFn, tile),

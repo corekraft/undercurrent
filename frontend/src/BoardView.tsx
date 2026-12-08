@@ -1,11 +1,14 @@
 import { memo, useCallback, useRef } from 'react';
 import type { FetchFn } from './api';
 import { BOARD_SIZE, cellKey } from './board-state';
+import type { EventSourceCtor, Stream } from './stream';
 import { useBoard } from './use-board';
 
 interface BoardViewProps {
   fetchFn?: FetchFn;
   size?: number;
+  EventSourceFn?: EventSourceCtor;
+  onStream?: (stream: Stream) => void;
 }
 
 const FIRST_COLOR = '#1f6feb';
@@ -33,8 +36,10 @@ const Cell = memo(function Cell({ x, y, color, onPick }: Readonly<CellProps>) {
 export function BoardView({
   fetchFn = globalThis.fetch,
   size = BOARD_SIZE,
+  EventSourceFn = globalThis.EventSource,
+  onStream,
 }: Readonly<BoardViewProps>) {
-  const { board, message, place } = useBoard(fetchFn);
+  const { board, message, place } = useBoard(fetchFn, EventSourceFn, onStream);
   const chosen = useRef<HTMLInputElement>(null);
   const pick = useCallback(
     (x: number, y: number) => {
