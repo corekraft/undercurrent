@@ -42,8 +42,9 @@ private fun MockMvc.writeTile(
     body: String,
     writer: Principal? = null,
     writeHeader: String? = null,
+    contentType: MediaType = MediaType.APPLICATION_JSON,
 ): MockHttpServletResponse {
-    val request = post("/api/tiles").contentType(MediaType.APPLICATION_JSON).content(body)
+    val request = post("/api/tiles").contentType(contentType).content(body)
     if (writer != null) request.principal(writer)
     if (writeHeader != null) request.header("X-Undercurrent-Write", writeHeader)
     return perform(request).andReturn().response
@@ -164,14 +165,85 @@ class TileControllerTest :
                 response.status shouldBe 401
                 verify(exactly = 0) { repository.append(any(), any(), any()) }
             }
+        }
 
-            it("answers 400 and stores nothing when the body is not a JSON object") {
+        describe("a tile write whose body cannot be read") {
+            val someone = Principal { "probe-subject" }
+            val unreadable =
+                listOf(
+                    Triple("{", MediaType.APPLICATION_JSON, 400),
+                    Triple(RED_TILE, MediaType.TEXT_PLAIN, 415),
+                )
+
+            unreadable.forEach { (body, contentType, springStatus) ->
+                it("answers 400 naming the body for $contentType with sign-in on and no user") {
+                    val repository = mockk<EventRepository>()
+
+                    val response =
+                        mockMvcFor(repository, SIGNIN_ON).writeTile(body, contentType = contentType)
+
+                    response.status shouldBe 400
+                    response.contentAsString shouldBe
+                        """{"error":"the body must be a tile as a JSON object"}"""
+                    verify(exactly = 0) { repository.append(any(), any(), any()) }
+                }
+
+                it("leaves Spring's $springStatus for $contentType with sign-in off") {
+                    val repository = mockk<EventRepository>()
+
+                    val response = mockMvcFor(repository).writeTile(body, contentType = contentType)
+
+                    response.status shouldBe springStatus
+                    response.contentAsString shouldBe ""
+                    verify(exactly = 0) { repository.append(any(), any(), any()) }
+                }
+
+                it("leaves Spring's $springStatus for $contentType from a user with the header") {
+                    val repository = mockk<EventRepository>()
+
+                    val response =
+                        mockMvcFor(repository, SIGNIN_ON)
+                            .writeTile(
+                                body,
+                                writer = someone,
+                                writeHeader = "1",
+                                contentType = contentType,
+                            )
+
+                    response.status shouldBe springStatus
+                    response.contentAsString shouldBe ""
+                    verify(exactly = 0) { repository.append(any(), any(), any()) }
+                }
+
+                listOf(null, "true").forEach { header ->
+                    it("answers 403 for $contentType from a user with header $header") {
+                        val repository = mockk<EventRepository>()
+
+                        val response =
+                            mockMvcFor(repository, SIGNIN_ON)
+                                .writeTile(
+                                    body,
+                                    writer = someone,
+                                    writeHeader = header,
+                                    contentType = contentType,
+                                )
+
+                        response.status shouldBe 403
+                        response.contentAsString shouldBe ""
+                        verify(exactly = 0) { repository.append(any(), any(), any()) }
+                    }
+                }
+            }
+
+            it("answers 403, not 400, to a bad field from a user with no write header") {
                 val repository = mockk<EventRepository>()
 
-                val response = mockMvcFor(repository, SIGNIN_ON).writeTile("{")
+                val response =
+                    mockMvcFor(repository, SIGNIN_ON)
+                        .writeTile("""{"x":1,"y":2}""", writer = someone)
 
-                response.status shouldBe 400
-                response.contentAsString shouldContain "the body must be a tile as a JSON object"
+                response.status shouldBe 403
+                response.contentAsString shouldBe ""
                 verify(exactly = 0) { repository.append(any(), any(), any()) }
             }
         }

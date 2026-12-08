@@ -36,11 +36,13 @@ private fun ConfigurableApplicationContext.postJson(
 private fun ConfigurableApplicationContext.postText(
     path: String,
     text: String,
+    vararg headers: Pair<String, String>,
 ): HttpResponse<String> {
     val request =
         HttpRequest.newBuilder(URI.create("http://localhost:${port()}$path"))
             .header("Content-Type", "text/plain")
             .POST(HttpRequest.BodyPublishers.ofString(text))
+    headers.forEach { (name, value) -> request.header(name, value) }
     return HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofString())
 }
 
@@ -248,6 +250,32 @@ class TileApiWithSessionTest :
                 context.get("/api/tiles").body() shouldBe """{"seq":0,"tiles":[]}"""
             }
 
+            it("answers 403 with no write header to a body it cannot read") {
+                context.postJson("/api/tiles", "{", "Cookie" to cookie).statusCode() shouldBe 403
+                context
+                    .postText("/api/tiles", tileAt(1, 2), "Cookie" to cookie)
+                    .statusCode() shouldBe 403
+
+                context.get("/api/tiles").body() shouldBe """{"seq":0,"tiles":[]}"""
+            }
+
+            it("leaves Spring's own answer to a body it cannot read with the write header") {
+                val notJson = context.postJson("/api/tiles", "{", "Cookie" to cookie, WRITE_HEADER)
+                val notAType =
+                    context.postText(
+                        "/api/tiles",
+                        tileAt(1, 2),
+                        "Cookie" to cookie,
+                        WRITE_HEADER,
+                    )
+
+                notJson.statusCode() shouldBe 400
+                notJson.body() shouldNotContain "the body must be a tile"
+                notAType.statusCode() shouldBe 415
+                notAType.body() shouldNotContain "the body must be a tile"
+                context.get("/api/tiles").body() shouldBe """{"seq":0,"tiles":[]}"""
+            }
+
             it("answers 201 to a board cell write with the write header") {
                 val write =
                     context.postJson("/api/tiles", tileAt(1, 2), "Cookie" to cookie, WRITE_HEADER)
@@ -269,6 +297,16 @@ class TileApiSignInOffTest :
         afterSpec { context.close() }
 
         describe("a tile write with sign-in off") {
+            it("leaves Spring's own answer to a body it cannot read") {
+                val notJson = context.postJson("/api/tiles", "{")
+                val notAType = context.postText("/api/tiles", tileAt(1, 2))
+
+                notJson.statusCode() shouldBe 400
+                notJson.body() shouldNotContain "the body must be a tile"
+                notAType.statusCode() shouldBe 415
+                notAType.body() shouldNotContain "the body must be a tile"
+            }
+
             it("answers 201 to a board cell write with no session and no header") {
                 context.postJson("/api/tiles", tileAt(1, 2)).statusCode() shouldBe 201
             }
