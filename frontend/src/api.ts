@@ -1,6 +1,9 @@
 import type { Snapshot, Tile } from './board-state';
 
 export const TILES_PATH = '/api/tiles';
+export const WHOAMI_PATH = '/api/whoami';
+export const SIGN_IN_ADDRESS = '/oauth2/authorization/golden-path';
+export const SIGN_IN_TRIED_KEY = 'undercurrent.sign-in-tried';
 
 export type FetchFn = typeof fetch;
 
@@ -31,4 +34,28 @@ export async function postTile(fetchFn: FetchFn, tile: Tile): Promise<WriteAnswe
     }),
   );
   return (await response.json()) as WriteAnswer;
+}
+
+async function askedForSignIn(fetchFn: FetchFn): Promise<Response | null> {
+  try {
+    return await fetchFn(WHOAMI_PATH, {
+      redirect: 'manual',
+      headers: { Accept: 'application/json' },
+    });
+  } catch {
+    return null;
+  }
+}
+
+export async function needsSignIn(fetchFn: FetchFn, pathname: string): Promise<boolean> {
+  if (pathname === '/login') return false;
+  const answer = await askedForSignIn(fetchFn);
+  if (answer === null) return false;
+  if (answer.type !== 'opaqueredirect') {
+    sessionStorage.removeItem(SIGN_IN_TRIED_KEY);
+    return false;
+  }
+  if (sessionStorage.getItem(SIGN_IN_TRIED_KEY) !== null) return false;
+  sessionStorage.setItem(SIGN_IN_TRIED_KEY, '1');
+  return true;
 }

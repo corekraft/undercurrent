@@ -1,7 +1,26 @@
-import { expect, test, vi } from 'vitest';
-import { fetchSnapshot, postTile, snapshotLoader, type FetchFn } from './api';
+import { beforeEach, expect, test, vi } from 'vitest';
+import {
+  fetchSnapshot,
+  needsSignIn,
+  postTile,
+  SIGN_IN_TRIED_KEY,
+  snapshotLoader,
+  type FetchFn,
+} from './api';
 
 const tile = { x: 1, y: 2, color: 'red' };
+
+beforeEach(() => {
+  sessionStorage.clear();
+});
+
+function redirectAnswer(): Response {
+  return { type: 'opaqueredirect' } as Response;
+}
+
+function signedInAnswer(): Response {
+  return new Response(JSON.stringify({ signedIn: true }), { status: 200 });
+}
 
 function snapshotReply(): Response {
   return new Response(JSON.stringify({ seq: 3, tiles: [tile] }), { status: 200 });
@@ -69,4 +88,55 @@ test('the snapshot loader rejects a reply with status 500', async () => {
 test('posting a tile rejects a reply with status 500', async () => {
   const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(statusReply(500)));
   await expect(postTile(fetchFn, tile)).rejects.toThrow('HTTP 500');
+});
+
+test('a redirect answer from the whoami request asks for a sign-in', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(redirectAnswer()));
+  expect(await needsSignIn(fetchFn, '/')).toBe(true);
+});
+
+test('the whoami request is sent once, to /api/whoami, with redirect manual and Accept JSON', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(redirectAnswer()));
+  await needsSignIn(fetchFn, '/');
+  expect(requestedPaths(fetchFn)).toEqual(['/api/whoami']);
+  const init = fetchFn.mock.calls[0]?.[1];
+  expect(init?.redirect).toBe('manual');
+  expect(new Headers(init?.headers).get('Accept')).toBe('application/json');
+});
+
+test('a second redirect answer in the same tab asks for no second sign-in', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(redirectAnswer()));
+  expect(await needsSignIn(fetchFn, '/')).toBe(true);
+  expect(await needsSignIn(fetchFn, '/')).toBe(false);
+});
+
+test('a signed-in answer clears the sign-in mark, so the next redirect answer asks for a sign-in again', async () => {
+  const answers = [redirectAnswer(), signedInAnswer(), redirectAnswer()];
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(answers.shift() ?? redirectAnswer()));
+  expect(await needsSignIn(fetchFn, '/')).toBe(true);
+  expect(await needsSignIn(fetchFn, '/')).toBe(false);
+  expect(await needsSignIn(fetchFn, '/')).toBe(true);
+});
+
+test('a redirect answer marks the tab in session storage under the sign-in tried key', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(redirectAnswer()));
+  await needsSignIn(fetchFn, '/');
+  expect(SIGN_IN_TRIED_KEY).toBe('undercurrent.sign-in-tried');
+  expect(sessionStorage.getItem(SIGN_IN_TRIED_KEY)).toBe('1');
+});
+
+test('the page at /login asks for no sign-in and sends no request', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(redirectAnswer()));
+  expect(await needsSignIn(fetchFn, '/login')).toBe(false);
+  expect(fetchFn).not.toHaveBeenCalled();
+});
+
+test('a whoami request that throws asks for no sign-in', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.reject(new TypeError('network error')));
+  expect(await needsSignIn(fetchFn, '/')).toBe(false);
+});
+
+test.each([404, 500])('a whoami reply with status %i asks for no sign-in', async (status) => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(statusReply(status)));
+  expect(await needsSignIn(fetchFn, '/')).toBe(false);
 });

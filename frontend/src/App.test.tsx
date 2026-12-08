@@ -68,3 +68,21 @@ test('main renders App into the element with the id root', async () => {
   await settle();
   expect(cellColors('#root #board')).toHaveLength(256);
 });
+
+test('main renders no board and sends the visitor to sign-in after a redirect answer from whoami', async () => {
+  vi.resetModules();
+  sessionStorage.clear();
+  const assign = vi.fn<(url: string) => void>();
+  vi.stubGlobal('location', { pathname: '/', assign });
+  vi.stubGlobal('fetch', () => Promise.resolve({ type: 'opaqueredirect' } as Response));
+  document.body.innerHTML = '<div id="root"></div>';
+  try {
+    await act(() => import('./main'));
+    await settle();
+    expect(assign).toHaveBeenCalledWith('/oauth2/authorization/golden-path');
+    expect(document.getElementById('board')).toBeNull();
+    expect(document.getElementById('root')?.innerHTML).toBe('');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
