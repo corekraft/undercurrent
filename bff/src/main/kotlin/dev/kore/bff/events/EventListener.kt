@@ -7,6 +7,7 @@ import java.time.Duration
 import java.util.Properties
 import java.util.concurrent.CopyOnWriteArrayList
 import org.postgresql.PGConnection
+import org.slf4j.LoggerFactory
 
 const val EVENT_LISTENER_APPLICATION_NAME: String = "undercurrent-event-listener"
 
@@ -26,6 +27,7 @@ class EventListener(
     private val password: String,
     private val retryWait: Duration = Duration.ofSeconds(1),
 ) : AutoCloseable {
+    private val log = LoggerFactory.getLogger(EventListener::class.java)
     private val handlers = CopyOnWriteArrayList<EventHandler>()
 
     @Volatile private var running = false
@@ -66,7 +68,7 @@ class EventListener(
         try {
             connect().use { connection ->
                 listen(connection)
-                if (reconnect) handlers.forEach { it.onReconnect() }
+                if (reconnect) notifyHandlers { it.onReconnect() }
                 deliver(connection.unwrap(PGConnection::class.java))
             }
         } catch (expectedDrop: SQLException) {
@@ -92,8 +94,17 @@ class EventListener(
         while (running) {
             connection.getNotifications(NOTIFICATION_POLL_MILLIS)?.forEach { notification ->
                 val seq = notification.parameter.toLong()
-                handlers.forEach { it.onEvent(seq) }
+                notifyHandlers { it.onEvent(seq) }
             }
+        }
+    }
+
+    private fun notifyHandlers(call: (EventHandler) -> Unit) {
+        handlers.forEach { handler ->
+            runCatching { call(handler) }
+                .onFailure { failure ->
+                    log.error("an event handler failed, and the listener keeps running", failure)
+                }
         }
     }
 
