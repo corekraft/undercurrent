@@ -21,6 +21,9 @@ class EventStoreConfiguration {
 
     @Bean fun eventRepository(store: EventStore): EventRepository = store.repository
 
+    @Bean
+    fun eventDispatcher(repository: EventRepository): EventDispatcher = EventDispatcher(repository)
+
     @Bean(destroyMethod = "close")
     @DependsOn("eventStore")
     fun eventListener(

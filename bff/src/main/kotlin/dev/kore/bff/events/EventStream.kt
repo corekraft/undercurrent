@@ -2,62 +2,24 @@ package dev.kore.bff.events
 
 import java.time.Duration
 
-fun interface StreamClock {
-    fun sleep(duration: Duration)
-}
-
-object SystemStreamClock : StreamClock {
-    override fun sleep(duration: Duration) {
-        Thread.sleep(duration.toMillis())
-    }
-}
-
 class EventStream(
-    private val repository: EventRepository,
-    private val pollInterval: Duration,
+    private val subscription: Subscription,
     private val heartbeatInterval: Duration,
-    private val clock: StreamClock,
 ) {
-    fun serve(
-        lastEventId: Long?,
-        isOpen: () -> Boolean = { true },
-        send: (String) -> Unit,
-    ) {
-        if (!isOpen()) return
-        var cursor = resumeCursor(lastEventId, send)
-        var sinceWrite = Duration.ZERO
-        while (isOpen()) {
-            val events = repository.readAfter(cursor)
-            for (event in events) {
-                send(frameOf(event))
-                cursor = event.seq
+    fun serve(send: (String) -> Unit) {
+        try {
+            while (!subscription.closed) {
+                val frame = subscription.next(heartbeatInterval)
+                if (subscription.closed) break
+                send(frame ?: HEARTBEAT_FRAME)
             }
-            if (events.isNotEmpty()) sinceWrite = Duration.ZERO
-            val wait = minOf(pollInterval, heartbeatInterval.minus(sinceWrite))
-            clock.sleep(wait)
-            sinceWrite = sinceWrite.plus(wait)
-            if (sinceWrite >= heartbeatInterval) {
-                send(HEARTBEAT_FRAME)
-                sinceWrite = Duration.ZERO
-            }
+        } finally {
+            subscription.close()
         }
     }
 
-    private fun resumeCursor(
-        lastEventId: Long?,
-        send: (String) -> Unit,
-    ): Long {
-        if (lastEventId != null && isBehindKept(lastEventId)) {
-            val newest = repository.maxSeq()
-            send(resetFrameOf(newest))
-            return newest
-        }
-        return lastEventId ?: repository.maxSeq()
-    }
-
-    private fun isBehindKept(lastEventId: Long): Boolean {
-        val oldest = repository.oldestSeq() ?: return false
-        return lastEventId < oldest - 1
+    fun stop() {
+        subscription.close()
     }
 }
 
