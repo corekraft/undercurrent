@@ -46,7 +46,7 @@ export function heldReply() {
   return { response, answer };
 }
 
-async function settle(): Promise<void> {
+export async function settle(): Promise<void> {
   await act(
     () =>
       new Promise((resolve) => {

@@ -6,15 +6,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  globalIgnores([
-    'dist',
-    'eslint.config.js',
-    'src/board.js',
-    'src/board.test.js',
-    'src/stream.js',
-    'src/stream.test.js',
-    'src/fake-event-source.js',
-  ]),
+  globalIgnores(['dist', 'eslint.config.js']),
   tseslint.configs.strictTypeChecked,
   sonarjs.configs.recommended,
   deMorgan.configs.recommended,
