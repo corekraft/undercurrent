@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import '../frontend/src/board.test.js';
-import '../frontend/src/stream.test.js';
 
 const repoDir = fileURLToPath(new URL('..', import.meta.url));
 const frontendDir = join(repoDir, 'frontend');
@@ -12,18 +12,38 @@ const dockerfilePath = join(frontendDir, 'Dockerfile');
 const nginxPath = join(frontendDir, 'nginx.conf');
 const pagePath = join(frontendDir, 'src', 'index.html');
 const skippedDirs = new Set(['.git', 'node_modules', 'build', '.gradle']);
+const skippedFrontendDirs = new Set(['node_modules', 'dist']);
 const commentMarkers = [/<!--/, /\/\*/, /^\s*\/\//m, /^\s*#/m];
 
 function read(path) {
   return readFileSync(path, 'utf8');
 }
 
-function filesUnder(dir) {
+function filesUnder(dir, skipped = skippedDirs) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
-    if (entry.isDirectory()) return skippedDirs.has(entry.name) ? [] : filesUnder(path);
+    if (entry.isDirectory()) return skipped.has(entry.name) ? [] : filesUnder(path, skipped);
     return [path];
   });
+}
+
+function runWithFakeNpm(t, script, failingSubcommand = '') {
+  const dir = mkdtempSync(join(tmpdir(), 'frontend-check-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, 'frontend'));
+  writeFileSync(join(dir, 'frontend', 'package.json'), '{}');
+  writeFileSync(
+    join(dir, 'npm'),
+    `#!/bin/sh\necho "npm $* in \${PWD##*/}"\n[ "$1" != "${failingSubcommand}" ]\n`,
+    { mode: 0o755 },
+  );
+  const env = { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH}` };
+  delete env.NODE_TEST_CONTEXT;
+  return spawnSync(join(repoDir, 'scripts', script), [], { cwd: dir, env, encoding: 'utf8' });
+}
+
+function npmCalls(stdout) {
+  return stdout.split('\n').filter((line) => line.startsWith('npm '));
 }
 
 function inlineScripts(html) {
@@ -110,12 +130,39 @@ test('the repository holds no Kubernetes manifest', () => {
 });
 
 test('the frontend files carry no comment, in any of their formats', () => {
-  const files = filesUnder(frontendDir);
+  const files = filesUnder(frontendDir, skippedFrontendDirs);
   assert.ok(files.length > 0, 'the frontend folder holds no file');
   for (const path of files) {
     const text = read(path);
+    if (path.endsWith('.json')) {
+      assert.doesNotThrow(
+        () => JSON.parse(text),
+        `${basename(path)} is not strict JSON, so it can carry a comment`,
+      );
+      continue;
+    }
     for (const marker of commentMarkers) {
       assert.doesNotMatch(text, marker, `${basename(path)} carries a comment`);
     }
   }
 });
+
+for (const script of ['check.sh', 'full.sh']) {
+  test(`${script} installs from the lockfile, then runs the frontend unit tests`, (t) => {
+    const result = runWithFakeNpm(t, script);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.match(result.stdout, /npm ci in frontend\nnpm test in frontend\n/);
+  });
+
+  test(`${script} exits 1 when the frontend install fails, and does not run the tests`, (t) => {
+    const result = runWithFakeNpm(t, script, 'ci');
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.deepEqual(npmCalls(result.stdout), ['npm ci in frontend']);
+  });
+
+  test(`${script} exits 1 when the frontend unit tests fail`, (t) => {
+    const result = runWithFakeNpm(t, script, 'test');
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.deepEqual(npmCalls(result.stdout), ['npm ci in frontend', 'npm test in frontend']);
+  });
+}
