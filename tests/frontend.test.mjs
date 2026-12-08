@@ -27,14 +27,14 @@ function filesUnder(dir, skipped = skippedDirs) {
   });
 }
 
-function runWithFakeNpm(t, script, failingSubcommand = '') {
+function runWithFakeNpm(t, script, failingCommand = '') {
   const dir = mkdtempSync(join(tmpdir(), 'frontend-check-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(join(dir, 'frontend'));
   writeFileSync(join(dir, 'frontend', 'package.json'), '{}');
   writeFileSync(
     join(dir, 'npm'),
-    `#!/bin/sh\necho "npm $* in \${PWD##*/}"\n[ "$1" != "${failingSubcommand}" ]\n`,
+    `#!/bin/sh\necho "npm $* in \${PWD##*/}"\n[ "$*" != "${failingCommand}" ]\n`,
     { mode: 0o755 },
   );
   const env = { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH}` };
@@ -147,22 +147,48 @@ test('the frontend files carry no comment, in any of their formats', () => {
   }
 });
 
+function frontendPackage() {
+  return JSON.parse(read(join(frontendDir, 'package.json')));
+}
+
+test('the frontend test script runs Vitest once, so the check never waits in watch mode', () => {
+  assert.equal(frontendPackage().scripts.test, 'vitest run');
+});
+
+test('the frontend lint script allows no warning, so an ESLint warning fails the check', () => {
+  assert.match(frontendPackage().scripts.lint, /(^|\s)--max-warnings 0(\s|$)/);
+});
+
+test('the frontend pins every dependency and development dependency to an exact version', () => {
+  const { dependencies, devDependencies } = frontendPackage();
+  const pins = [...Object.entries(dependencies), ...Object.entries(devDependencies)];
+  assert.ok(pins.length > 0, 'package.json names no dependency');
+  assert.deepEqual(
+    pins.filter(([, version]) => !/^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/.test(version)),
+    [],
+  );
+});
+
+const frontendCommands = [
+  ['the frontend install', 'ci'],
+  ['the type check', 'run typecheck'],
+  ['ESLint', 'run lint'],
+  ['the unit test run', 'test'],
+];
+const frontendCalls = frontendCommands.map(([, command]) => `npm ${command} in frontend`);
+
 for (const script of ['check.sh', 'full.sh']) {
-  test(`${script} installs from the lockfile, then runs the frontend unit tests`, (t) => {
+  test(`${script} installs from the lockfile, then runs the type check, ESLint and the unit tests, in this order`, (t) => {
     const result = runWithFakeNpm(t, script);
     assert.equal(result.status, 0, result.stdout + result.stderr);
-    assert.match(result.stdout, /npm ci in frontend\nnpm test in frontend\n/);
+    assert.deepEqual(npmCalls(result.stdout), frontendCalls);
   });
 
-  test(`${script} exits 1 when the frontend install fails, and does not run the tests`, (t) => {
-    const result = runWithFakeNpm(t, script, 'ci');
-    assert.equal(result.status, 1, result.stdout + result.stderr);
-    assert.deepEqual(npmCalls(result.stdout), ['npm ci in frontend']);
-  });
-
-  test(`${script} exits 1 when the frontend unit tests fail`, (t) => {
-    const result = runWithFakeNpm(t, script, 'test');
-    assert.equal(result.status, 1, result.stdout + result.stderr);
-    assert.deepEqual(npmCalls(result.stdout), ['npm ci in frontend', 'npm test in frontend']);
-  });
+  for (const [index, [step, command]] of frontendCommands.entries()) {
+    test(`${script} exits 1 when ${step} fails, and runs no later frontend command`, (t) => {
+      const result = runWithFakeNpm(t, script, command);
+      assert.equal(result.status, 1, result.stdout + result.stderr);
+      assert.deepEqual(npmCalls(result.stdout), frontendCalls.slice(0, index + 1));
+    });
+  }
 }
