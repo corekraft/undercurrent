@@ -10,6 +10,13 @@ import {
   type Tile,
 } from './board-state';
 import { openStream, type EventSourceCtor, type Stream } from './stream';
+import {
+  EMPTY_RIBBON,
+  RIBBON_KEY,
+  withLostEvents,
+  withPlatform,
+  type RibbonState,
+} from './ribbon-state';
 
 export const BOARD_KEY = ['board'] as const;
 
@@ -33,6 +40,13 @@ export function useBoard(
   const write = useCallback(
     (change: (board: BoardState) => BoardState) => {
       client.setQueryData<BoardState>(BOARD_KEY, (board = EMPTY_BOARD) => change(board));
+    },
+    [client],
+  );
+
+  const writeRibbon = useCallback(
+    (change: (ribbon: RibbonState) => RibbonState) => {
+      client.setQueryData<RibbonState>(RIBBON_KEY, (ribbon = EMPTY_RIBBON) => change(ribbon));
     },
     [client],
   );
@@ -67,6 +81,12 @@ export function useBoard(
         onTile: (tile, tileSeq) => {
           write((board) => withStreamedTile(board, tile, tileSeq));
         },
+        onPlatform: (platform) => {
+          writeRibbon((ribbon) => withPlatform(ribbon, platform));
+        },
+        onLost: (lostEvents) => {
+          writeRibbon((ribbon) => withLostEvents(ribbon, lostEvents));
+        },
         onReset: load,
         lastId: seq,
       });
@@ -78,7 +98,7 @@ export function useBoard(
       left = true;
       for (const stream of opened) stream.close();
     };
-  }, [load, write, EventSourceFn, onStream]);
+  }, [load, write, writeRibbon, EventSourceFn, onStream]);
 
   const { mutate: place } = useMutation({
     mutationFn: (tile: Tile) => postTile(fetchFn, tile),

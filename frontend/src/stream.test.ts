@@ -1,13 +1,15 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { Tile } from './board-state';
-import { openStream } from './stream';
+import { openStream, type Platform } from './stream';
 import { fakeEventSource, type FakeMessage } from './fake-event-source';
 
 interface OpenOptions {
   lastId?: number | null;
   onTile?: (tile: Tile, seq: number) => void;
   onReset?: () => Promise<number | null>;
+  onPlatform?: (platform: Platform) => void;
+  onLost?: (lostEvents: number) => void;
 }
 
 const TILE = { x: 1, y: 2, color: 'red' };
@@ -24,9 +26,15 @@ function platformMessage(): FakeMessage {
   return { data: '{"kind": "platform"}' };
 }
 
-function openWith({ lastId = 5, onTile = () => {}, onReset = () => Promise.resolve(20) }: OpenOptions = {}) {
+function openWith({
+  lastId = 5,
+  onTile = () => {},
+  onReset = () => Promise.resolve(20),
+  onPlatform = () => {},
+  onLost = () => {},
+}: OpenOptions = {}) {
   const { EventSourceFn, sources } = fakeEventSource();
-  const stream = openStream({ EventSourceFn, onTile, onReset, lastId });
+  const stream = openStream({ EventSourceFn, onTile, onReset, lastId, onPlatform, onLost });
   const source = sources[0];
   assert.ok(source, 'the stream opened no source');
   return { stream, source, sources };
@@ -76,6 +84,29 @@ test('a platform event with no id leaves the lost-event counter and the last id 
   await source.dispatch('platform', platformMessage());
   assert.equal(stream.lostEvents, 1);
   assert.equal(stream.lastId, 7);
+});
+
+test('a platform event hands its pod and its digest to the platform callback', async () => {
+  const platforms: Platform[] = [];
+  const { source } = openWith({ onPlatform: (platform) => { platforms.push(platform); } });
+  await source.dispatch('platform', {
+    data: '{"pod": "undercurrent-7f9c", "digest": "sha256:abc", "seq": 4}',
+  });
+  assert.deepEqual(platforms, [{ pod: 'undercurrent-7f9c', digest: 'sha256:abc' }]);
+});
+
+test('a tile event that skips ids hands the new lost-event count to the lost callback', async () => {
+  const counts: number[] = [];
+  const { source } = openWith({ lastId: 5, onLost: (count) => { counts.push(count); } });
+  await source.dispatch('tile', tileMessage('8'));
+  assert.deepEqual(counts, [2]);
+});
+
+test('a tile event with the next id hands no count to the lost callback', async () => {
+  const counts: number[] = [];
+  const { source } = openWith({ lastId: 5, onLost: (count) => { counts.push(count); } });
+  await source.dispatch('tile', tileMessage('6'));
+  assert.deepEqual(counts, []);
 });
 
 test('a reset event adds nothing to the lost-event counter', async () => {

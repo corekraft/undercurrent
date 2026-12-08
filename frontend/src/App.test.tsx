@@ -1,4 +1,5 @@
 import { act, render } from '@testing-library/react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test, vi } from 'vitest';
 import { App } from './App';
 import { actedEventSource, fakeFetch, reply, settle } from './board-test-support';
@@ -40,6 +41,12 @@ test('App opens one event stream, and keeps it when App renders again and the bo
   expect(sources.map(({ url, closed }) => ({ url, closed }))).toStrictEqual([
     { url: '/api/events', closed: false },
   ]);
+});
+
+test('App places the ribbon above the board', () => {
+  const markup = renderToStaticMarkup(<App />);
+  expect(markup.indexOf('class="ribbon"')).toBeGreaterThanOrEqual(0);
+  expect(markup.indexOf('class="ribbon"')).toBeLessThan(markup.indexOf('id="board"'));
 });
 
 test('main refuses a page that has no element with the id root', async () => {

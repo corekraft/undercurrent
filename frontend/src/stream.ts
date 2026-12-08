@@ -9,10 +9,17 @@ export interface EventSourceLike {
 
 export type EventSourceCtor = new (url: string) => EventSourceLike;
 
+export interface Platform {
+  pod: string;
+  digest: string;
+}
+
 export interface StreamOptions {
   EventSourceFn: EventSourceCtor;
   onTile: (tile: Tile, seq: number) => void;
   onReset: () => Promise<number | null>;
+  onPlatform?: (platform: Platform) => void;
+  onLost?: (lostEvents: number) => void;
   lastId?: number | null;
   url?: string;
 }
@@ -27,6 +34,8 @@ export function openStream({
   EventSourceFn,
   onTile,
   onReset,
+  onPlatform,
+  onLost,
   lastId = null,
   url = EVENTS_PATH,
 }: StreamOptions): Stream {
@@ -40,6 +49,7 @@ export function openStream({
     if (seq <= state.highest) return;
     if (state.lastId !== null && seq > state.lastId + 1) {
       state.lostEvents += seq - state.lastId - 1;
+      onLost?.(state.lostEvents);
     }
     state.lastId = seq;
     state.highest = seq;
@@ -52,6 +62,8 @@ export function openStream({
 
   source.addEventListener('platform', (event) => {
     noteId(event.lastEventId);
+    const { pod, digest } = JSON.parse(event.data) as Platform;
+    onPlatform?.({ pod, digest });
   });
 
   source.addEventListener('reset', async () => {
