@@ -80,7 +80,13 @@ function markupOf(ribbon: RibbonState): string {
 }
 
 test('the ribbon draws the state the query cache holds, with the digest shortened', () => {
-  const markup = markupOf({ pod: 'undercurrent-9a1e', digest: DIGEST, lostEvents: 5 });
+  const markup = markupOf({
+    pod: 'undercurrent-9a1e',
+    digest: DIGEST,
+    lostEvents: 5,
+    seenDigest: DIGEST,
+    deploys: 0,
+  });
   expect(markup).toContain('<dd id="pod">undercurrent-9a1e</dd>');
   expect(markup).toContain(`<dd id="digest" title="${DIGEST}">sha256:0123456789ab</dd>`);
   expect(markup).toContain('<dd id="lost">5</dd>');

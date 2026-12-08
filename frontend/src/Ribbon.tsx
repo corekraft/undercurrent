@@ -27,6 +27,10 @@ export function Ribbon() {
         </dd>
       </div>
       <div>
+        <dt>Deploys seen</dt>
+        <dd id="deploys">{data.deploys}</dd>
+      </div>
+      <div>
         <dt>Lost events</dt>
         <dd id="lost">{data.lostEvents}</dd>
       </div>
