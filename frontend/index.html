@@ -24,14 +24,7 @@
   </head>
   <body>
     <h1>Undercurrent</h1>
-    <p>
-      <label>Color <input id="color" type="color" value="#1f6feb" /></label>
-      <span id="status" role="status"></span>
-    </p>
-    <div id="board" class="board"></div>
-    <script type="module">
-      import { start } from './src/board.js';
-      start(document);
-    </script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
