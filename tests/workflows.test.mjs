@@ -338,3 +338,12 @@ for (const [name, path] of [['check.sh', scriptPath], ['full.sh', fullScriptPath
     assert.ok(lines.includes(pinTestLine), `${name} should run the workflow pin test`);
   });
 }
+
+const builtPageTestLine = 'node --test "$(dirname "$0")/check-built-page.test.mjs" || exit 1';
+
+for (const [name, path] of [['check.sh', scriptPath], ['full.sh', fullScriptPath]]) {
+  test(`${name} runs the built page test beside itself in scripts/, with or without frontend/`, () => {
+    const lines = readFileSync(path, 'utf8').split('\n');
+    assert.ok(lines.includes(builtPageTestLine), `${name} should run the built page test outside any if`);
+  });
+}
