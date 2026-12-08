@@ -49,6 +49,12 @@ test('App places the ribbon above the board', () => {
   expect(markup.indexOf('class="ribbon"')).toBeLessThan(markup.indexOf('id="board"'));
 });
 
+test('App places the deploys counter inside the ribbon, above the board', () => {
+  const markup = renderToStaticMarkup(<App />);
+  expect(markup.indexOf('id="deploys"')).toBeGreaterThan(markup.indexOf('class="ribbon"'));
+  expect(markup.indexOf('id="deploys"')).toBeLessThan(markup.indexOf('id="board"'));
+});
+
 test('main refuses a page that has no element with the id root', async () => {
   document.body.innerHTML = '';
   await expect(import('./main')).rejects.toThrow('the page has no element with the id root');
