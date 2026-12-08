@@ -1,5 +1,6 @@
 package dev.kore.bff.events
 
+import dev.kore.bff.platform.PlatformFacts
 import org.springframework.context.annotation.Conditional
 import org.springframework.http.MediaType
 import org.springframework.http.ResponseEntity
@@ -25,12 +26,18 @@ data class EventStreamError(val error: String)
 class EventStreamController(
     private val dispatcher: EventDispatcher,
     private val heartbeat: HeartbeatSettings,
+    private val platform: PlatformFacts,
 ) {
     @GetMapping(produces = [MediaType.TEXT_EVENT_STREAM_VALUE])
     fun stream(
         @RequestHeader(LAST_EVENT_ID_HEADER, required = false) lastEventId: String?
     ): ResponseEntity<ResponseBodyEmitter> {
-        val stream = EventStream(dispatcher.subscribe(cursorFrom(lastEventId)), heartbeat.interval)
+        val stream =
+            EventStream(
+                dispatcher.subscribe(cursorFrom(lastEventId)),
+                heartbeat.interval,
+                platformFrameOf(platform, dispatcher.newestSeq()),
+            )
         val emitter =
             ResponseBodyEmitter(-1L).apply {
                 onCompletion { stream.stop() }

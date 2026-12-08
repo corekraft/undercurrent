@@ -1,5 +1,6 @@
 package dev.kore.bff.events
 
+import dev.kore.bff.platform.PlatformFacts
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import jakarta.servlet.AsyncEvent
@@ -40,7 +41,11 @@ private class IdleEventStream {
         val heartbeat = HeartbeatSettings(Duration.ofHours(1))
         mockMvc =
             MockMvcBuilders.standaloneSetup(
-                    EventStreamController(EventDispatcher(repository), heartbeat)
+                    EventStreamController(
+                        EventDispatcher(repository),
+                        heartbeat,
+                        PlatformFacts(pod = "pod-test", digest = "sha256:test"),
+                    )
                 )
                 .build()
     }
