@@ -5,6 +5,10 @@ export const WHOAMI_PATH = '/api/whoami';
 export const SIGN_IN_ADDRESS = '/oauth2/authorization/golden-path';
 export const SIGN_IN_TRIED_KEY = 'undercurrent.sign-in-tried';
 
+const WRITE_HEADERS = { 'Content-Type': 'application/json', 'X-Undercurrent-Write': '1' };
+
+export class SignInRequired extends Error {}
+
 export type FetchFn = typeof fetch;
 
 async function expectOk(response: Response): Promise<Response> {
@@ -26,13 +30,13 @@ export interface WriteAnswer {
 }
 
 export async function postTile(fetchFn: FetchFn, tile: Tile): Promise<WriteAnswer> {
-  const response = await expectOk(
-    await fetchFn(TILES_PATH, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(tile),
-    }),
-  );
+  const answer = await fetchFn(TILES_PATH, {
+    method: 'POST',
+    headers: WRITE_HEADERS,
+    body: JSON.stringify(tile),
+  });
+  if (answer.status === 401) throw new SignInRequired('HTTP 401');
+  const response = await expectOk(answer);
   return (await response.json()) as WriteAnswer;
 }
 

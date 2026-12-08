@@ -75,6 +75,13 @@ test('posting a tile sends it as a JSON POST', async () => {
   expect(init?.body).toBe(JSON.stringify(tile));
 });
 
+test('posting a tile sends the write header with the value 1', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(acceptedReply(1)));
+  await postTile(fetchFn, tile);
+  const init = fetchFn.mock.calls[0]?.[1];
+  expect(new Headers(init?.headers).get('X-Undercurrent-Write')).toBe('1');
+});
+
 test('fetching the snapshot rejects a reply with status 500', async () => {
   const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(statusReply(500)));
   await expect(fetchSnapshot(fetchFn)).rejects.toThrow('HTTP 500');

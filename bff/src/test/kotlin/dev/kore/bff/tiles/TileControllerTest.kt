@@ -2,13 +2,16 @@ package dev.kore.bff.tiles
 
 import dev.kore.bff.events.EventRepository
 import dev.kore.bff.events.EventSettings
+import dev.kore.bff.signin.SigninSettings
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import java.security.Principal
 import org.springframework.http.MediaType
+import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
@@ -17,7 +20,12 @@ import tools.jackson.databind.json.JsonMapper
 
 private const val RED_TILE = """{"x":1,"y":2,"color":"red"}"""
 
-private fun mockMvcFor(repository: EventRepository): MockMvc {
+private val SIGNIN_ON = SigninSettings.Enabled("issuer", "client", "test-only-secret-value")
+
+private fun mockMvcFor(
+    repository: EventRepository,
+    signin: SigninSettings = SigninSettings.Disabled,
+): MockMvc {
     val mapper = JsonMapper.builder().build()
     val controller =
         TileController(
@@ -25,17 +33,38 @@ private fun mockMvcFor(repository: EventRepository): MockMvc {
             EventSettings(10000L),
             TileSnapshot(repository, mapper),
             mapper,
+            signin,
         )
     return MockMvcBuilders.standaloneSetup(controller).build()
 }
 
-private fun MockMvc.writeTile(body: String) =
-    perform(post("/api/tiles").contentType(MediaType.APPLICATION_JSON).content(body))
-        .andReturn()
-        .response
+private fun MockMvc.writeTile(
+    body: String,
+    writer: Principal? = null,
+    writeHeader: String? = null,
+): MockHttpServletResponse {
+    val request = post("/api/tiles").contentType(MediaType.APPLICATION_JSON).content(body)
+    if (writer != null) request.principal(writer)
+    if (writeHeader != null) request.header("X-Undercurrent-Write", writeHeader)
+    return perform(request).andReturn().response
+}
+
+private fun warmUpTheRoutes() {
+    val repository = mockk<EventRepository>()
+    every { repository.append(any(), any(), any()) } returns 1L
+    every { repository.maxSeq() } returns 0L
+    every { repository.readAfter(0L) } returns emptyList()
+    val routes = mockMvcFor(repository, SIGNIN_ON)
+    routes.writeTile(RED_TILE, writer = Principal { "warm-up" }, writeHeader = "1")
+    routes.writeTile("{")
+    routes.perform(get("/api/tiles"))
+    verify { repository.append(any(), any(), any()) }
+}
 
 class TileControllerTest :
     DescribeSpec({
+        beforeSpec { warmUpTheRoutes() }
+
         describe("the tile write route") {
             it("answers 201 with the seq of the stored tile event when the tile is valid") {
                 val repository = mockk<EventRepository>()
@@ -86,6 +115,63 @@ class TileControllerTest :
 
                 response.status shouldBe 400
                 response.contentAsString shouldContain "color must be text of 1 to 16 characters"
+                verify(exactly = 0) { repository.append(any(), any(), any()) }
+            }
+        }
+
+        describe("the tile write route with sign-in on") {
+            val someone = Principal { "probe-subject" }
+
+            it("answers 401 with no body and stores nothing when no user is signed in") {
+                val repository = mockk<EventRepository>()
+
+                val response = mockMvcFor(repository, SIGNIN_ON).writeTile(RED_TILE)
+
+                response.status shouldBe 401
+                response.contentAsString shouldBe ""
+                verify(exactly = 0) { repository.append(any(), any(), any()) }
+            }
+
+            it("answers 403 and stores nothing when a signed-in user sends no write header") {
+                val repository = mockk<EventRepository>()
+
+                val response =
+                    mockMvcFor(repository, SIGNIN_ON).writeTile(RED_TILE, writer = someone)
+
+                response.status shouldBe 403
+                verify(exactly = 0) { repository.append(any(), any(), any()) }
+            }
+
+            it("stores the tile of a signed-in user who sends the write header") {
+                val repository = mockk<EventRepository>()
+                every { repository.append(any(), any(), any()) } returns 3L
+
+                val response =
+                    mockMvcFor(repository, SIGNIN_ON)
+                        .writeTile(RED_TILE, writer = someone, writeHeader = "1")
+
+                response.status shouldBe 201
+                verify(exactly = 1) { repository.append("tile", RED_TILE, 10000L) }
+            }
+
+            it("checks the cell it stores when the body names x twice") {
+                val repository = mockk<EventRepository>()
+
+                val response =
+                    mockMvcFor(repository, SIGNIN_ON)
+                        .writeTile("""{"x":-1,"y":-1,"color":"red","x":1}""")
+
+                response.status shouldBe 401
+                verify(exactly = 0) { repository.append(any(), any(), any()) }
+            }
+
+            it("answers 400 and stores nothing when the body is not a JSON object") {
+                val repository = mockk<EventRepository>()
+
+                val response = mockMvcFor(repository, SIGNIN_ON).writeTile("{")
+
+                response.status shouldBe 400
+                response.contentAsString shouldContain "the body must be a tile as a JSON object"
                 verify(exactly = 0) { repository.append(any(), any(), any()) }
             }
         }

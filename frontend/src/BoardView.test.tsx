@@ -1,5 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
-import { expect, onTestFinished, test } from 'vitest';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import type { BoardState } from './board-state';
 import {
   answerHeld,
@@ -75,6 +75,35 @@ test('a write that never reaches the server draws no tile and shows the same sho
   expect(paintedCells()).toHaveLength(0);
   expect(statusText()).toBe('Could not place the tile. Try again.');
 });
+
+function leavingAddresses() {
+  const assign = vi.fn<(address: string) => void>();
+  vi.stubGlobal('location', { assign });
+  return assign;
+}
+
+function refusingWrites(status: number) {
+  return fakeFetch((call) => (call.method === 'POST' ? reply(status, {}) : emptySnapshot()));
+}
+
+test('a write the server answers with 401 sends the visitor to the sign-in page and draws no tile', async () => {
+  const assign = leavingAddresses();
+  await showBoard(refusingWrites(401).fetchFn);
+  await clickCell(4, 5);
+  expect(assign.mock.calls).toStrictEqual([['/oauth2/authorization/golden-path']]);
+  expect(paintedCells()).toHaveLength(0);
+});
+
+test.each([403, 500])(
+  'a write the server answers with %i keeps the visitor on the page',
+  async (status) => {
+    const assign = leavingAddresses();
+    await showBoard(refusingWrites(status).fetchFn);
+    await clickCell(4, 5);
+    expect(assign).not.toHaveBeenCalled();
+    expect(statusText()).toBe('Could not place the tile. Try again.');
+  },
+);
 
 test('the page keeps the seq of the snapshot for the stream that follows', async () => {
   const { fetchFn } = fakeFetch(() => reply(200, { seq: 7, tiles: [] }));
