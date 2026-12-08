@@ -209,7 +209,7 @@ class EventRepositoryTest :
                 }
             }
 
-            it("returns 10 for the rows 1, 5, 6, 10, 11 and 12") {
+            it("returns the first seq of the newest unbroken run when the table has holes") {
                 val database = PostgresForTests.migratedDatabase()
                 withRepository(database) { repository ->
                     repeat(12) { repository.append("tick", "{}", 100) }
