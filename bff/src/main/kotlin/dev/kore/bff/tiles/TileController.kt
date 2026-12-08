@@ -3,9 +3,13 @@ package dev.kore.bff.tiles
 import dev.kore.bff.events.EventDatabaseCondition
 import dev.kore.bff.events.EventRepository
 import dev.kore.bff.events.EventSettings
+import dev.kore.bff.signin.SigninSettings
+import jakarta.servlet.http.HttpServletRequest
 import org.springframework.context.annotation.Conditional
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
+import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.web.HttpMediaTypeNotSupportedException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
@@ -26,10 +30,23 @@ class TileController(
     private val settings: EventSettings,
     private val snapshot: TileSnapshot,
     private val mapper: ObjectMapper,
+    private val signin: SigninSettings,
 ) {
     @PostMapping
-    fun write(@RequestBody body: Map<String, Any?>): ResponseEntity<WriteResponse> {
+    fun write(
+        @RequestBody body: Map<String, Any?>,
+        request: HttpServletRequest,
+    ): ResponseEntity<WriteResponse> {
+        val signedIn = request.userPrincipal != null
+        val writeHeader = request.getHeader(WRITE_HEADER)
+        val unmarked = headerRefusal(signin, signedIn, writeHeader)
+        if (unmarked != null) return ResponseEntity.status(unmarked).build()
         val tile = tileFrom(body)
+        val refusal = writeRefusal(signin, signedIn, tile, writeHeader)
+        return if (refusal != null) ResponseEntity.status(refusal).build() else store(tile)
+    }
+
+    private fun store(tile: Tile): ResponseEntity<WriteResponse> {
         val seq =
             repository.append(
                 TILE_KIND,
@@ -44,4 +61,30 @@ class TileController(
     @ExceptionHandler(InvalidTile::class)
     fun invalid(failure: InvalidTile): ResponseEntity<ErrorResponse> =
         ResponseEntity.badRequest().body(ErrorResponse(failure.message.orEmpty()))
+
+    @ExceptionHandler(
+        HttpMessageNotReadableException::class,
+        HttpMediaTypeNotSupportedException::class,
+    )
+    fun unreadable(
+        failure: Exception,
+        request: HttpServletRequest,
+    ): ResponseEntity<ErrorResponse> {
+        val signedIn = request.userPrincipal != null
+        val unmarked = headerRefusal(signin, signedIn, request.getHeader(WRITE_HEADER))
+        return when {
+            unmarked != null -> {
+                ResponseEntity.status(unmarked).build()
+            }
+
+            signin is SigninSettings.Disabled || signedIn -> {
+                throw failure
+            }
+
+            else -> {
+                ResponseEntity.badRequest()
+                    .body(ErrorResponse("the body must be a tile as a JSON object"))
+            }
+        }
+    }
 }

@@ -1,6 +1,6 @@
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { postTile, snapshotLoader, type FetchFn } from './api';
+import { postTile, SIGN_IN_ADDRESS, SignInRequired, snapshotLoader, type FetchFn } from './api';
 import {
   EMPTY_BOARD,
   withSnapshot,
@@ -105,8 +105,12 @@ export function useBoard(
       write((board) => withStreamedTile(board, tile, answer.seq));
       setMessage('');
     },
-    onError: () => {
-      setMessage(WRITE_FAILED);
+    onError: (error) => {
+      if (error instanceof SignInRequired) {
+        globalThis.location.assign(SIGN_IN_ADDRESS);
+      } else {
+        setMessage(WRITE_FAILED);
+      }
     },
   });
 
