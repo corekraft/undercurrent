@@ -184,7 +184,7 @@ jib {
         user = "65532"
         filesModificationTime = imageFileTime
         ports = listOf("8080")
-        labels.set(mapOf("org.opencontainers.image.source" to "https://github.com/corekraft/kore"))
+        labels.set(mapOf("org.opencontainers.image.source" to "https://github.com/corekraft/undercurrent"))
         entrypoint = listOf(
             "java",
             "-javaagent:/app/otel/opentelemetry-javaagent.jar",
