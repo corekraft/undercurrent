@@ -11,11 +11,14 @@ import dev.kore.bff.startApp
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import io.mockk.Runs
+import io.mockk.every
+import io.mockk.just
+import io.mockk.mockk
+import io.mockk.verify
 import jakarta.servlet.FilterChain
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
-import org.mockito.Mockito.mock
-import org.mockito.Mockito.verify
 
 private fun filterWith(environment: Map<String, String>): PlatformHeaderFilter =
     PlatformHeaderFilter(PlatformFacts.from(environment::get))
@@ -26,29 +29,35 @@ class PlatformHeaderFilterTest :
             it(
                 "sets X-Kore-Pod to HOSTNAME and X-Kore-Digest to KORE_IMAGE_DIGEST, and passes the request on"
             ) {
-                val request = mock(HttpServletRequest::class.java)
-                val response = mock(HttpServletResponse::class.java)
-                val chain = mock(FilterChain::class.java)
+                val request = mockk<HttpServletRequest>(relaxed = true)
+                every { request.getAttribute(any()) } returns null
+                val response = mockk<HttpServletResponse>()
+                every { response.setHeader(any(), any()) } just Runs
+                val chain = mockk<FilterChain>()
+                every { chain.doFilter(any(), any()) } just Runs
 
                 filterWith(mapOf("HOSTNAME" to "pod-a", "KORE_IMAGE_DIGEST" to "sha256:abc"))
                     .doFilter(request, response, chain)
 
-                verify(response).setHeader("X-Kore-Pod", "pod-a")
-                verify(response).setHeader("X-Kore-Digest", "sha256:abc")
-                verify(chain).doFilter(request, response)
+                verify(exactly = 1) { response.setHeader("X-Kore-Pod", "pod-a") }
+                verify(exactly = 1) { response.setHeader("X-Kore-Digest", "sha256:abc") }
+                verify(exactly = 1) { chain.doFilter(request, response) }
             }
 
             it(
                 "sets X-Kore-Digest to an empty value when KORE_IMAGE_DIGEST is unset, and still passes the request on"
             ) {
-                val request = mock(HttpServletRequest::class.java)
-                val response = mock(HttpServletResponse::class.java)
-                val chain = mock(FilterChain::class.java)
+                val request = mockk<HttpServletRequest>(relaxed = true)
+                every { request.getAttribute(any()) } returns null
+                val response = mockk<HttpServletResponse>()
+                every { response.setHeader(any(), any()) } just Runs
+                val chain = mockk<FilterChain>()
+                every { chain.doFilter(any(), any()) } just Runs
 
                 filterWith(mapOf("HOSTNAME" to "pod-a")).doFilter(request, response, chain)
 
-                verify(response).setHeader("X-Kore-Digest", "")
-                verify(chain).doFilter(request, response)
+                verify(exactly = 1) { response.setHeader("X-Kore-Digest", "") }
+                verify(exactly = 1) { chain.doFilter(request, response) }
             }
         }
 

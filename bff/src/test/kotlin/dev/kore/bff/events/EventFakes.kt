@@ -1,11 +1,10 @@
 package dev.kore.bff.events
 
 import dev.kore.bff.platform.PlatformFacts
+import io.mockk.every
+import io.mockk.mockk
 import java.time.Duration
 import java.time.Instant
-import org.mockito.ArgumentMatchers.anyLong
-import org.mockito.BDDMockito.given
-import org.mockito.Mockito.mock
 
 internal val HEARTBEAT_INTERVAL: Duration = Duration.ofSeconds(15)
 
@@ -13,18 +12,19 @@ internal const val HEARTBEAT: String = ": heartbeat\n\n"
 
 internal class FakeTable(seqs: List<Long> = emptyList()) {
     private val rows = mutableListOf<Event>()
-    val repository: EventRepository = mock(EventRepository::class.java)
+    val repository: EventRepository = mockk()
     val reads = mutableListOf<Long>()
 
     init {
         seqs.forEach { add(it) }
-        given(repository.readAfter(anyLong())).willAnswer { call ->
-            val after: Long = call.getArgument(0)
-            reads += after
-            rows.filter { it.seq > after }
-        }
-        given(repository.maxSeq()).willAnswer { rows.maxOfOrNull { row -> row.seq } ?: 0L }
-        given(repository.oldestSeq()).willAnswer { rows.minOfOrNull { row -> row.seq } }
+        every { repository.readAfter(any()) } answers
+            {
+                val after = firstArg<Long>()
+                reads += after
+                rows.filter { row -> row.seq > after }
+            }
+        every { repository.maxSeq() } answers { rows.maxOfOrNull { row -> row.seq } ?: 0L }
+        every { repository.oldestSeq() } answers { rows.minOfOrNull { row -> row.seq } }
     }
 
     fun add(seq: Long) {

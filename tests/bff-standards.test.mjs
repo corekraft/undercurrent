@@ -19,6 +19,7 @@ const versions = {
   flyway: '12.4.0',
   testcontainers: '2.0.5',
   squawk: '2.75.0',
+  mockk: '1.14.13',
 };
 
 function files(dir) {
@@ -79,6 +80,19 @@ test('no new plugin or dependency in the build file uses a dynamic version or a 
   assert.doesNotMatch(build, /:[^"\s:]*\+"/, 'a dependency version ends in +');
   assert.doesNotMatch(build, /latest\.(release|integration)/, 'a dependency uses a latest version');
   assert.doesNotMatch(build, /\[\d[^\]]*\]/, 'a dependency uses a version range');
+});
+
+test('the BFF build declares MockK at the pinned version as a test dependency', () => {
+  assert.ok(
+    buildText().includes(`testImplementation("io.mockk:mockk:${versions.mockk}")`),
+    `MockK is not declared as a test dependency at ${versions.mockk}`,
+  );
+});
+
+test('no BFF test imports Mockito, because MockK is the mocking library', () => {
+  for (const path of kotlinFiles(testDir)) {
+    assert.doesNotMatch(read(path), /org\.mockito/, `${path} still imports Mockito`);
+  }
 });
 
 const junitUsage = /org\.junit\.|@(Test|BeforeAll|AfterAll|BeforeEach|AfterEach|TestInstance|EnabledIfEnvironmentVariable)\b/;
