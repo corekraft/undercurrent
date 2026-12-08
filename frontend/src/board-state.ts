@@ -28,8 +28,11 @@ export function withPlacedTile(board: BoardState, tile: Tile): BoardState {
 }
 
 export function withStreamedTile(board: BoardState, tile: Tile, seq: number): BoardState {
-  if (seq > 0 && seq <= board.seq) return board;
-  const streamed = { ...board.streamed, [cellKey(tile.x, tile.y)]: { tile, seq } };
+  const key = cellKey(tile.x, tile.y);
+  const held = board.streamed[key] as BoardState['streamed'][string] | undefined;
+  const heldSeq = held?.seq ?? 0;
+  if (seq > 0 && (seq <= board.seq || seq < heldSeq)) return board;
+  const streamed = { ...board.streamed, [key]: { tile, seq } };
   return withPlacedTile({ ...board, streamed }, tile);
 }
 

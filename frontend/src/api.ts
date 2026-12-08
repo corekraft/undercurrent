@@ -18,12 +18,17 @@ export function snapshotLoader(fetchFn: FetchFn): () => Promise<Snapshot> {
   return () => fetchSnapshot(fetchFn);
 }
 
-export async function postTile(fetchFn: FetchFn, tile: Tile): Promise<void> {
-  await expectOk(
+export interface WriteAnswer {
+  seq: number;
+}
+
+export async function postTile(fetchFn: FetchFn, tile: Tile): Promise<WriteAnswer> {
+  const response = await expectOk(
     await fetchFn(TILES_PATH, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(tile),
     }),
   );
+  return (await response.json()) as WriteAnswer;
 }

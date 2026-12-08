@@ -404,3 +404,70 @@ test('a board with no EventSourceFn opens its stream through the global EventSou
   const sources = await showBoardWithNoFetchFn(fakeFetch(emptySnapshot).fetchFn);
   expect(sources.map((source) => source.url)).toStrictEqual(['/api/events']);
 });
+
+const POSTED = 'rgb(31, 111, 235)';
+
+test('a late POST answer does not paint over a newer streamed tile in its cell', async () => {
+  const post = heldReply();
+  const { source } = await boardWithStream((call) =>
+    call.method === 'POST' ? post.response : reply(200, { seq: 7, tiles: [] }),
+  );
+  await clickCell(1, 1);
+  await source.dispatch('tile', { data: '{"x":1,"y":1,"color":"red"}', id: '9' });
+  await answerHeld(post, reply(201, { seq: 8 }));
+  expect(cellColor()).toBe('red');
+});
+
+test.each([6, 7])(
+  'a POST answer with seq %i, at or below the snapshot seq 7, does not paint the cell',
+  async (answeredSeq) => {
+    const post = heldReply();
+    await boardWithStream((call) =>
+      call.method === 'POST' ? post.response : reply(200, { seq: 7, tiles: [] }),
+    );
+    await clickCell(1, 1);
+    await answerHeld(post, reply(201, { seq: answeredSeq }));
+    expect(paintedCells()).toHaveLength(0);
+    expect(statusText()).toBe('');
+  },
+);
+
+test('a POST answer that paints stays over an older snapshot that loads after it, and moves neither the stream id nor its lost events', async () => {
+  let snapshot: Snapshot = { seq: 7, tiles: [] };
+  const post = heldReply();
+  const { source, stream } = await boardWithStream((call) =>
+    call.method === 'POST' ? post.response : reply(200, snapshot),
+  );
+  await clickCell(1, 1);
+  await answerHeld(post, reply(201, { seq: 8 }));
+  expect(cellColor()).toBe(POSTED);
+  expect(stream.lastId).toBe(7);
+  expect(stream.lostEvents).toBe(0);
+  snapshot = { seq: 7, tiles: [{ x: 1, y: 1, color: 'red' }] };
+  await source.dispatch('reset', { data: '{"seq": 7}' });
+  expect(cellColor()).toBe(POSTED);
+});
+
+test('a newer streamed tile in another cell does not stop a POST answer from painting its own cell', async () => {
+  const post = heldReply();
+  const { source } = await boardWithStream((call) =>
+    call.method === 'POST' ? post.response : reply(200, { seq: 7, tiles: [] }),
+  );
+  await clickCell(1, 1);
+  await source.dispatch('tile', { data: '{"x":4,"y":4,"color":"red"}', id: '9' });
+  await answerHeld(post, reply(201, { seq: 8 }));
+  expect(cellColor()).toBe(POSTED);
+  expect(cellAt(4, 4).style.backgroundColor).toBe('red');
+});
+
+test('an older stream tile in the cell of a POST answer that painted does not paint over it', async () => {
+  const post = heldReply();
+  const { source } = await boardWithStream((call) =>
+    call.method === 'POST' ? post.response : reply(200, { seq: 7, tiles: [] }),
+  );
+  await clickCell(1, 1);
+  await answerHeld(post, reply(201, { seq: 9 }));
+  expect(cellColor()).toBe(POSTED);
+  await source.dispatch('tile', { data: '{"x":1,"y":1,"color":"red"}', id: '8' });
+  expect(cellColor()).toBe(POSTED);
+});
