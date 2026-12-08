@@ -187,25 +187,34 @@ class EventRepositoryTest :
             }
         }
 
-        describe("oldestSeq") {
+        describe("firstSeqOfNewestRun") {
             it("borrows one pool connection and returns it") {
                 withPool(PostgresForTests.migratedDatabase()) { pool ->
                     val counting = CountingPool(pool)
                     val repository = EventRepository(Jdbi.create(counting))
-                    counting.borrowingOneConnection { repository.oldestSeq() }
+                    counting.borrowingOneConnection { repository.firstSeqOfNewestRun() }
                 }
             }
 
             it("returns null for an empty table") {
                 withRepository(PostgresForTests.migratedDatabase()) { repository ->
-                    repository.oldestSeq() shouldBe null
+                    repository.firstSeqOfNewestRun() shouldBe null
                 }
             }
 
-            it("returns the lowest seq still stored after the delete") {
+            it("returns the lowest stored seq when the table has no hole") {
                 withRepository(PostgresForTests.migratedDatabase()) { repository ->
                     repeat(3) { repository.append("tick", "{}", 2) }
-                    repository.oldestSeq() shouldBe 2L
+                    repository.firstSeqOfNewestRun() shouldBe 2L
+                }
+            }
+
+            it("returns 10 for the rows 1, 5, 6, 10, 11 and 12") {
+                val database = PostgresForTests.migratedDatabase()
+                withRepository(database) { repository ->
+                    repeat(12) { repository.append("tick", "{}", 100) }
+                    execute(database, "DELETE FROM events WHERE seq NOT IN (1, 5, 6, 10, 11, 12)")
+                    repository.firstSeqOfNewestRun() shouldBe 10L
                 }
             }
         }

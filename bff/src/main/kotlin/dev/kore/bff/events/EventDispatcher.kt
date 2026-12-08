@@ -80,8 +80,8 @@ class EventDispatcher(private val repository: EventRepository) : EventHandler {
     }
 
     private fun isBehindKept(lastEventId: Long): Boolean {
-        val oldest = repository.oldestSeq() ?: return false
-        return lastEventId < oldest - 1
+        val runStart = repository.firstSeqOfNewestRun() ?: return false
+        return lastEventId < runStart - 1
     }
 }
 
