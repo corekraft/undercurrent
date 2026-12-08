@@ -82,11 +82,16 @@ class EventStreamTest :
         }
 
         describe("the platform event frame") {
-            it("writes one JSON object on its data line, with quotes and backslashes escaped") {
-                platformFrameOf(PlatformFacts(pod = "pod\"a", digest = "sha\\256")) shouldBe
+            it(
+                "writes one JSON object on its data line, with quotes and backslashes escaped, and the seq last"
+            ) {
+                platformFrameOf(
+                    PlatformFacts(pod = "pod\"a", digest = "sha\\256"),
+                    seq = 7L,
+                ) shouldBe
                     listOf(
                             "event: platform",
-                            """data: {"pod": "pod\"a", "digest": "sha\\256"}""",
+                            """data: {"pod": "pod\"a", "digest": "sha\\256", "seq": 7}""",
                             "",
                             "",
                         )

@@ -36,7 +36,7 @@ class EventStreamController(
             EventStream(
                 dispatcher.subscribe(cursorFrom(lastEventId)),
                 heartbeat.interval,
-                platformFrameOf(platform),
+                platformFrameOf(platform, dispatcher.newestSeq()),
             )
         val emitter =
             ResponseBodyEmitter(-1L).apply {

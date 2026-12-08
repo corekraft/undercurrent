@@ -3,8 +3,8 @@ package dev.kore.bff.platform
 import dev.kore.bff.PostgresForTests
 import dev.kore.bff.events.EventDispatcher
 import dev.kore.bff.events.FakeTable
-import dev.kore.bff.events.TEST_PLATFORM_FRAME
 import dev.kore.bff.events.serveUntilPoll
+import dev.kore.bff.events.testPlatformFrame
 import dev.kore.bff.events.tickFrame
 import dev.kore.bff.get
 import dev.kore.bff.startApp
@@ -64,9 +64,27 @@ class PlatformHeaderFilterTest :
                     )
 
                 served.sent shouldContainExactly
-                    listOf(TEST_PLATFORM_FRAME, tickFrame(1L), tickFrame(2L))
-                TEST_PLATFORM_FRAME.lines().none { it.startsWith("id:") } shouldBe true
-                TEST_PLATFORM_FRAME.lines().first() shouldBe "event: platform"
+                    listOf(testPlatformFrame(seq = 2L), tickFrame(1L), tickFrame(2L))
+                testPlatformFrame(seq = 2L).lines().none { it.startsWith("id:") } shouldBe true
+                testPlatformFrame(seq = 2L).lines().first() shouldBe "event: platform"
+            }
+
+            it("carries the newest seq of the table as its seq, and 0 when the table is empty") {
+                val filled =
+                    serveUntilPoll(
+                        EventDispatcher(FakeTable((1L..2L).toList()).repository),
+                        lastEventId = 0L,
+                        closeAtPoll = 1,
+                    )
+                val empty =
+                    serveUntilPoll(
+                        EventDispatcher(FakeTable().repository),
+                        lastEventId = null,
+                        closeAtPoll = 1,
+                    )
+
+                filled.sent.first() shouldBe testPlatformFrame(seq = 2L)
+                empty.sent.first() shouldBe testPlatformFrame(seq = 0L)
             }
         }
 

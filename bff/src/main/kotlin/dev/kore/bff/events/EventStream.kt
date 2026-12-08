@@ -28,10 +28,13 @@ class EventStream(
 
 internal val HEARTBEAT_FRAME: String = listOf(": heartbeat", "", "").joinToString("\n")
 
-internal fun platformFrameOf(platform: PlatformFacts): String =
+internal fun platformFrameOf(
+    platform: PlatformFacts,
+    seq: Long,
+): String =
     listOf(
             "event: platform",
-            """data: {"pod": ${jsonString(platform.pod)}, "digest": ${jsonString(platform.digest)}}""",
+            """data: {"pod": ${jsonString(platform.pod)}, "digest": ${jsonString(platform.digest)}, "seq": $seq}""",
             "",
             "",
         )

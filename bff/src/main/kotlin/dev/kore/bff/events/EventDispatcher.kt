@@ -41,6 +41,8 @@ class EventDispatcher(private val repository: EventRepository) : EventHandler {
         frames: FrameQueue = BlockingFrameQueue(),
     ): Subscription = synchronized(lock) { open(lastEventId, frames).also { subscriptions += it } }
 
+    fun newestSeq(): Long = repository.maxSeq()
+
     private fun open(
         lastEventId: Long?,
         frames: FrameQueue,

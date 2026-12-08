@@ -173,6 +173,7 @@ class EventStreamHttpTest :
                     frames.map { it.type } shouldContainExactly listOf("platform", "tick")
                     frames.first().id shouldBe null
                     frames.first().data shouldContain "\"digest\""
+                    frames.first().data shouldContain "\"seq\": 1}"
                 } finally {
                     context.close()
                 }
