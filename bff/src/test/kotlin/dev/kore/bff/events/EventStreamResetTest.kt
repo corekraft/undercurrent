@@ -7,7 +7,7 @@ import io.kotest.matchers.shouldBe
 
 class EventStreamResetTest :
     DescribeSpec({
-        describe("the event stream when Last-Event-ID is older than the kept events") {
+        describe("the event stream when Last-Event-ID is behind the trim point") {
             it("sends one reset with the newest kept seq and no replay below the trim point") {
                 val table = FakeTable((100L..102L).toList())
 

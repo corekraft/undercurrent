@@ -52,7 +52,7 @@ class EventDispatcher(private val repository: EventRepository) : EventHandler {
                 Subscription(frames, repository.maxSeq(), ::unsubscribe)
             }
 
-            isBehindKept(lastEventId) -> {
+            isBehindTrimPoint(lastEventId) -> {
                 val newest = repository.maxSeq()
                 Subscription(frames, newest, ::unsubscribe).also {
                     it.offerFrame(resetFrameOf(newest))
@@ -79,7 +79,7 @@ class EventDispatcher(private val repository: EventRepository) : EventHandler {
         synchronized(lock) { subscriptions -= subscription }
     }
 
-    private fun isBehindKept(lastEventId: Long): Boolean {
+    private fun isBehindTrimPoint(lastEventId: Long): Boolean {
         val runStart = repository.firstSeqOfNewestRun() ?: return false
         return lastEventId < runStart - 1
     }

@@ -58,7 +58,7 @@ class EventRepositoryTest :
                 }
             }
 
-            it("deletes every row at or below the new seq minus keepNewest, and keeps the newest") {
+            it("deletes a tick at or below the new seq minus keepNewest, and keeps the newest") {
                 withRepository(PostgresForTests.migratedDatabase()) { repository ->
                     repeat(3) { repository.append("tick", """{"n": $it}""", 2) }
                     repository.readAfter(0).map { it.seq } shouldContainExactly listOf(2L, 3L)
