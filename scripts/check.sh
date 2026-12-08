@@ -24,6 +24,10 @@ if [ -d bff ]; then
   (cd bff && ./gradlew --no-daemon check) || exit 1
 fi
 
+if [ -f frontend/package.json ]; then
+  (cd frontend && npm ci && npm test) || exit 1
+fi
+
 if [ ! -d bff ] && [ ! -d frontend ]; then
   echo "no tests yet"
 fi
