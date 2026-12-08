@@ -5,10 +5,10 @@ import dev.kore.bff.events.EventRepository
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verifySequence
 import java.time.Instant
-import org.mockito.BDDMockito.given
-import org.mockito.Mockito.inOrder
-import org.mockito.Mockito.mock
 import tools.jackson.databind.json.JsonMapper
 
 private val WRITTEN_AT: Instant = Instant.parse("2026-12-07T12:00:00Z")
@@ -24,9 +24,9 @@ private fun repositoryHolding(
     maxSeq: Long,
     events: List<Event>,
 ): EventRepository {
-    val repository = mock(EventRepository::class.java)
-    given(repository.maxSeq()).willReturn(maxSeq)
-    given(repository.readAfter(0L)).willReturn(events)
+    val repository = mockk<EventRepository>()
+    every { repository.maxSeq() } returns maxSeq
+    every { repository.readAfter(0L) } returns events
     return repository
 }
 
@@ -97,9 +97,10 @@ class TileSnapshotTest :
 
                 TileSnapshot(repository, mapper).read()
 
-                val order = inOrder(repository)
-                order.verify(repository).maxSeq()
-                order.verify(repository).readAfter(0L)
+                verifySequence {
+                    repository.maxSeq()
+                    repository.readAfter(0L)
+                }
             }
         }
     })

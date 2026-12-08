@@ -37,7 +37,10 @@ dependencies {
     implementation("org.flywaydb:flyway-database-postgresql:12.4.0")
     implementation("org.postgresql:postgresql:42.7.14")
     implementation("org.jdbi:jdbi3-core:3.55.0")
-    testImplementation("org.springframework.boot:spring-boot-starter-test:4.1.2")
+    testImplementation("org.springframework.boot:spring-boot-starter-test:4.1.2") {
+        exclude(group = "org.mockito")
+    }
+    testImplementation("io.mockk:mockk:1.14.13")
     testImplementation("io.kotest:kotest-runner-junit5:6.2.7")
     testImplementation("io.kotest:kotest-assertions-core:6.2.7")
     testImplementation("org.testcontainers:testcontainers-postgresql:2.0.5")
