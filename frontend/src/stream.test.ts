@@ -1,26 +1,44 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { openStream } from './stream.js';
-import { fakeEventSource } from './fake-event-source.js';
+import type { Tile } from './board-state';
+import { openStream } from './stream';
+import { fakeEventSource, type FakeMessage } from './fake-event-source';
+
+interface OpenOptions {
+  lastId?: number | null;
+  onTile?: (tile: Tile, seq: number) => void;
+  onReset?: () => Promise<number | null>;
+}
 
 const TILE = { x: 1, y: 2, color: 'red' };
 
-function tileMessage(id) {
+function tileMessage(id: string): FakeMessage {
   return { data: JSON.stringify(TILE), id };
 }
 
-function resetMessage() {
+function resetMessage(): FakeMessage {
   return { data: '{"seq": 20}' };
 }
 
-function platformMessage() {
+function platformMessage(): FakeMessage {
   return { data: '{"kind": "platform"}' };
 }
 
-function openWith({ lastId = 5, onTile = () => {}, onReset = async () => 20 } = {}) {
+function openWith({ lastId = 5, onTile = () => {}, onReset = () => Promise.resolve(20) }: OpenOptions = {}) {
   const { EventSourceFn, sources } = fakeEventSource();
   const stream = openStream({ EventSourceFn, onTile, onReset, lastId });
-  return { stream, source: sources[0], sources };
+  const source = sources[0];
+  assert.ok(source, 'the stream opened no source');
+  return { stream, source, sources };
+}
+
+function heldLoads(options: OpenOptions = {}) {
+  const loads: ((seq: number | null) => void)[] = [];
+  const onReset = () =>
+    new Promise<number | null>((resolve) => {
+      loads.push(resolve);
+    });
+  return { ...openWith({ ...options, onReset }), loads };
 }
 
 test('the stream opens one EventSource on /api/events and closes it only when it is closed', () => {
@@ -33,7 +51,7 @@ test('the stream opens one EventSource on /api/events and closes it only when it
 });
 
 test('a tile event draws its tile and moves the last id to the id of the event', async () => {
-  const drawn = [];
+  const drawn: Tile[] = [];
   const { stream, source } = openWith({ lastId: 5, onTile: (tile) => drawn.push(tile) });
   await source.dispatch('tile', tileMessage('6'));
   assert.deepEqual(drawn, [TILE]);
@@ -69,9 +87,9 @@ test('a reset event adds nothing to the lost-event counter', async () => {
 test('a reset event calls the snapshot load once', async () => {
   let loads = 0;
   const { source } = openWith({
-    onReset: async () => {
+    onReset: () => {
       loads += 1;
-      return 20;
+      return Promise.resolve(20);
     },
   });
   await source.dispatch('reset', resetMessage());
@@ -79,35 +97,31 @@ test('a reset event calls the snapshot load once', async () => {
 });
 
 test('after a reset, the last id is the seq of the snapshot that the load returns', async () => {
-  const { stream, source } = openWith({ lastId: 5, onReset: async () => 20 });
+  const { stream, source } = openWith({ lastId: 5, onReset: () => Promise.resolve(20) });
   await source.dispatch('reset', resetMessage());
   assert.equal(stream.lastId, 20);
 });
 
 test('after a reset, the next event counts its gap from the snapshot seq', async () => {
-  const { stream, source } = openWith({ lastId: 5, onReset: async () => 20 });
+  const { stream, source } = openWith({ lastId: 5, onReset: () => Promise.resolve(20) });
   await source.dispatch('reset', resetMessage());
   await source.dispatch('tile', tileMessage('23'));
   assert.equal(stream.lostEvents, 2);
 });
 
 test('a tile event that arrives while the reset load runs adds nothing to the lost-event counter', async () => {
-  let finishLoad;
-  const pending = new Promise((resolve) => {
-    finishLoad = resolve;
-  });
-  const { stream, source } = openWith({ lastId: 5, onReset: () => pending });
+  const { stream, source, loads } = heldLoads({ lastId: 5 });
   const reset = source.dispatch('reset', resetMessage());
   await source.dispatch('tile', tileMessage('12'));
   assert.equal(stream.lostEvents, 0);
-  finishLoad(12);
+  loads[0](12);
   await reset;
   assert.equal(stream.lostEvents, 0);
   assert.equal(stream.lastId, 12);
 });
 
 test('a reset whose snapshot load fails leaves the last id unknown, so the next event adds nothing to the counter', async () => {
-  const { stream, source } = openWith({ lastId: 5, onReset: async () => null });
+  const { stream, source } = openWith({ lastId: 5, onReset: () => Promise.resolve(null) });
   await source.dispatch('reset', resetMessage());
   await source.dispatch('tile', tileMessage('9'));
   assert.equal(stream.lostEvents, 0);
@@ -115,7 +129,7 @@ test('a reset whose snapshot load fails leaves the last id unknown, so the next 
 });
 
 test('a platform event with no id after a reset carries the id from before the reset, which does not set the last id back, so the next tile adds nothing to the counter', async () => {
-  const { stream, source } = openWith({ lastId: 5, onReset: async () => 20 });
+  const { stream, source } = openWith({ lastId: 5, onReset: () => Promise.resolve(20) });
   await source.dispatch('tile', tileMessage('6'));
   await source.dispatch('reset', resetMessage());
   await source.dispatch('platform', platformMessage());
@@ -125,7 +139,7 @@ test('a platform event with no id after a reset carries the id from before the r
 });
 
 test('a platform event with no id after a reset whose load failed carries the id from before the reset, which does not set the last id back', async () => {
-  const { stream, source } = openWith({ lastId: 4, onReset: async () => null });
+  const { stream, source } = openWith({ lastId: 4, onReset: () => Promise.resolve(null) });
   await source.dispatch('tile', tileMessage('5'));
   await source.dispatch('reset', resetMessage());
   await source.dispatch('platform', platformMessage());
@@ -133,15 +147,6 @@ test('a platform event with no id after a reset whose load failed carries the id
   assert.equal(stream.lostEvents, 0);
   assert.equal(stream.lastId, 9);
 });
-
-function heldLoads(options = {}) {
-  const loads = [];
-  const onReset = () =>
-    new Promise((resolve) => {
-      loads.push(resolve);
-    });
-  return { ...openWith({ ...options, onReset }), loads };
-}
 
 test('tiles with newer ids that arrive while the reset load runs keep the last id when the snapshot seq is older, so the next tile adds nothing', async () => {
   const { stream, source, loads } = heldLoads({ lastId: 5 });
@@ -157,7 +162,7 @@ test('tiles with newer ids that arrive while the reset load runs keep the last i
 });
 
 test('events the snapshot already covers that arrive after the load do not set the last id back', async () => {
-  const { stream, source } = openWith({ lastId: 5, onReset: async () => 20 });
+  const { stream, source } = openWith({ lastId: 5, onReset: () => Promise.resolve(20) });
   await source.dispatch('reset', resetMessage());
   await source.dispatch('tile', tileMessage('19'));
   assert.equal(stream.lastId, 20);
@@ -191,8 +196,8 @@ test('a failed reset load keeps the last id of the tiles that arrived while it r
 });
 
 test('a second reset after the first one loaded sets the last id to the second snapshot seq', async () => {
-  const seqs = [20, 30];
-  const { stream, source } = openWith({ lastId: 5, onReset: async () => seqs.shift() });
+  const seqs: (number | null)[] = [20, 30];
+  const { stream, source } = openWith({ lastId: 5, onReset: () => Promise.resolve(seqs.shift() ?? null) });
   await source.dispatch('reset', resetMessage());
   await source.dispatch('reset', resetMessage());
   assert.equal(stream.lastId, 30);
@@ -201,8 +206,8 @@ test('a second reset after the first one loaded sets the last id to the second s
 });
 
 test('a reset that loads after a failed one sets the last id to its snapshot seq', async () => {
-  const seqs = [null, 30];
-  const { stream, source } = openWith({ lastId: 5, onReset: async () => seqs.shift() });
+  const seqs: (number | null)[] = [null, 30];
+  const { stream, source } = openWith({ lastId: 5, onReset: () => Promise.resolve(seqs.shift() ?? null) });
   await source.dispatch('reset', resetMessage());
   await source.dispatch('reset', resetMessage());
   assert.equal(stream.lastId, 30);
@@ -211,8 +216,8 @@ test('a reset that loads after a failed one sets the last id to its snapshot seq
 });
 
 test('a reset that fails after a good one leaves the last id unknown, so the next tile adds nothing', async () => {
-  const seqs = [20, null];
-  const { stream, source } = openWith({ lastId: 5, onReset: async () => seqs.shift() });
+  const seqs: (number | null)[] = [20, null];
+  const { stream, source } = openWith({ lastId: 5, onReset: () => Promise.resolve(seqs.shift() ?? null) });
   await source.dispatch('reset', resetMessage());
   await source.dispatch('reset', resetMessage());
   assert.equal(stream.lastId, null);
@@ -285,7 +290,7 @@ test('a platform event with no id while the reset load runs leaves the last id u
 });
 
 test('each tile is handed on with the id of its event', async () => {
-  const handed = [];
+  const handed: [Tile, number][] = [];
   const { source } = openWith({ lastId: 5, onTile: (tile, seq) => handed.push([tile, seq]) });
   await source.dispatch('tile', tileMessage('6'));
   assert.deepEqual(handed, [[TILE, 6]]);

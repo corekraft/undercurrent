@@ -1,4 +1,27 @@
+import type { Tile } from './board-state';
+
 export const EVENTS_PATH = '/api/events';
+
+export interface EventSourceLike {
+  addEventListener(type: string, listener: (event: MessageEvent<string>) => unknown): void;
+  close(): void;
+}
+
+export type EventSourceCtor = new (url: string) => EventSourceLike;
+
+export interface StreamOptions {
+  EventSourceFn: EventSourceCtor;
+  onTile: (tile: Tile, seq: number) => void;
+  onReset: () => Promise<number | null>;
+  lastId?: number | null;
+  url?: string;
+}
+
+export interface Stream {
+  readonly lastId: number | null;
+  readonly lostEvents: number;
+  close(): void;
+}
 
 export function openStream({
   EventSourceFn,
@@ -6,12 +29,12 @@ export function openStream({
   onReset,
   lastId = null,
   url = EVENTS_PATH,
-}) {
+}: StreamOptions): Stream {
   const state = { lastId, highest: lastId ?? 0, lostEvents: 0 };
   const source = new EventSourceFn(url);
   let resets = 0;
 
-  function noteId(raw) {
+  function noteId(raw: string): void {
     if (!raw) return;
     const seq = Number(raw);
     if (seq <= state.highest) return;
@@ -24,7 +47,7 @@ export function openStream({
 
   source.addEventListener('tile', (event) => {
     noteId(event.lastEventId);
-    onTile(JSON.parse(event.data), Number(event.lastEventId));
+    onTile(JSON.parse(event.data) as Tile, Number(event.lastEventId));
   });
 
   source.addEventListener('platform', (event) => {

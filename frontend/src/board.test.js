@@ -1,7 +1,7 @@
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { BOARD_SIZE, start } from './board.js';
-import { fakeEventSource } from './fake-event-source.js';
+import { fakeEventSource } from './fake-event-source';
 
 function fakeElement() {
   const element = {

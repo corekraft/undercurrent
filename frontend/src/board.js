@@ -1,4 +1,4 @@
-import { openStream } from './stream.js';
+import { openStream } from './stream';
 
 export const BOARD_SIZE = 16;
 export const TILES_PATH = '/api/tiles';
