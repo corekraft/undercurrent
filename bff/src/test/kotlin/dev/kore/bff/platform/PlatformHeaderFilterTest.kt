@@ -11,7 +11,9 @@ import dev.kore.bff.startApp
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import io.mockk.Runs
 import io.mockk.every
+import io.mockk.just
 import io.mockk.mockk
 import io.mockk.verify
 import jakarta.servlet.FilterChain
@@ -29,8 +31,10 @@ class PlatformHeaderFilterTest :
             ) {
                 val request = mockk<HttpServletRequest>(relaxed = true)
                 every { request.getAttribute(any()) } returns null
-                val response = mockk<HttpServletResponse>(relaxed = true)
-                val chain = mockk<FilterChain>(relaxed = true)
+                val response = mockk<HttpServletResponse>()
+                every { response.setHeader(any(), any()) } just Runs
+                val chain = mockk<FilterChain>()
+                every { chain.doFilter(any(), any()) } just Runs
 
                 filterWith(mapOf("HOSTNAME" to "pod-a", "KORE_IMAGE_DIGEST" to "sha256:abc"))
                     .doFilter(request, response, chain)
@@ -45,8 +49,10 @@ class PlatformHeaderFilterTest :
             ) {
                 val request = mockk<HttpServletRequest>(relaxed = true)
                 every { request.getAttribute(any()) } returns null
-                val response = mockk<HttpServletResponse>(relaxed = true)
-                val chain = mockk<FilterChain>(relaxed = true)
+                val response = mockk<HttpServletResponse>()
+                every { response.setHeader(any(), any()) } just Runs
+                val chain = mockk<FilterChain>()
+                every { chain.doFilter(any(), any()) } just Runs
 
                 filterWith(mapOf("HOSTNAME" to "pod-a")).doFilter(request, response, chain)
 
