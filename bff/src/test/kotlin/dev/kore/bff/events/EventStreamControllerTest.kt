@@ -45,6 +45,10 @@ private class IdleEventStream {
                         EventDispatcher(repository),
                         heartbeat,
                         PlatformFacts(pod = "pod-test", digest = "sha256:test"),
+                        StreamDrain(
+                            DrainSettings(Duration.ZERO, Duration.ofSeconds(30)),
+                            SystemDrainClock(),
+                        ),
                     )
                 )
                 .build()

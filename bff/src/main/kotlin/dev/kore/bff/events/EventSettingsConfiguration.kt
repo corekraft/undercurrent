@@ -15,4 +15,9 @@ class EventSettingsConfiguration {
     fun heartbeatSettings(environment: Environment): HeartbeatSettings = HeartbeatSettings.from {
         environment.getProperty(it)
     }
+
+    @Bean
+    fun drainSettings(environment: Environment): DrainSettings = DrainSettings.from {
+        environment.getProperty(it)
+    }
 }
