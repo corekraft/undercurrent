@@ -1,0 +1,4 @@
+[
+  { "name": "frontend", "context": "frontend", "dockerfile": "frontend/Dockerfile", "carriesPlan": false },
+  { "name": "bff", "context": "bff", "builder": "jib", "carriesPlan": true }
+]
