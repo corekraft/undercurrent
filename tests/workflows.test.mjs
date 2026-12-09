@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, chmodSync } from 'node:fs';
+import { readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, chmodSync, existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
@@ -68,6 +68,17 @@ function jdkSetupIndex(steps) {
 
 function fullGate() {
   return loadFullWorkflow().jobs.full.steps[0].run;
+}
+
+const gradleBuildFiles = [
+  'bff/build.gradle.kts',
+  'bff/settings.gradle.kts',
+  'bff/gradle/wrapper/gradle-wrapper.properties',
+];
+
+function coveredByDefaultGradleKey(file) {
+  const name = basename(file);
+  return /\.gradle/.test(name) || name === 'gradle-wrapper.properties';
 }
 
 function runGate(testsResult) {
@@ -155,6 +166,20 @@ test('the check job sets up JDK 25.0.2 from Temurin through setup-java before it
   assert.equal(steps[setupIndex].with['java-version'], '25.0.2');
   assert.equal(steps[setupIndex].with.distribution, 'temurin');
   assert.ok(runIndex > setupIndex, 'JDK 25 must be set up before scripts/check.sh runs');
+});
+
+test('the check job caches the Gradle dependencies in its JDK setup step', () => {
+  const steps = loadWorkflow().jobs.check.steps;
+  assert.equal(steps[jdkSetupIndex(steps)].with.cache, 'gradle');
+});
+
+test('the Gradle cache key of the check job uses the default patterns, which cover the bff build file, settings file and wrapper properties', () => {
+  const steps = loadWorkflow().jobs.check.steps;
+  assert.equal(steps[jdkSetupIndex(steps)].with['cache-dependency-path'], undefined);
+  for (const file of gradleBuildFiles) {
+    assert.ok(existsSync(join(root, file)), `${file} is missing`);
+    assert.ok(coveredByDefaultGradleKey(file), `the default Gradle cache key does not cover ${file}`);
+  }
 });
 
 test('the check job runs scripts/check.sh and nothing else', () => {
@@ -267,6 +292,20 @@ test('the tests job sets up JDK 25.0.2 from Temurin through setup-java before it
   assert.equal(steps[setupIndex].with['java-version'], '25.0.2');
   assert.equal(steps[setupIndex].with.distribution, 'temurin');
   assert.ok(runIndex > setupIndex, 'JDK 25 must be set up before scripts/full.sh runs');
+});
+
+test('the tests job caches the Gradle dependencies in its JDK setup step', () => {
+  const steps = loadFullWorkflow().jobs.tests.steps;
+  assert.equal(steps[jdkSetupIndex(steps)].with.cache, 'gradle');
+});
+
+test('the Gradle cache key of the tests job uses the default patterns, which cover the bff build file, settings file and wrapper properties', () => {
+  const steps = loadFullWorkflow().jobs.tests.steps;
+  assert.equal(steps[jdkSetupIndex(steps)].with['cache-dependency-path'], undefined);
+  for (const file of gradleBuildFiles) {
+    assert.ok(existsSync(join(root, file)), `${file} is missing`);
+    assert.ok(coveredByDefaultGradleKey(file), `the default Gradle cache key does not cover ${file}`);
+  }
 });
 
 test('the tests job runs scripts/full.sh and nothing else', () => {
