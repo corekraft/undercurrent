@@ -1,0 +1,82 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+
+const versionPath = new URL('../VERSION', import.meta.url);
+const imagesPath = new URL('../images.json', import.meta.url);
+const flagsPath = new URL('../flags.yaml', import.meta.url);
+const migrationsPath = new URL('../migrations', import.meta.url);
+
+function read(path) {
+  return readFileSync(path, 'utf8');
+}
+
+function images() {
+  return JSON.parse(read(imagesPath));
+}
+
+function repositoryPath(relative) {
+  return new URL(`../${relative}`, import.meta.url);
+}
+
+test('VERSION holds one line, the semver 0.1.0', () => {
+  const text = read(versionPath);
+  assert.equal(text.trim(), '0.1.0');
+  assert.equal(text.trimEnd().split('\n').length, 1, 'VERSION holds more than one line');
+});
+
+test('images.json lists the frontend and bff images, in that order', () => {
+  assert.deepEqual(
+    images().map((image) => image.name),
+    ['frontend', 'bff'],
+  );
+});
+
+test('the frontend image is a Dockerfile image that carries no plan', () => {
+  const [frontend] = images();
+  assert.deepEqual(frontend, {
+    name: 'frontend',
+    context: 'frontend',
+    dockerfile: 'frontend/Dockerfile',
+    carriesPlan: false,
+  });
+});
+
+test('the bff image is a Jib image that carries the plan', () => {
+  const [, bff] = images();
+  assert.deepEqual(bff, {
+    name: 'bff',
+    context: 'bff',
+    builder: 'jib',
+    carriesPlan: true,
+  });
+});
+
+test('only the bff image carries the plan, because the app has migrations', () => {
+  assert.ok(existsSync(migrationsPath), 'the app has no migrations directory');
+  assert.deepEqual(
+    images().filter((image) => image.carriesPlan).map((image) => image.name),
+    ['bff'],
+  );
+});
+
+test('every path that images.json names exists in the repository', () => {
+  for (const image of images()) {
+    assert.ok(existsSync(repositoryPath(image.context)), `${image.name} context ${image.context} does not exist`);
+    if (image.builder === 'jib') {
+      for (const file of ['gradlew', 'build.gradle.kts']) {
+        const path = `${image.context}/${file}`;
+        assert.ok(existsSync(repositoryPath(path)), `${image.name} has no ${path}`);
+      }
+    } else {
+      assert.ok(existsSync(repositoryPath(image.dockerfile)), `${image.name} has no ${image.dockerfile}`);
+    }
+  }
+});
+
+test('flags.yaml is JSON that names the undercurrent service and declares no flags', () => {
+  assert.deepEqual(JSON.parse(read(flagsPath)), {
+    service: 'undercurrent',
+    flags: [],
+  });
+});
