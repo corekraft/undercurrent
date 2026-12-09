@@ -1,5 +1,7 @@
 package dev.kore.bff.events
 
+import dev.kore.bff.tiles.BOARD_SIZE
+import dev.kore.bff.tiles.TILE_KIND
 import java.sql.ResultSet
 import java.time.Instant
 import java.time.OffsetDateTime
@@ -7,6 +9,20 @@ import org.jdbi.v3.core.Jdbi
 import org.jdbi.v3.core.JdbiException
 
 internal const val EVENTS_APPEND_LOCK: Long = 3532L
+
+private const val TRIM_EVENTS =
+    """
+    DELETE FROM events
+    WHERE seq <= :trimUpTo
+      AND seq NOT IN (
+        SELECT MAX(seq)
+        FROM events
+        WHERE kind = :tileKind
+          AND payload -> 'x' BETWEEN to_jsonb(0) AND to_jsonb(:lastCell)
+          AND payload -> 'y' BETWEEN to_jsonb(0) AND to_jsonb(:lastCell)
+        GROUP BY payload -> 'x', payload -> 'y'
+      )
+    """
 
 data class Event(
     val seq: Long,
@@ -34,8 +50,10 @@ class EventRepository(private val jdbi: Jdbi) {
                     .one()
             handle.select("SELECT pg_notify('events', ?)", seq.toString()).mapToMap().list()
             handle
-                .createUpdate("DELETE FROM events WHERE seq <= ?")
-                .bind(0, seq - keepNewest)
+                .createUpdate(TRIM_EVENTS)
+                .bind("trimUpTo", seq - keepNewest)
+                .bind("tileKind", TILE_KIND)
+                .bind("lastCell", BOARD_SIZE - 1)
                 .execute()
             seq
         }
@@ -52,10 +70,13 @@ class EventRepository(private val jdbi: Jdbi) {
                 .list()
         }
 
-    fun oldestSeq(): Long? =
+    fun firstSeqOfNewestRun(): Long? =
         jdbi.withHandle<Long?, RuntimeException> { handle ->
             handle
-                .createQuery("SELECT MIN(seq) FROM events")
+                .createQuery(
+                    "SELECT MAX(e.seq) FROM events e " +
+                        "WHERE NOT EXISTS (SELECT 1 FROM events p WHERE p.seq = e.seq - 1)"
+                )
                 .mapTo(Long::class.javaObjectType)
                 .findOne()
                 .orElse(null)

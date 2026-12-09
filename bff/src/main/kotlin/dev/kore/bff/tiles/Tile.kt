@@ -2,6 +2,8 @@ package dev.kore.bff.tiles
 
 const val TILE_KIND = "tile"
 
+const val BOARD_SIZE = 16
+
 private const val COLOR_MIN_CHARACTERS = 1
 private const val COLOR_MAX_CHARACTERS = 16
 

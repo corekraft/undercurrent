@@ -7,10 +7,8 @@ import io.kotest.matchers.shouldBe
 
 class EventStreamResetTest :
     DescribeSpec({
-        describe("the event stream when Last-Event-ID is older than the kept events") {
-            it(
-                "sends one reset with the newest kept seq and no replay below the oldest kept id minus 1"
-            ) {
+        describe("the event stream when Last-Event-ID is behind the trim point") {
+            it("sends one reset with the newest kept seq and no replay below the trim point") {
                 val table = FakeTable((100L..102L).toList())
 
                 val served =
@@ -55,7 +53,7 @@ class EventStreamResetTest :
                     listOf(resetFrame(102L), tickFrame(103L))
             }
 
-            it("replays from the oldest kept id and sends no reset when the id is one below it") {
+            it("replays the unbroken run and sends no reset when the id is one below its start") {
                 val table = FakeTable((100L..102L).toList())
 
                 val served =
@@ -69,7 +67,36 @@ class EventStreamResetTest :
                     listOf(tickFrame(100L), tickFrame(101L), tickFrame(102L))
             }
 
-            it("sends no reset when the table is empty, because it has no oldest id") {
+            listOf(1L, 8L).forEach { cursor ->
+                it("sends cursor $cursor one reset with data 12 when seq 9 has no row") {
+                    val table = FakeTable(listOf(1L, 5L, 6L, 10L, 11L, 12L))
+
+                    val served =
+                        serveUntilPoll(
+                            EventDispatcher(table.repository),
+                            lastEventId = cursor,
+                            closeAtPoll = 2,
+                        )
+
+                    eventFrames(served.sent) shouldContainExactly listOf(resetFrame(12L))
+                }
+            }
+
+            it("sends cursor 9 the events 10, 11 and 12 and no reset when seq 9 has no row") {
+                val table = FakeTable(listOf(1L, 5L, 6L, 10L, 11L, 12L))
+
+                val served =
+                    serveUntilPoll(
+                        EventDispatcher(table.repository),
+                        lastEventId = 9L,
+                        closeAtPoll = 4,
+                    )
+
+                eventFrames(served.sent) shouldContainExactly
+                    listOf(tickFrame(10L), tickFrame(11L), tickFrame(12L))
+            }
+
+            it("sends no reset when the table is empty, because it has no trim point") {
                 val table = FakeTable()
 
                 val served =

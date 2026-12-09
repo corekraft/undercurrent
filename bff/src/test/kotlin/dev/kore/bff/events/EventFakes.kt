@@ -24,7 +24,11 @@ internal class FakeTable(seqs: List<Long> = emptyList()) {
                 rows.filter { row -> row.seq > after }
             }
         every { repository.maxSeq() } answers { rows.maxOfOrNull { row -> row.seq } ?: 0L }
-        every { repository.oldestSeq() } answers { rows.minOfOrNull { row -> row.seq } }
+        every { repository.firstSeqOfNewestRun() } answers
+            {
+                val stored = rows.map { row -> row.seq }.toSet()
+                stored.filter { seq -> seq - 1 !in stored }.maxOrNull()
+            }
     }
 
     fun add(seq: Long) {
