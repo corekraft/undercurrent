@@ -71,7 +71,7 @@ private fun ConfigurableApplicationContext.statusOfStream(path: String): Int {
 private fun tileAt(
     x: Int,
     y: Int,
-): String = """{"x":$x,"y":$y,"color":"red"}"""
+): String = """{"x":$x,"y":$y,"color":"#ff0000"}"""
 
 private val WRITE_HEADER = "X-Undercurrent-Write" to "1"
 
@@ -119,7 +119,7 @@ class TileApiSignedInTest :
             }
 
             it("answers 401 to a write to a board cell, with no redirect, and stores nothing") {
-                val write = context.postJson("/api/tiles", """{"x":1,"y":2,"color":"red"}""")
+                val write = context.postJson("/api/tiles", """{"x":1,"y":2,"color":"#ff0000"}""")
                 write.statusCode() shouldBe 401
                 write.headers().firstValue("Location").isPresent shouldBe false
 
@@ -139,7 +139,7 @@ class TileApiSignedInTest :
                 write.body() shouldBe """{"seq":1}"""
 
                 context.get("/api/tiles").body() shouldBe
-                    """{"seq":1,"tiles":[{"x":-1,"y":-1,"color":"red"}]}"""
+                    """{"seq":1,"tiles":[{"x":-1,"y":-1,"color":"#ff0000"}]}"""
             }
 
             it(
@@ -161,7 +161,7 @@ class TileApiSignedInTest :
             it("answers 400 naming the field for an anonymous write with a bad field") {
                 val write = context.postJson("/api/tiles", """{"x":1,"y":2,"color":""}""")
                 write.statusCode() shouldBe 400
-                write.body() shouldContain "color must be text of 1 to 16 characters"
+                write.body() shouldContain "color must be # and 6 hexadecimal digits"
             }
 
             it(

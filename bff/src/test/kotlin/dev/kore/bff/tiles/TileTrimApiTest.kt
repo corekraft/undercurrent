@@ -39,20 +39,20 @@ class TileTrimApiTest :
 
         describe("the tile read route after the trim of old events") {
             it("still shows the tile of a board cell after more probe writes than the retention") {
-                context.writeTile(0, 0, "red")
-                repeat(5) { context.writeTile(-1, -1, "probe") }
+                context.writeTile(0, 0, "#ff0000")
+                repeat(5) { context.writeTile(-1, -1, "#00ff00") }
 
                 context.get("/api/tiles").body() shouldBe
-                    """{"seq":6,"tiles":[{"x":-1,"y":-1,"color":"probe"},{"x":0,"y":0,"color":"red"}]}"""
+                    """{"seq":6,"tiles":[{"x":-1,"y":-1,"color":"#00ff00"},{"x":0,"y":0,"color":"#ff0000"}]}"""
             }
 
             it("shows the second colour of a cell that was written twice before the trim") {
-                context.writeTile(0, 0, "red")
-                context.writeTile(0, 0, "blue")
-                repeat(3) { context.writeTile(-1, -1, "probe") }
+                context.writeTile(0, 0, "#ff0000")
+                context.writeTile(0, 0, "#0000ff")
+                repeat(3) { context.writeTile(-1, -1, "#00ff00") }
 
                 context.get("/api/tiles").body() shouldBe
-                    """{"seq":5,"tiles":[{"x":-1,"y":-1,"color":"probe"},{"x":0,"y":0,"color":"blue"}]}"""
+                    """{"seq":5,"tiles":[{"x":-1,"y":-1,"color":"#00ff00"},{"x":0,"y":0,"color":"#0000ff"}]}"""
             }
         }
     })

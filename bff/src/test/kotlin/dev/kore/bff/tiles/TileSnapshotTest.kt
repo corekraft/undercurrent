@@ -69,6 +69,17 @@ class TileSnapshotTest :
                 board.tiles shouldContainExactly listOf(Tile(1, 2, "red"), Tile(3, 4, "blue"))
             }
 
+            it("shows a stored tile whose colour is not a hex colour, as it was written") {
+                val repository =
+                    repositoryHolding(
+                        maxSeq = 1L,
+                        events = listOf(tileEvent(1L, 1, 2, "red")),
+                    )
+
+                TileSnapshot(repository, mapper).read() shouldBe
+                    TileBoard(seq = 1L, tiles = listOf(Tile(1, 2, "red")))
+            }
+
             it("answers seq 0 and no tile for an empty board") {
                 val repository = repositoryHolding(maxSeq = 0L, events = emptyList())
 

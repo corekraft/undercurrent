@@ -18,7 +18,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import tools.jackson.databind.json.JsonMapper
 
-private const val RED_TILE = """{"x":1,"y":2,"color":"red"}"""
+private const val RED_TILE = """{"x":1,"y":2,"color":"#ff0000"}"""
 
 private val SIGNIN_ON = SigninSettings.Enabled("issuer", "client", "test-only-secret-value")
 
@@ -100,22 +100,47 @@ class TileControllerTest :
                 val repository = mockk<EventRepository>()
 
                 val response =
-                    mockMvcFor(repository).writeTile("""{"x":"one","y":2,"color":"red"}""")
+                    mockMvcFor(repository).writeTile("""{"x":"one","y":2,"color":"#ff0000"}""")
 
                 response.status shouldBe 400
                 response.contentAsString shouldContain "x must be a whole number"
                 verify(exactly = 0) { repository.append(any(), any(), any()) }
             }
 
-            it("answers 400 naming the color field when color is longer than 16 characters") {
+            listOf("#1f6feb", "#1F6FEB").forEach { colour ->
+                it("answers 201 and stores the colour as sent when the colour is $colour") {
+                    val repository = mockk<EventRepository>()
+                    every { repository.append(any(), any(), any()) } returns 2L
+                    val body = """{"x":1,"y":2,"color":"$colour"}"""
+
+                    val response = mockMvcFor(repository).writeTile(body)
+
+                    response.status shouldBe 201
+                    verify(exactly = 1) { repository.append("tile", body, 10000L) }
+                }
+            }
+
+            listOf("red", "#fff", "#12345g", "#1234567", "").forEach { colour ->
+                it("answers 400 naming the color field and stores nothing when the colour is \"$colour\"") {
+                    val repository = mockk<EventRepository>()
+
+                    val response =
+                        mockMvcFor(repository).writeTile("""{"x":1,"y":2,"color":"$colour"}""")
+
+                    response.status shouldBe 400
+                    response.contentAsString shouldContain
+                        "color must be # and 6 hexadecimal digits"
+                    verify(exactly = 0) { repository.append(any(), any(), any()) }
+                }
+            }
+
+            it("answers 400 naming the color field and stores nothing when color is a number") {
                 val repository = mockk<EventRepository>()
 
-                val response =
-                    mockMvcFor(repository)
-                        .writeTile("""{"x":1,"y":2,"color":"abcdefghijklmnopq"}""")
+                val response = mockMvcFor(repository).writeTile("""{"x":1,"y":2,"color":5}""")
 
                 response.status shouldBe 400
-                response.contentAsString shouldContain "color must be text of 1 to 16 characters"
+                response.contentAsString shouldContain "color must be # and 6 hexadecimal digits"
                 verify(exactly = 0) { repository.append(any(), any(), any()) }
             }
         }
@@ -160,7 +185,7 @@ class TileControllerTest :
 
                 val response =
                     mockMvcFor(repository, SIGNIN_ON)
-                        .writeTile("""{"x":-1,"y":-1,"color":"red","x":1}""")
+                        .writeTile("""{"x":-1,"y":-1,"color":"#ff0000","x":1}""")
 
                 response.status shouldBe 401
                 verify(exactly = 0) { repository.append(any(), any(), any()) }
