@@ -4,8 +4,7 @@ const val TILE_KIND = "tile"
 
 const val BOARD_SIZE = 16
 
-private const val COLOR_MIN_CHARACTERS = 1
-private const val COLOR_MAX_CHARACTERS = 16
+private val HEX_COLOR = Regex("^#[0-9a-fA-F]{6}$")
 
 data class Tile(
     val x: Int,
@@ -53,8 +52,7 @@ private fun color(body: Map<String, Any?>): String =
         }
 
         is String -> {
-            val length = value.codePointCount(0, value.length)
-            if (length in COLOR_MIN_CHARACTERS..COLOR_MAX_CHARACTERS) value else throw colorBad()
+            if (HEX_COLOR.matches(value)) value else throw colorBad()
         }
 
         else -> {
@@ -63,7 +61,4 @@ private fun color(body: Map<String, Any?>): String =
     }
 
 private fun colorBad(): InvalidTile =
-    InvalidTile(
-        "color",
-        "color must be text of $COLOR_MIN_CHARACTERS to $COLOR_MAX_CHARACTERS characters",
-    )
+    InvalidTile("color", "color must be # and 6 hexadecimal digits")
