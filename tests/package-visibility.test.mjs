@@ -86,11 +86,14 @@ case "$url" in
   *) code="000" ;;
 esac
 if [ -n "$out" ] && [ "$out" != "/dev/null" ]; then
+  printf 'file %s\\n' "$url" >> "$FAKE_CURL_LOG"
   printf '{"token":"%s"}' "$tok" > "$out"
+  printf '%s' "$code"
+elif [ -z "$out" ]; then
+  printf '{"token":"%s"}\\n%s' "$tok" "$code"
+else
+  printf '%s' "$code"
 fi
-case "$fmt" in
-  *http_code*) printf '%s' "$code" ;;
-esac
 `;
 
 function runScript(t, script, statuses) {
@@ -236,6 +239,12 @@ test('the push check passes when the login reads the package and no login gets i
 test('the push check passes when no login gets its tag list refused with 403', (t) => {
   const result = runPushCheck(t, { FAKE_TEST_TOKEN: '200', FAKE_TEST_LIST: '403' });
   assert.equal(result.status, 0, result.stdout + result.stderr);
+});
+
+test('the push check keeps the registry token responses out of every file', (t) => {
+  const result = runPushCheck(t, {});
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.doesNotMatch(result.requests, /^file /m);
 });
 
 test('the push check stops the push when the login token request is refused', (t) => {
