@@ -60,4 +60,5 @@ private fun color(body: Map<String, Any?>): String =
         }
     }
 
-private fun colorBad(): InvalidTile = InvalidTile("color", "color must be # and 6 hexadecimal digits")
+private fun colorBad(): InvalidTile =
+    InvalidTile("color", "color must be # and 6 hexadecimal digits")

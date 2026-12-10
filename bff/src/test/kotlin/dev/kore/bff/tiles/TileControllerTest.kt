@@ -121,7 +121,9 @@ class TileControllerTest :
             }
 
             listOf("red", "#fff", "#12345g", "#1234567", "").forEach { colour ->
-                it("answers 400 naming the color field and stores nothing when the colour is \"$colour\"") {
+                it(
+                    "answers 400 naming the color field and stores nothing when the colour is \"$colour\""
+                ) {
                     val repository = mockk<EventRepository>()
 
                     val response =
