@@ -1,7 +1,16 @@
 {
   "name": "package-visibility",
   "on": {
-    "workflow_dispatch": {}
+    "workflow_dispatch": {
+      "inputs": {
+        "name": {
+          "description": "The package to push an empty tag to, under ghcr.io/corekraft/undercurrent",
+          "type": "choice",
+          "required": true,
+          "options": ["seed-probe", "frontend", "bff"]
+        }
+      }
+    }
   },
   "permissions": {},
   "jobs": {
@@ -12,13 +21,23 @@
       "permissions": {
         "packages": "write"
       },
+      "env": {
+        "PACKAGE": "corekraft/undercurrent/${{ inputs.name }}"
+      },
       "steps": [
+        {
+          "name": "check the package is private before the push",
+          "env": {
+            "GITHUB_TOKEN": "${{ github.token }}"
+          },
+          "run": "set -eu\nread_status() {\n  if [ \"$1\" = login ]; then\n    response=$(curl -s -w '\\n%{http_code}' -u \"$GITHUB_ACTOR:$GITHUB_TOKEN\" \"https://ghcr.io/token?service=ghcr.io&scope=repository:$PACKAGE:pull\")\n  else\n    response=$(curl -s -w '\\n%{http_code}' \"https://ghcr.io/token?service=ghcr.io&scope=repository:$PACKAGE:pull\")\n  fi\n  token_code=$(printf '%s\\n' \"$response\" | tail -n 1)\n  list_code=-\n  if [ \"$token_code\" = 200 ]; then\n    token=$(printf '%s\\n' \"$response\" | sed '$d' | jq -r .token)\n    list_code=$(curl -s -o /dev/null -w '%{http_code}' -H \"Authorization: Bearer $token\" \"https://ghcr.io/v2/$PACKAGE/tags/list\")\n  fi\n  echo \"$token_code $list_code\"\n}\nlogin=$(read_status login)\necho \"login read of $PACKAGE before the push: token and tag list codes $login\"\nif [ \"$login\" != \"200 200\" ]; then\n  echo \"the login cannot read $PACKAGE, so nothing is pushed: want 200 200, got $login\" >&2\n  exit 1\nfi\nanonymous=$(read_status anonymous)\necho \"no-login read of $PACKAGE: token and tag list codes $anonymous\"\ncase \"$anonymous\" in\n  \"401 -\" | \"403 -\" | \"200 401\" | \"200 403\")\n    echo \"the package starts private\" ;;\n  \"200 200\")\n    echo \"the package is public, so nothing is pushed\" >&2\n    exit 1 ;;\n  *)\n    echo \"the no-login read of $PACKAGE gave an unexpected result, so nothing is pushed: $anonymous\" >&2\n    exit 1 ;;\nesac"
+        },
         {
           "name": "build and push the test image from scratch",
           "env": {
             "GITHUB_TOKEN": "${{ github.token }}"
           },
-          "run": "set -eu\ndir=\"$RUNNER_TEMP/visibility-test\"\nmkdir -p \"$dir\"\ncd \"$dir\"\nprintf '%s\\n' 'FROM scratch' 'LABEL org.opencontainers.image.source=\"https://github.com/corekraft/undercurrent\"' 'COPY marker.txt /marker.txt' > Dockerfile\nprintf '%s\\n' 'visibility test: no app content' > marker.txt\necho \"$GITHUB_TOKEN\" | docker login ghcr.io -u \"$GITHUB_ACTOR\" --password-stdin\ndocker buildx build --provenance=false --sbom=false --push --tag ghcr.io/corekraft/undercurrent/visibility-test:${{ github.run_id }} ."
+          "run": "set -eu\ndir=\"$RUNNER_TEMP/visibility-test\"\nmkdir -p \"$dir\"\ncd \"$dir\"\nprintf '%s\\n' 'FROM scratch' 'LABEL org.opencontainers.image.source=\"https://github.com/corekraft/undercurrent\"' 'COPY marker.txt /marker.txt' > Dockerfile\nprintf '%s\\n' 'visibility test: no app content' > marker.txt\necho \"$GITHUB_TOKEN\" | docker login ghcr.io -u \"$GITHUB_ACTOR\" --password-stdin\ndocker buildx build --provenance=false --sbom=false --push --tag ghcr.io/$PACKAGE:${{ github.run_id }} ."
         }
       ]
     },
@@ -28,10 +47,13 @@
       "runs-on": "ubuntu-24.04",
       "timeout-minutes": 5,
       "permissions": {},
+      "env": {
+        "PACKAGE": "corekraft/undercurrent/${{ inputs.name }}"
+      },
       "steps": [
         {
-          "name": "read the control package, then the test package, with no login",
-          "run": "set -eu\nread_status() {\n  body=$(mktemp)\n  token_code=$(curl -s -o \"$body\" -w '%{http_code}' \"https://ghcr.io/token?service=ghcr.io&scope=repository:$1:pull\")\n  list_code=-\n  if [ \"$token_code\" = 200 ]; then\n    token=$(jq -r .token \"$body\")\n    list_code=$(curl -s -o /dev/null -w '%{http_code}' -H \"Authorization: Bearer $token\" \"https://ghcr.io/v2/$1/tags/list\")\n  fi\n  rm -f \"$body\"\n  echo \"$token_code $list_code\"\n}\ncontrol=$(read_status corekraft/kore/reference)\necho \"control corekraft/kore/reference: token and tag list codes $control\"\nif [ \"$control\" != \"200 200\" ]; then\n  echo \"the control package did not read as expected: want 200 200, got $control\" >&2\n  exit 1\nfi\nresult=$(read_status corekraft/undercurrent/visibility-test)\necho \"test corekraft/undercurrent/visibility-test: token and tag list codes $result\"\ncase \"$result\" in\n  \"401 -\" | \"403 -\" | \"200 401\" | \"200 403\")\n    echo \"the new package starts private\" ;;\n  \"200 200\")\n    echo \"the new package is public\" >&2\n    exit 1 ;;\n  *)\n    echo \"the test package gave an unexpected result: $result\" >&2\n    exit 1 ;;\nesac"
+          "name": "read the control package, then the package named by the input, with no login",
+          "run": "set -eu\nread_status() {\n  body=$(mktemp)\n  token_code=$(curl -s -o \"$body\" -w '%{http_code}' \"https://ghcr.io/token?service=ghcr.io&scope=repository:$1:pull\")\n  list_code=-\n  if [ \"$token_code\" = 200 ]; then\n    token=$(jq -r .token \"$body\")\n    list_code=$(curl -s -o /dev/null -w '%{http_code}' -H \"Authorization: Bearer $token\" \"https://ghcr.io/v2/$1/tags/list\")\n  fi\n  rm -f \"$body\"\n  echo \"$token_code $list_code\"\n}\ncontrol=$(read_status corekraft/kore/reference)\necho \"control corekraft/kore/reference: token and tag list codes $control\"\nif [ \"$control\" != \"200 200\" ]; then\n  echo \"the control package did not read as expected: want 200 200, got $control\" >&2\n  exit 1\nfi\nresult=$(read_status \"$PACKAGE\")\necho \"package $PACKAGE: token and tag list codes $result\"\ncase \"$result\" in\n  \"401 -\" | \"403 -\" | \"200 401\" | \"200 403\")\n    echo \"the package starts private\" ;;\n  \"200 200\")\n    echo \"the package is public\" >&2\n    exit 1 ;;\n  *)\n    echo \"the package gave an unexpected result: $result\" >&2\n    exit 1 ;;\nesac"
         }
       ]
     }
