@@ -20,6 +20,11 @@ import tools.jackson.databind.json.JsonMapper
 
 private const val RED_TILE = """{"x":1,"y":2,"color":"#ff0000"}"""
 
+private fun cellBody(
+    x: Int,
+    y: Int,
+): String = """{"x":$x,"y":$y,"color":"#ff0000"}"""
+
 private val SIGNIN_ON = SigninSettings.Enabled("issuer", "client", "test-only-secret-value")
 
 private fun mockMvcFor(
@@ -94,6 +99,30 @@ class TileControllerTest :
                 response.status shouldBe 400
                 response.contentAsString shouldContain "color is required"
                 verify(exactly = 0) { repository.append(any(), any(), any()) }
+            }
+
+            listOf(0 to 0, 15 to 15, -1 to -1).forEach { (x, y) ->
+                it("answers 201 when the cell is ($x,$y), on the board or the probe cell") {
+                    val repository = mockk<EventRepository>()
+                    every { repository.append(any(), any(), any()) } returns 4L
+
+                    val response = mockMvcFor(repository).writeTile(cellBody(x, y))
+
+                    response.status shouldBe 201
+                    verify(exactly = 1) { repository.append("tile", cellBody(x, y), 10000L) }
+                }
+            }
+
+            listOf(16 to 0, 0 to 16, -1 to 0, 0 to -1, -2 to -2).forEach { (x, y) ->
+                it("answers 400 and stores nothing when the cell is ($x,$y), off the board") {
+                    val repository = mockk<EventRepository>()
+
+                    val response = mockMvcFor(repository).writeTile(cellBody(x, y))
+
+                    response.status shouldBe 400
+                    response.contentAsString shouldContain "x and y must be 0 to 15, or both -1"
+                    verify(exactly = 0) { repository.append(any(), any(), any()) }
+                }
             }
 
             it("answers 400 naming the x field when x is not a whole number") {
@@ -182,14 +211,15 @@ class TileControllerTest :
                 verify(exactly = 1) { repository.append("tile", RED_TILE, 10000L) }
             }
 
-            it("checks the cell it stores when the body names x twice") {
+            it("answers 400 and stores nothing when a body with x twice keeps an off-board cell") {
                 val repository = mockk<EventRepository>()
 
                 val response =
                     mockMvcFor(repository, SIGNIN_ON)
                         .writeTile("""{"x":-1,"y":-1,"color":"#ff0000","x":1}""")
 
-                response.status shouldBe 401
+                response.status shouldBe 400
+                response.contentAsString shouldContain "x and y must be 0 to 15, or both -1"
                 verify(exactly = 0) { repository.append(any(), any(), any()) }
             }
         }

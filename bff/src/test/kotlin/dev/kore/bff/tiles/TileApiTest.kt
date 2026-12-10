@@ -126,9 +126,9 @@ class TileApiSignedInTest :
                 context.get("/api/tiles").body() shouldBe """{"seq":0,"tiles":[]}"""
             }
 
-            it("answers 401 and stores nothing when only one of x and y is -1") {
-                context.postJson("/api/tiles", tileAt(-1, 0)).statusCode() shouldBe 401
-                context.postJson("/api/tiles", tileAt(0, -1)).statusCode() shouldBe 401
+            it("answers 400 and stores nothing when only one of x and y is -1") {
+                context.postJson("/api/tiles", tileAt(-1, 0)).statusCode() shouldBe 400
+                context.postJson("/api/tiles", tileAt(0, -1)).statusCode() shouldBe 400
 
                 context.get("/api/tiles").body() shouldBe """{"seq":0,"tiles":[]}"""
             }

@@ -17,12 +17,25 @@ class InvalidTile(
     message: String,
 ) : IllegalArgumentException(message)
 
-fun tileFrom(body: Map<String, Any?>): Tile =
-    Tile(
-        x = wholeNumber(body, "x"),
-        y = wholeNumber(body, "y"),
-        color = color(body),
-    )
+internal const val PROBE_COORDINATE = -1
+
+fun tileFrom(body: Map<String, Any?>): Tile {
+    val x = wholeNumber(body, "x")
+    val y = wholeNumber(body, "y")
+    cellOnBoardOrProbe(x, y)
+    return Tile(x = x, y = y, color = color(body))
+}
+
+private fun cellOnBoardOrProbe(
+    x: Int,
+    y: Int,
+) {
+    val onBoard = x in 0 until BOARD_SIZE && y in 0 until BOARD_SIZE
+    val probe = x == PROBE_COORDINATE && y == PROBE_COORDINATE
+    if (!onBoard && !probe) {
+        throw InvalidTile("x", "x and y must be 0 to 15, or both -1")
+    }
+}
 
 private fun wholeNumber(
     body: Map<String, Any?>,
