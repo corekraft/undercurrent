@@ -37,7 +37,7 @@
           "env": {
             "GITHUB_TOKEN": "${{ github.token }}"
           },
-          "run": "set -eu\ndir=\"$RUNNER_TEMP/package-seed\"\nmkdir -p \"$dir\"\ncd \"$dir\"\nprintf '%s\\n' 'FROM scratch' 'LABEL org.opencontainers.image.source=\"https://github.com/corekraft/undercurrent\"' > Dockerfile\necho \"$GITHUB_TOKEN\" | docker login ghcr.io -u \"$GITHUB_ACTOR\" --password-stdin\ndocker buildx build --provenance=false --sbom=false --push --tag ghcr.io/$PACKAGE:${{ github.run_id }} ."
+          "run": "set -eu\ndir=\"$RUNNER_TEMP/package-seed\"\nmkdir -p \"$dir\"\ncd \"$dir\"\nprintf '%s\\n' 'FROM scratch' 'LABEL org.opencontainers.image.source=\"https://github.com/corekraft/undercurrent\"' > Dockerfile\nDOCKER_CONFIG=$(mktemp -d -p /dev/shm)\nexport DOCKER_CONFIG\ntrap 'rm -rf \"$DOCKER_CONFIG\"' EXIT\necho \"$GITHUB_TOKEN\" | docker login ghcr.io -u \"$GITHUB_ACTOR\" --password-stdin\ndocker buildx build --provenance=false --sbom=false --push --tag ghcr.io/$PACKAGE:${{ github.run_id }} ."
         },
         {
           "name": "fail if a request with no login can read the package after the push",

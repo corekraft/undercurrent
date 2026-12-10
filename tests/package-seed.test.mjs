@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -83,6 +83,13 @@ if [ -n "$out" ] && [ "$out" != /dev/null ]; then
   printf '%s' "$body" > "$out"
 fi
 printf '%s' "$code"
+`;
+
+const fakeDocker = `#!/bin/sh
+printf '%s config=%s\\n' "$*" "\${DOCKER_CONFIG:-unset}" >> "$FAKE_DOCKER_LOG"
+if [ "$1" = login ] && [ -n "\${DOCKER_CONFIG:-}" ]; then
+  cat > "$DOCKER_CONFIG/config.json"
+fi
 `;
 
 function runWithFakes(t, script, fakes, env) {
@@ -204,12 +211,37 @@ test('the push builds and pushes the package named by the input with buildx and 
   assert.ok(run.includes('ghcr.io/$PACKAGE:${{ github.run_id }}'), 'the push does not push to the package named by the input');
 });
 
-test('the push logs in with the workflow token and no other secret', () => {
-  const values = steps().flatMap((step) => Object.values(step.env ?? {}));
-  assert.ok(values.includes('${{ github.token }}'), 'no step passes the workflow token');
-  for (const value of values) {
-    assert.doesNotMatch(value, /secrets\./, `${value} names a secret`);
+test('the push step gives the workflow token to the login as GITHUB_TOKEN and no other value', () => {
+  assert.deepEqual(steps()[pushIndex()].env, { GITHUB_TOKEN: '${{ github.token }}' });
+});
+
+test('the push step logs in by piping GITHUB_TOKEN to docker login with --password-stdin', () => {
+  assert.match(stepRun(pushIndex()), /echo "\$GITHUB_TOKEN" \| docker login ghcr\.io .*--password-stdin/);
+});
+
+test('no step names a secret, so the workflow reads no repository secret', () => {
+  for (const step of steps()) {
+    assert.doesNotMatch(JSON.stringify(step), /secrets\./, `the step ${step.name} names a secret`);
   }
+});
+
+test('the push keeps its docker login config in /dev/shm and removes it when the step exits', (t) => {
+  const runner = mkdtempSync(join(tmpdir(), 'package-seed-runner-'));
+  t.after(() => rmSync(runner, { recursive: true, force: true }));
+  const script = stepRun(pushIndex()).replaceAll('${{ github.run_id }}', '1');
+  const dockerLog = join(runner, 'docker.log');
+  const result = runWithFakes(t, script, { docker: fakeDocker }, {
+    GITHUB_TOKEN: 'workflow-token',
+    GITHUB_ACTOR: 'octocat',
+    RUNNER_TEMP: runner,
+    FAKE_DOCKER_LOG: dockerLog,
+  });
+  const configPath = readFileSync(dockerLog, 'utf8').match(/^login .* config=(\/\S+)$/m)?.[1];
+  t.after(() => configPath && rmSync(configPath, { recursive: true, force: true }));
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.ok(configPath, 'docker login ran without a DOCKER_CONFIG directory');
+  assert.match(configPath, /^\/dev\/shm\//, `the docker config ${configPath} is not in /dev/shm`);
+  assert.equal(existsSync(configPath), false, `the docker config ${configPath} is still on disk after the step exits`);
 });
 
 test('no step signs, attests or makes build provenance', () => {
