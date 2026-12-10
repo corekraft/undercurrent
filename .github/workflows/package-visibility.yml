@@ -7,7 +7,7 @@
           "description": "The package to push an empty tag to, under ghcr.io/corekraft/undercurrent",
           "type": "choice",
           "required": true,
-          "options": ["seed-probe", "seed-probe-linked", "frontend", "bff"]
+          "options": ["seed-probe", "seed-probe-linked", "seed-probe-window", "frontend", "bff"]
         }
       }
     }
