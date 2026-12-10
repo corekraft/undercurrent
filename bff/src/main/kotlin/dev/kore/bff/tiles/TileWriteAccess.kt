@@ -6,7 +6,6 @@ import org.springframework.http.HttpStatus
 const val WRITE_HEADER = "X-Undercurrent-Write"
 
 private const val WRITE_HEADER_VALUE = "1"
-private const val PROBE_COORDINATE = -1
 
 fun headerRefusal(
     signin: SigninSettings,
