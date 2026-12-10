@@ -141,12 +141,12 @@ test('the visibility workflow runs on workflow_dispatch and on nothing else', ()
   assert.deepEqual(Object.keys(loadWorkflow().on), ['workflow_dispatch']);
 });
 
-test('the visibility workflow takes one required name input that is one of the three packages', () => {
+test('the visibility workflow takes one required name input that is one of the four packages', () => {
   const inputs = loadWorkflow().on.workflow_dispatch.inputs;
   assert.deepEqual(Object.keys(inputs), ['name']);
   assert.equal(inputs.name.type, 'choice');
   assert.equal(inputs.name.required, true);
-  assert.deepEqual(inputs.name.options, ['seed-probe', 'frontend', 'bff']);
+  assert.deepEqual(inputs.name.options, ['seed-probe', 'seed-probe-linked', 'frontend', 'bff']);
 });
 
 test('the visibility workflow has exactly two jobs, named push and check', () => {
