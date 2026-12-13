@@ -29,8 +29,8 @@ test('the images workflow has exactly one job, and it is named images', () => {
   assert.deepEqual(Object.keys(loadWorkflow().jobs), ['images']);
 });
 
-test('the images job stays off, so a push to main runs no step and publishes nothing', () => {
-  assert.equal(onlyJob().if, '${{ false }}');
+test('the images job runs only on a push to the default branch', () => {
+  assert.equal(onlyJob().if, "github.ref == 'refs/heads/main'");
 });
 
 test('the images job calls the platform app images workflow at its pinned commit SHA', () => {

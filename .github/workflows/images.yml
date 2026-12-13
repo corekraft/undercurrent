@@ -8,7 +8,7 @@
   "permissions": {},
   "jobs": {
     "images": {
-      "if": "${{ false }}",
+      "if": "github.ref == 'refs/heads/main'",
       "permissions": {
         "contents": "read",
         "id-token": "write",
