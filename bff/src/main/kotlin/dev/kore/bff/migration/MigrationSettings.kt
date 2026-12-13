@@ -1,5 +1,7 @@
 package dev.kore.bff.migration
 
+internal const val POSTGRES_JDBC_SCHEME = "jdbc:postgresql"
+
 class MigrationSettings(
     val url: String,
     val username: String,
@@ -19,7 +21,7 @@ class MigrationSettings(
             val password = required(lookup, "PGPASSWORD")
             val sslMode = required(lookup, "PGSSLMODE")
             return MigrationSettings(
-                url = "jdbc:postgresql://$host:$port/$database?sslmode=$sslMode",
+                url = "$POSTGRES_JDBC_SCHEME://$host:$port/$database?sslmode=$sslMode",
                 username = user,
                 password = password,
             )
