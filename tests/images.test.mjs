@@ -39,6 +39,7 @@ test('the frontend image is a Dockerfile image that carries no plan', () => {
     context: 'frontend',
     dockerfile: 'frontend/Dockerfile',
     carriesPlan: false,
+    visibility: 'public',
   });
 });
 
@@ -49,7 +50,18 @@ test('the bff image is a Jib image that carries the plan', () => {
     context: 'bff',
     builder: 'jib',
     carriesPlan: true,
+    visibility: 'public',
   });
+});
+
+test('the frontend and bff images declare visibility public, so a node pulls them with no credential', () => {
+  assert.deepEqual(
+    images().map((image) => [image.name, image.visibility]),
+    [
+      ['frontend', 'public'],
+      ['bff', 'public'],
+    ],
+  );
 });
 
 test('only the bff image carries the plan, because the app has migrations', () => {

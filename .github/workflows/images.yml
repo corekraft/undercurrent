@@ -1,0 +1,20 @@
+{
+  "name": "images",
+  "on": {
+    "push": {
+      "branches": ["main"]
+    }
+  },
+  "permissions": {},
+  "jobs": {
+    "images": {
+      "if": "${{ false }}",
+      "permissions": {
+        "contents": "read",
+        "id-token": "write",
+        "packages": "write"
+      },
+      "uses": "corekraft/kore/.github/workflows/app-images.yml@5bc4b7124cb2be0ab3e4c500dca089fe8756cd51"
+    }
+  }
+}
