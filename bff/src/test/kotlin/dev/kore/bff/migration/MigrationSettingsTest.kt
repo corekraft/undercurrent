@@ -22,6 +22,12 @@ class MigrationSettingsTest :
                     "$POSTGRES_JDBC_SCHEME://db.example.test:5432/undercurrent?sslmode=require"
             }
 
+            it("keeps the exact old JDBC URL text") {
+                val settings = MigrationSettings.from { complete[it] }
+                settings.url shouldBe
+                    "jdbc:postgresql://db.example.test:5432/undercurrent?sslmode=require"
+            }
+
             it("names the PostgreSQL JDBC scheme as jdbc:postgresql in one shared constant") {
                 POSTGRES_JDBC_SCHEME shouldBe "jdbc:postgresql"
             }

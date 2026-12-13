@@ -21,11 +21,18 @@ class MigrationSettings(
             val password = required(lookup, "PGPASSWORD")
             val sslMode = required(lookup, "PGSSLMODE")
             return MigrationSettings(
-                url = "$POSTGRES_JDBC_SCHEME://$host:$port/$database?sslmode=$sslMode",
+                url = jdbcUrl(host, port, database, sslMode),
                 username = user,
                 password = password,
             )
         }
+
+        private fun jdbcUrl(
+            host: String,
+            port: String,
+            database: String,
+            sslMode: String,
+        ): String = "$POSTGRES_JDBC_SCHEME://$host:$port/$database?sslmode=$sslMode"
 
         private fun required(
             lookup: (String) -> String?,
