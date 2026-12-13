@@ -36,7 +36,7 @@ test('the images job runs only on a push to the default branch', () => {
 test('the images job calls the platform app images workflow at its pinned commit SHA', () => {
   assert.equal(
     onlyJob().uses,
-    'corekraft/kore/.github/workflows/app-images.yml@dd2330f6291334ae196c47bc44d06eaca5ce8bb8',
+    'corekraft/kore/.github/workflows/app-images.yml@ff957a0e950f540ff9c9ea3261af781867d2d4c5',
   );
 });
 
