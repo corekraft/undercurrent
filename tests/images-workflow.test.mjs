@@ -29,12 +29,15 @@ test('the images workflow has exactly one job, and it is named images', () => {
   assert.deepEqual(Object.keys(loadWorkflow().jobs), ['images']);
 });
 
-test('the images job is switched off by the condition that is always false', () => {
-  assert.equal(onlyJob().if, '${{ false }}');
+test('the images job runs only on a push to the default branch', () => {
+  assert.equal(onlyJob().if, "github.ref == 'refs/heads/main'");
 });
 
-test('the images job calls the platform app images workflow at a 40-character commit SHA', () => {
-  assert.match(onlyJob().uses, /^corekraft\/kore\/\.github\/workflows\/app-images\.yml@[0-9a-f]{40}$/);
+test('the images job calls the platform app images workflow at its pinned commit SHA', () => {
+  assert.equal(
+    onlyJob().uses,
+    'corekraft/kore/.github/workflows/app-images.yml@5bc4b7124cb2be0ab3e4c500dca089fe8756cd51',
+  );
 });
 
 test('the images job grants read on contents and write on id-token and packages, and nothing else', () => {
