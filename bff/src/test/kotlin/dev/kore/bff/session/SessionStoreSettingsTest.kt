@@ -1,5 +1,6 @@
 package dev.kore.bff.session
 
+import dev.kore.bff.migration.POSTGRES_JDBC_SCHEME
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
@@ -9,7 +10,7 @@ class SessionStoreSettingsTest :
     DescribeSpec({
         val complete =
             mapOf(
-                "spring.datasource.url" to "jdbc:postgresql://db.example.test:5432/sessions",
+                "spring.datasource.url" to "$POSTGRES_JDBC_SCHEME://db.example.test:5432/sessions",
                 "spring.datasource.username" to "app",
                 "spring.datasource.password" to "test-only-password-value",
             )
@@ -19,7 +20,7 @@ class SessionStoreSettingsTest :
         describe("the session store settings") {
             it("reads the URL, username and password from the three datasource properties") {
                 val settings = from(complete)
-                settings.url shouldBe "jdbc:postgresql://db.example.test:5432/sessions"
+                settings.url shouldBe "$POSTGRES_JDBC_SCHEME://db.example.test:5432/sessions"
                 settings.username shouldBe "app"
                 settings.password() shouldBe "test-only-password-value"
             }

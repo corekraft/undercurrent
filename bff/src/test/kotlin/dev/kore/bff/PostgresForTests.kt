@@ -1,6 +1,7 @@
 package dev.kore.bff
 
 import dev.kore.bff.migration.MigrationSettings
+import dev.kore.bff.migration.POSTGRES_JDBC_SCHEME
 import dev.kore.bff.migration.migrate
 import java.sql.DriverManager
 import java.util.concurrent.atomic.AtomicInteger
@@ -35,14 +36,18 @@ internal object PostgresForTests {
         val name = "bff_${counter.incrementAndGet()}"
         val host = "${container.host}:${container.firstMappedPort}"
         DriverManager.getConnection(
-                "jdbc:postgresql://$host/${container.databaseName}",
+                "$POSTGRES_JDBC_SCHEME://$host/${container.databaseName}",
                 container.username,
                 container.password,
             )
             .use { connection ->
                 connection.createStatement().use { it.executeUpdate("CREATE DATABASE $name") }
             }
-        return TestDatabase("jdbc:postgresql://$host/$name", container.username, container.password)
+        return TestDatabase(
+            "$POSTGRES_JDBC_SCHEME://$host/$name",
+            container.username,
+            container.password,
+        )
     }
 
     fun migratedDatabase(): TestDatabase {
