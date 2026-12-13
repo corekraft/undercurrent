@@ -1,5 +1,6 @@
 package dev.kore.bff.migration
 
+import dev.kore.bff.database.POSTGRES_JDBC_SCHEME
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 

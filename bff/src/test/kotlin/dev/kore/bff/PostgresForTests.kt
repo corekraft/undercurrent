@@ -1,7 +1,7 @@
 package dev.kore.bff
 
+import dev.kore.bff.database.POSTGRES_JDBC_SCHEME
 import dev.kore.bff.migration.MigrationSettings
-import dev.kore.bff.migration.POSTGRES_JDBC_SCHEME
 import dev.kore.bff.migration.migrate
 import java.sql.DriverManager
 import java.util.concurrent.atomic.AtomicInteger

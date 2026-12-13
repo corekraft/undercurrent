@@ -1,6 +1,6 @@
 package dev.kore.bff.migration
 
-internal const val POSTGRES_JDBC_SCHEME = "jdbc:postgresql"
+import dev.kore.bff.database.POSTGRES_JDBC_SCHEME
 
 class MigrationSettings(
     val url: String,

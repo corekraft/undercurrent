@@ -1,6 +1,6 @@
 package dev.kore.bff.session
 
-import dev.kore.bff.migration.POSTGRES_JDBC_SCHEME
+import dev.kore.bff.database.POSTGRES_JDBC_SCHEME
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
