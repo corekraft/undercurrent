@@ -26,7 +26,7 @@ class MigrationSettingsTest :
                 val settings = MigrationSettings.from { complete[it] }
                 settings.url shouldBe
                     listOf("jdbc", "postgresql").joinToString(":") +
-                    "://db.example.test:5432/undercurrent?sslmode=require"
+                        "://db.example.test:5432/undercurrent?sslmode=require"
             }
 
             it("names the PostgreSQL JDBC scheme as jdbc:postgresql in one shared constant") {
