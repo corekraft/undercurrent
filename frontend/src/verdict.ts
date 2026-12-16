@@ -142,6 +142,24 @@ export function readVerdict(snapshot: Snapshot, now: Date): VerdictReading {
   };
 }
 
+export interface CurrentStep {
+  title: string;
+  stale: boolean;
+}
+
+// The current plan step, shown as the big text in place of No data. Only the
+// presentation changes: readVerdict still answers No data for the same data.
+export function currentStepOf(snapshot: Snapshot, verdict: Verdict, now: Date): CurrentStep | null {
+  if (verdict !== 'No data') return null;
+  for (const service of snapshot.services) {
+    const step = planOf(snapshot, service)?.steps.find((candidate) => candidate.state === 'now');
+    if (step !== undefined) {
+      return { title: step.title, stale: isStale(snapshot.observedAt, PROMISED_AGE_MINUTES.plan, now) };
+    }
+  }
+  return null;
+}
+
 export function rankServices(snapshot: Snapshot, now: Date): Service[] {
   const rankOf = (service: Service) => serviceRank(service, snapshot, now);
   return [...snapshot.services].sort((left, right) => rankOf(left) - rankOf(right));

@@ -193,8 +193,10 @@ body:has(.cockpit-screen) .cell {
 .cockpit-screen .summary-bar[data-verdict='needs-attention'] { --c: var(--bad); }
 .cockpit-screen .summary-bar[data-verdict='no-data'] { --c: var(--muted); }
 
-.cockpit-screen .summary-verdict {
+.cockpit-screen .summary-verdict,
+.cockpit-screen .summary-now {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.35em;
   margin: 0;
@@ -203,6 +205,20 @@ body:has(.cockpit-screen) .cell {
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1;
+}
+
+.cockpit-screen .summary-now {
+  color: var(--text);
+  font-size: clamp(1.8rem, 4.2vw, 3rem);
+}
+
+.cockpit-screen .summary-stale {
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--c);
+  border-radius: 0.35rem;
+  color: var(--c);
+  font: 700 0.72rem var(--mono);
+  letter-spacing: 0.12em;
 }
 
 .cockpit-screen .summary-verdict::before {
@@ -244,7 +260,8 @@ body:has(.cockpit-screen) .cell {
 .cockpit-screen .summary-services a[data-kind='money-ask']::before { content: '◆'; }
 .cockpit-screen .summary-services a[data-kind='stale']::before { content: '◌'; }
 
-.cockpit-screen .summary-not-measured {
+.cockpit-screen .summary-not-measured,
+.cockpit-screen .summary-not-connected {
   margin: 0.75rem 0 0;
   color: var(--muted);
   font-size: 0.85rem;

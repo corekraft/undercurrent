@@ -2,9 +2,11 @@ import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, test } from 'vitest';
 import { SummaryBar } from './SummaryBar';
 import { ALL_WELL, PROD_DOWN } from './fixture-snapshots';
-import type { Idea, Service, Snapshot, Uptime } from './verdict';
+import { readVerdict, type Idea, type Plan, type Service, type Snapshot, type Uptime } from './verdict';
 
 const NOW = new Date('2026-12-16T09:00:00Z');
+const NOW_ISO = '2026-12-16T09:00:00Z';
+const CURRENT_STEP = 'Step 2: The Plan View, From A File';
 const STALE_IDEA = '2026-12-16T08:20:00Z';
 const NONPROD = 'kore-nonprod';
 const PROD = 'kore-prod';
@@ -165,4 +167,87 @@ test('the service links sit in the side column with the Look first items, never 
   const quiet = renderBar(ALL_WELL);
   expect(quiet.querySelector('.summary-side .summary-services')).not.toBeNull();
   expect(quiet.querySelector('.summary-side .summary-look-first')).toBeNull();
+});
+
+function currentStepPlan(service: string, currentState: Plan['steps'][number]['state'] = 'now'): Plan {
+  const step = (alias: string, title: string, state: Plan['steps'][number]['state']): Plan['steps'][number] => ({
+    alias,
+    title,
+    state,
+    blockedCause: null,
+    replaces: null,
+    subjectKey: `undercurrent:planstep:${alias}`,
+    lastChange: null,
+    link: null,
+    proofLink: null,
+  });
+  return {
+    service,
+    purpose: 'Build the cockpit',
+    source: { file: 'infra/plans/24-undercurrent-cockpit.md', version: '8a535fb69769' },
+    steps: [
+      step('step-1', 'Step 1: Snapshot Contract With Plans And Records', 'done'),
+      step('step-2', CURRENT_STEP, currentState),
+      step('step-3', 'Step 3: Use It', 'next'),
+    ],
+  };
+}
+
+function plannedSnapshot(observedAt: string = NOW_ISO): Snapshot {
+  const name = allWellService().name;
+  return { ...ALL_WELL, observedAt, services: [{ name, ideas: [], features: [], uptime: {} }], plans: [currentStepPlan(name)] };
+}
+
+test('a plan with no other data shows its current step as the big text, and no No data verdict', () => {
+  const container = renderBar(plannedSnapshot());
+  expect(container.querySelector('.summary-now-text')?.textContent).toBe(`Now: ${CURRENT_STEP}`);
+  expect(container.querySelector('.summary-verdict')).toBeNull();
+});
+
+test('a plan with no other data says under the big text that ideas, features and uptime are not connected yet', () => {
+  expect(renderBar(plannedSnapshot()).querySelector('.summary-not-connected')?.textContent).toBe(
+    'Ideas, features and uptime not connected yet',
+  );
+});
+
+test('a plan with no current step keeps No data as the big text', () => {
+  const container = renderBar({ ...plannedSnapshot(), plans: [currentStepPlan(allWellService().name, 'next')] });
+  expect(verdictWord(container)).toBe('No data');
+  expect(container.querySelector('.summary-now')).toBeNull();
+});
+
+test('a Needs you state keeps its verdict as the big text, with no current step in its place', () => {
+  const service = allWellService();
+  const asked: Snapshot = {
+    ...ALL_WELL,
+    services: [{ ...service, ideas: service.ideas.map((idea) => ({ ...idea, moneyAsk: true })) }],
+    plans: [currentStepPlan(service.name)],
+  };
+  const container = renderBar(asked);
+  expect(verdictWord(container)).toBe('Needs you');
+  expect(container.querySelector('.summary-now')).toBeNull();
+});
+
+test('a Needs attention state keeps its verdict as the big text, with no current step in its place', () => {
+  const service = must(PROD_DOWN.services.at(0), 'service');
+  const container = renderBar({ ...PROD_DOWN, plans: [currentStepPlan(service.name)] });
+  expect(verdictWord(container)).toBe('Needs attention');
+  expect(container.querySelector('.summary-now')).toBeNull();
+});
+
+test('a stale plan keeps its STALE mark beside the big text', () => {
+  const container = renderBar(plannedSnapshot('2026-12-16T08:00:00Z'));
+  expect(container.querySelector('.summary-now-text')?.textContent).toBe(`Now: ${CURRENT_STEP}`);
+  expect(container.querySelector('.summary-now .summary-stale')?.textContent).toBe('STALE');
+});
+
+test('a fresh plan shows no STALE mark beside the big text', () => {
+  expect(renderBar(plannedSnapshot()).querySelector('.summary-stale')).toBeNull();
+});
+
+test('the verdict in the data stays No data while its current step shows as the big text', () => {
+  const snapshot = plannedSnapshot();
+  const container = renderBar(snapshot);
+  expect(container.querySelector('section.summary-bar')?.getAttribute('data-verdict')).toBe('no-data');
+  expect(readVerdict(snapshot, NOW).verdict).toBe('No data');
 });
