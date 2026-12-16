@@ -15,7 +15,7 @@ const LAYOUT = {
   root: ['changes', 'generatedAt', 'observedAt', 'plans', 'schemaVersion', 'services'],
   plan: ['service', 'purpose', 'source', 'steps'],
   planSource: ['file', 'version'],
-  planStep: ['alias', 'title', 'state', 'blockedCause', 'replaces', 'subjectKey', 'lastChange'],
+  planStep: ['alias', 'title', 'state', 'blockedCause', 'replaces', 'subjectKey', 'lastChange', 'link', 'proofLink'],
   change: ['subjectKey', 'kind', 'before', 'after', 'observedAt'],
   service: ['name', 'ideas', 'features', 'uptime'],
   idea: ['title', 'flag', 'stage', 'state', 'blocked', 'moneyAsk', 'asOf', 'subjectKey', 'lastChange', 'goal', 'aliases', 'fileGone', 'replaces'],
@@ -315,6 +315,8 @@ function examplePlan() {
         replaces: null,
         subjectKey: 'undercurrent:planstep:01JZ8Q3K5M7N9P2R4T6V8W0X5D',
         lastChange: null,
+        link: null,
+        proofLink: null,
       },
     ],
   };
@@ -339,11 +341,11 @@ function withPlansAndChanges(mutate) {
   });
 }
 
-test('accepts a plan whose steps carry the seven step fields', () => {
+test('accepts a plan whose steps carry the nine step fields', () => {
   assert.deepEqual(checkSnapshot(schema, withPlansAndChanges()), []);
 });
 
-test('refuses a plan step that lacks one of its seven fields', () => {
+test('refuses a plan step that lacks one of its nine fields, including link and proofLink', () => {
   for (const field of LAYOUT.planStep) {
     const errors = checkSnapshot(schema, withPlansAndChanges((snapshot) => {
       delete snapshot.plans[0].steps[0][field];
@@ -449,4 +451,39 @@ test('refuses an observedAt with an offset, and accepts one in UTC', () => {
     checkSnapshot(schema, withObservedAt('2026-12-16T10:00:00+01:00'))
       .some((error) => error.path === '$.observedAt' && /does not match/.test(error.message)),
   );
+});
+
+function withStepLinks(link, proofLink) {
+  return withPlansAndChanges((snapshot) => {
+    snapshot.plans[0].steps[0].link = link;
+    snapshot.plans[0].steps[0].proofLink = proofLink;
+  });
+}
+
+test('accepts a plan step whose link and proofLink are GitHub issue or pull URLs, or null', () => {
+  const issue = 'https://github.com/corekraft/kore/issues/5820';
+  const pull = 'https://github.com/corekraft/undercurrent/pull/65';
+  assert.deepEqual(checkSnapshot(schema, withStepLinks(issue, pull)), []);
+  assert.deepEqual(checkSnapshot(schema, withStepLinks(null, null)), []);
+});
+
+test('refuses a plan step link that is not a GitHub issue or pull URL, in link and in proofLink', () => {
+  for (const field of ['link', 'proofLink']) {
+    for (const value of ['https://example.com/corekraft/kore/issues/5820', 'https://github.com/corekraft/kore/tree/main']) {
+      const errors = checkSnapshot(schema, withPlansAndChanges((snapshot) => {
+        snapshot.plans[0].steps[0][field] = value;
+      }));
+      assert.ok(
+        errors.some((error) => error.path.endsWith(`.steps[0].${field}`) && /does not match/.test(error.message)),
+        `a plan step ${field} of ${value} was accepted`,
+      );
+    }
+  }
+});
+
+test('refuses a plan step link longer than 80 characters', () => {
+  const long = `https://github.com/corekraft/kore/issues/${'1'.repeat(70)}`;
+  assert.ok(long.length > 80);
+  const errors = checkSnapshot(schema, withStepLinks(long, null));
+  assert.equal(errorsAt(errors, '.steps[0].link').filter((error) => /over the 80-character limit/.test(error.message)).length, 1);
 });
