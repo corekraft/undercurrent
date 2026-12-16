@@ -1,5 +1,9 @@
 package dev.kore.bff.cockpit
 
+import ch.qos.logback.classic.Level
+import ch.qos.logback.classic.Logger
+import ch.qos.logback.classic.spi.ILoggingEvent
+import ch.qos.logback.core.read.ListAppender
 import com.nimbusds.jose.JWSAlgorithm
 import com.nimbusds.jose.JWSHeader
 import com.nimbusds.jose.crypto.RSASSASigner
@@ -21,6 +25,7 @@ import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.time.Instant
 import java.util.Date
+import org.slf4j.LoggerFactory
 import org.springframework.context.ConfigurableApplicationContext
 import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
@@ -91,6 +96,31 @@ private fun ConfigurableApplicationContext.postWithoutCredential(): HttpResponse
             .POST(HttpRequest.BodyPublishers.ofString("{}"))
     return HttpClient.newHttpClient().send(request.build(), HttpResponse.BodyHandlers.ofString())
 }
+
+// Posts each authorization to the route with every log line at DEBUG and above captured, and
+// returns the text of each captured line, its message and any exception message, in the order
+// written. DEBUG is above the BFF's INFO default, so the test covers more than production logs.
+// TRACE is not covered: at TRACE, Spring logs the handler's arguments, including the header.
+private fun logLinesFor(vararg authorizations: String): List<String> {
+    val root = LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME) as Logger
+    val previousLevel = root.level
+    val appender = ListAppender<ILoggingEvent>().apply { start() }
+    root.level = Level.DEBUG
+    root.addAppender(appender)
+    try {
+        val mvc = mockMvcFor(INGEST_ON)
+        authorizations.forEach { mvc.postSnapshot(it) }
+    } finally {
+        root.detachAppender(appender)
+        root.level = previousLevel
+    }
+    return appender.list.map { event ->
+        event.formattedMessage + " " + (event.throwableProxy?.message.orEmpty())
+    }
+}
+
+// The middle part of a compact JWT: the claims, base64url-encoded.
+private fun payloadOf(token: String): String = token.split(".")[1]
 
 class CredentialCheckTest :
     DescribeSpec({
@@ -174,6 +204,43 @@ class CredentialCheckTest :
                 val token = signed(publisherKey, Claims().toJwt())
 
                 mockMvcFor(INGEST_OFF).postSnapshot("Bearer $token").response.status shouldBe 404
+            }
+        }
+
+        describe("the log output of POST /api/cockpit/snapshots") {
+            val good = signed(publisherKey, Claims().toJwt())
+            val expired =
+                signed(publisherKey, Claims(expiresAt = Instant.now().minusSeconds(3600)).toJwt())
+            val wrongClaim =
+                signed(publisherKey, Claims(repository = "corekraft/undercurrent").toJwt())
+
+            it(
+                "records the server's own log lines for the three requests, so the absence checks mean something"
+            ) {
+                logLinesFor("Bearer $good", "Bearer $expired", "Bearer $wrongClaim")
+                    .isNotEmpty() shouldBe true
+            }
+
+            it(
+                "never logs a good token, an expired token or a wrong-claim token, nor its payload or claim values"
+            ) {
+                val lines = logLinesFor("Bearer $good", "Bearer $expired", "Bearer $wrongClaim")
+                val secrets =
+                    listOf(
+                        good,
+                        payloadOf(good),
+                        expired,
+                        payloadOf(expired),
+                        wrongClaim,
+                        payloadOf(wrongClaim),
+                        PUBLISHER_REPOSITORY,
+                        "repo:corekraft/kore:ref:refs/heads/main",
+                        "corekraft/undercurrent",
+                    )
+
+                for (secret in secrets) {
+                    for (line in lines) line shouldNotContain secret
+                }
             }
         }
     })
