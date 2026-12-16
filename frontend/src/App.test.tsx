@@ -3,11 +3,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, test, vi } from 'vitest';
 import { App } from './App';
 import { actedEventSource, fakeFetch, reply, settle } from './board-test-support';
+import { FLAGS_PATH, TILES_PATH } from './api';
+import { COCKPIT_SCREEN_FLAG } from './flags';
 
-function fakePlatform() {
-  const { fetchFn, calls } = fakeFetch(() =>
-    reply(200, { seq: 1, tiles: [{ x: 0, y: 0, color: 'red' }] }),
-  );
+const TILES_ANSWER = { seq: 1, tiles: [{ x: 0, y: 0, color: 'red' }] };
+
+function fakePlatform(flagsReply: () => Response = () => reply(200, {})) {
+  const { fetchFn, calls } = fakeFetch((call) => (call.url === FLAGS_PATH ? flagsReply() : reply(200, TILES_ANSWER)));
   const { EventSourceFn, sources } = actedEventSource();
   vi.stubGlobal('fetch', fetchFn);
   vi.stubGlobal('EventSource', EventSourceFn);
@@ -25,7 +27,35 @@ test('App draws a board of 256 cells from the tiles that /api/tiles answers', as
   await settle();
   expect(cellColors('#board')).toHaveLength(256);
   expect(cellColors('#board')[0]).toBe('red');
-  expect(calls).toStrictEqual([{ url: '/api/tiles', method: 'GET', body: undefined }]);
+  expect(calls.map((call) => call.url).sort((left, right) => left.localeCompare(right))).toStrictEqual([FLAGS_PATH, TILES_PATH]);
+});
+
+test('App shows no cockpit card while the cockpit flag is off', async () => {
+  fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: false }));
+  render(<App />);
+  await settle();
+  expect(document.querySelector('section.cockpit')).toBeNull();
+  expect(document.querySelectorAll('article.cockpit-card')).toHaveLength(0);
+});
+
+test('App shows the cockpit card list above the board while the cockpit flag is on', async () => {
+  fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: true }));
+  render(<App />);
+  await settle();
+  const cockpit = document.querySelector('section.cockpit');
+  const board = document.getElementById('board');
+  if (cockpit === null || board === null) throw new Error('the page has no cockpit or no board');
+  expect(document.querySelectorAll('article.cockpit-card')).toHaveLength(1);
+  expect(cockpit.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(cellColors('#board')).toHaveLength(256);
+});
+
+test('App keeps the board and shows no cockpit card when the flags endpoint is missing', async () => {
+  fakePlatform(() => reply(404, {}));
+  render(<App />);
+  await settle();
+  expect(document.querySelector('section.cockpit')).toBeNull();
+  expect(cellColors('#board')).toHaveLength(256);
 });
 
 test('App opens one event stream, and keeps it when App renders again and the board changes', async () => {

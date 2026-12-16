@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { readVerdict, type Feature, type Idea, type Service, type Snapshot, type Uptime } from './verdict';
+import { rankServices, readVerdict, type Feature, type Idea, type Service, type Snapshot, type Uptime } from './verdict';
 
 const NOW = new Date('2026-12-16T09:00:00Z');
 const FRESH_IDEA = '2026-12-16T08:55:00Z';
@@ -292,4 +292,23 @@ test('the count of services with an unmeasured environment is returned', () => {
 
 test('a snapshot with no services gives No data and never All well', () => {
   expect(readVerdict(snapshot(), NOW).verdict).toBe('No data');
+});
+
+test('rankServices puts a service with a fresh prod outage before a service with a blocked idea', () => {
+  const blocked = service({ name: 'billing', ideas: [idea({ blocked: { cause: 'no route', sinceHours: 2 } })] });
+  const down = service({ name: 'undercurrent', uptime: { 'kore-prod': uptime({ state: 'down' }) } });
+  expect(rankServices([blocked, down], NOW).map((ranked) => ranked.name)).toEqual(['undercurrent', 'billing']);
+});
+
+test('rankServices puts a service with a stale source before a service that is All well', () => {
+  const well = service({ name: 'undercurrent' });
+  const stale = service({ name: 'billing', ideas: [idea({ asOf: STALE_IDEA })] });
+  expect(rankServices([well, stale], NOW).map((ranked) => ranked.name)).toEqual(['billing', 'undercurrent']);
+});
+
+test('rankServices keeps the given order of services that share a rank', () => {
+  const billing = service({ name: 'billing' });
+  const undercurrent = service({ name: 'undercurrent' });
+  expect(rankServices([billing, undercurrent], NOW).map((ranked) => ranked.name)).toEqual(['billing', 'undercurrent']);
+  expect(rankServices([undercurrent, billing], NOW).map((ranked) => ranked.name)).toEqual(['undercurrent', 'billing']);
 });
