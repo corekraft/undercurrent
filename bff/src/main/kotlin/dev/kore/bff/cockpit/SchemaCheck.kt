@@ -1,0 +1,165 @@
+package dev.kore.bff.cockpit
+
+import tools.jackson.databind.JsonNode
+
+object SchemaCheck {
+    fun check(json: JsonNode): List<String> = Layout().apply { snapshot(json) }.errors
+}
+
+private val topLevelFields =
+    listOf("schemaVersion", "observedAt", "generatedAt", "services", "plans", "changes")
+private val serviceFields = listOf("name", "ideas", "features", "uptime")
+private val ideaFields =
+    listOf(
+        "title",
+        "flag",
+        "stage",
+        "state",
+        "blocked",
+        "moneyAsk",
+        "asOf",
+        "subjectKey",
+        "lastChange",
+        "goal",
+        "aliases",
+        "fileGone",
+        "replaces",
+    )
+private val featureFields =
+    listOf("name", "group", "cells", "asOf", "subjectKey", "lastChange", "aliases")
+private val cellFields = listOf("cell", "since", "reason")
+private val uptimeFields = listOf("state", "lastRecord", "strip", "worstDay", "deploys", "asOf")
+
+private val ideaStages = setOf("refine", "approved", "building", "merged", "outcome")
+private val ideaStates =
+    setOf("queued", "building", "merged-unproven", "worked", "did-not-work", "unclear")
+private val cellStates = setOf("blank", "off", "ready", "active", "not-proven")
+private val cellReasons = setOf("test failed", "test unclear")
+private val uptimeStates = setOf("up", "down", "unknown", "not-measured")
+
+private class Layout {
+    val errors = mutableListOf<String>()
+
+    fun snapshot(json: JsonNode) {
+        if (!fields(json, "snapshot", topLevelFields)) return
+        json.get("schemaVersion")?.let {
+            if (!(it.isInt && it.intValue() == 1)) {
+                errors += "snapshot.schemaVersion is $it. It must be the integer 1."
+            }
+        }
+        each(json.get("services"), "snapshot.services") { node, path -> service(node, path) }
+    }
+
+    private fun service(
+        node: JsonNode,
+        path: String,
+    ) {
+        if (!fields(node, path, serviceFields)) return
+        each(node.get("ideas"), "$path.ideas") { item, itemPath -> idea(item, itemPath) }
+        each(node.get("features"), "$path.features") { item, itemPath -> feature(item, itemPath) }
+        eachEnv(node.get("uptime"), "$path.uptime") { item, itemPath -> uptime(item, itemPath) }
+    }
+
+    private fun idea(
+        node: JsonNode,
+        path: String,
+    ) {
+        if (!fields(node, path, ideaFields)) return
+        word(node.get("stage"), "$path.stage", ideaStages)
+        word(node.get("state"), "$path.state", ideaStates)
+    }
+
+    private fun feature(
+        node: JsonNode,
+        path: String,
+    ) {
+        if (!fields(node, path, featureFields)) return
+        eachEnv(node.get("cells"), "$path.cells") { item, itemPath -> cell(item, itemPath) }
+    }
+
+    private fun cell(
+        node: JsonNode,
+        path: String,
+    ) {
+        if (!fields(node, path, cellFields)) return
+        word(node.get("cell"), "$path.cell", cellStates)
+        word(node.get("reason"), "$path.reason", cellReasons, nullable = true)
+    }
+
+    private fun uptime(
+        node: JsonNode,
+        path: String,
+    ) {
+        if (!fields(node, path, uptimeFields)) return
+        word(node.get("state"), "$path.state", uptimeStates)
+    }
+
+    private fun fields(
+        node: JsonNode?,
+        path: String,
+        known: List<String>,
+    ): Boolean {
+        if (node == null || !node.isObject) {
+            errors += "$path must be a JSON object."
+            return false
+        }
+        known
+            .filterNot { node.has(it) }
+            .forEach {
+                errors += "$path is missing the required field `$it`."
+            }
+        node
+            .properties()
+            .map { it.key }
+            .filterNot { it in known }
+            .forEach {
+                errors +=
+                    "$path has an unknown field `$it`. The layout allows: ${known.joinToString()}."
+            }
+        return true
+    }
+
+    private fun each(
+        node: JsonNode?,
+        path: String,
+        check: (JsonNode, String) -> Unit,
+    ) {
+        if (node == null) return
+        if (!node.isArray) {
+            errors += "$path must be an array."
+            return
+        }
+        node.forEachIndexed { index, item -> check(item, "$path[$index]") }
+    }
+
+    private fun eachEnv(
+        node: JsonNode?,
+        path: String,
+        check: (JsonNode, String) -> Unit,
+    ) {
+        if (node == null) return
+        if (!node.isObject) {
+            errors += "$path must be an object keyed by environment."
+            return
+        }
+        node.properties().forEach { (env, value) -> check(value, "$path.$env") }
+    }
+
+    private fun word(
+        node: JsonNode?,
+        path: String,
+        allowed: Set<String>,
+        nullable: Boolean = false,
+    ) {
+        if (node == null) return
+        if (node.isNull) {
+            if (!nullable) {
+                errors += "$path must not be null. Use one of: ${allowed.joinToString()}."
+            }
+            return
+        }
+        if (!node.isString || node.stringValue() !in allowed) {
+            errors += "$path is $node. Use one of: ${allowed.joinToString()}."
+        }
+    }
+}
