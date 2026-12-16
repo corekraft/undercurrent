@@ -131,7 +131,7 @@ function ideaItems(service: Service, now: Date): LookFirstItem[] {
 
 function planItems(service: Service, now: Date): LookFirstItem[] {
   const plan = service.plan;
-  if (plan === undefined) return [];
+  if (plan === undefined) return [stale(service, 'plan is missing')];
   if (isStale(plan.asOf, PROMISED_AGE_MINUTES.plan, now)) return [stale(service, 'plan is stale')];
   if (plan.steps.length === 0) return [stale(service, 'plan has no steps')];
   return plan.steps

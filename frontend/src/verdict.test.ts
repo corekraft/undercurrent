@@ -51,6 +51,7 @@ function service(overrides: Partial<Service> = {}): Service {
     ideas: [idea()],
     features: [feature()],
     uptime: { 'kore-nonprod': uptime(), 'kore-prod': uptime() },
+    plan: { asOf: FRESH_IDEA, steps: [{ title: 'Read a plan file into steps', state: 'done', cause: null }] },
     ...overrides,
   };
 }
@@ -250,6 +251,13 @@ test('a plan with no steps gives No data and never All well', () => {
   const reading = readVerdict(snapshot(emptyPlan), NOW);
   expect(reading.verdict).toBe('No data');
   expect(reading.lookFirst).toEqual([{ kind: 'stale', service: 'undercurrent', text: 'undercurrent: plan has no steps' }]);
+});
+
+test('a service with no plan gives No data and never All well', () => {
+  const planless = service({ plan: undefined });
+  const reading = readVerdict(snapshot(planless), NOW);
+  expect(reading.verdict).toBe('No data');
+  expect(reading.lookFirst).toEqual([{ kind: 'stale', service: 'undercurrent', text: 'undercurrent: plan is missing' }]);
 });
 
 test('a fresh bad state outranks missing data, so a stale source with a blocked idea gives Needs attention', () => {
