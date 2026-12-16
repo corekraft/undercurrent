@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { rankServices, readVerdict, type Feature, type Idea, type Service, type Snapshot, type Uptime } from './verdict';
+import { rankServices, readVerdict, type Feature, type Idea, type Plan, type PlanStep, type Service, type Snapshot, type Uptime } from './verdict';
 
 const NOW = new Date('2026-12-16T09:00:00Z');
 const FRESH_IDEA = '2026-12-16T08:55:00Z';
@@ -51,13 +51,44 @@ function service(overrides: Partial<Service> = {}): Service {
     ideas: [idea()],
     features: [feature()],
     uptime: { 'kore-nonprod': uptime(), 'kore-prod': uptime() },
-    plan: { asOf: FRESH_IDEA, steps: [{ title: 'Read a plan file into steps', state: 'done', cause: null }] },
+    ...overrides,
+  };
+}
+
+function planStep(overrides: Partial<PlanStep> = {}): PlanStep {
+  return {
+    alias: '5786',
+    title: 'Read a plan file into steps',
+    state: 'done',
+    blockedCause: null,
+    replaces: null,
+    subjectKey: 'undercurrent:planstep:01JZ8Q3K5M7N9P2R4T6V8W0X5D',
+    lastChange: null,
+    link: null,
+    proofLink: null,
+    ...overrides,
+  };
+}
+
+function plan(overrides: Partial<Plan> = {}): Plan {
+  return {
+    service: 'undercurrent',
+    purpose: 'Show the plan of each service',
+    source: { file: 'infra/plans/24-undercurrent-cockpit.md', version: '1' },
+    steps: [planStep()],
     ...overrides,
   };
 }
 
 function snapshot(...services: Service[]): Snapshot {
-  return { generatedAt: '2026-12-16T09:00:00Z', services };
+  return {
+    schemaVersion: 1,
+    observedAt: FRESH_IDEA,
+    generatedAt: '2026-12-16T09:00:00Z',
+    services,
+    plans: services.map((named) => plan({ service: named.name })),
+    changes: [],
+  };
 }
 
 test('a snapshot with every field fresh and well gives All well', () => {
@@ -159,16 +190,18 @@ test('a blocked idea gives Needs attention with its title, age and cause in the 
 });
 
 test('a blocked plan step gives Needs attention and shows in the look-first list with its cause', () => {
-  const planned = service({
-    plan: {
-      asOf: FRESH_IDEA,
-      steps: [
-        { title: 'Read a plan file into steps', state: 'done', cause: null },
-        { title: 'Show the plan view', state: 'blocked', cause: 'waiting for the card shell' },
-      ],
-    },
-  });
-  const reading = readVerdict(snapshot(planned), NOW);
+  const planned = {
+    ...snapshot(service()),
+    plans: [
+      plan({
+        steps: [
+          planStep(),
+          planStep({ title: 'Show the plan view', state: 'blocked', blockedCause: 'waiting for the card shell' }),
+        ],
+      }),
+    ],
+  };
+  const reading = readVerdict(planned, NOW);
   expect(reading.verdict).toBe('Needs attention');
   expect(reading.lookFirst).toEqual([
     {
@@ -247,17 +280,31 @@ test('a feature with no prod cell gives No data and never All well', () => {
 });
 
 test('a plan with no steps gives No data and never All well', () => {
-  const emptyPlan = service({ plan: { asOf: FRESH_IDEA, steps: [] } });
-  const reading = readVerdict(snapshot(emptyPlan), NOW);
+  const emptyPlan = { ...snapshot(service()), plans: [plan({ steps: [] })] };
+  const reading = readVerdict(emptyPlan, NOW);
   expect(reading.verdict).toBe('No data');
   expect(reading.lookFirst).toEqual([{ kind: 'stale', service: 'undercurrent', text: 'undercurrent: plan has no steps' }]);
 });
 
 test('a service with no plan gives No data and never All well', () => {
-  const planless = service({ plan: undefined });
-  const reading = readVerdict(snapshot(planless), NOW);
+  const planless = { ...snapshot(service()), plans: [] };
+  const reading = readVerdict(planless, NOW);
   expect(reading.verdict).toBe('No data');
   expect(reading.lookFirst).toEqual([{ kind: 'stale', service: 'undercurrent', text: 'undercurrent: plan is missing' }]);
+});
+
+test('a service reads only the plan whose service name is its own', () => {
+  const otherPlan = { ...snapshot(service()), plans: [plan({ service: 'billing' })] };
+  expect(readVerdict(otherPlan, NOW).lookFirst).toEqual([
+    { kind: 'stale', service: 'undercurrent', text: 'undercurrent: plan is missing' },
+  ]);
+});
+
+test('a plan older than twice its promise gives No data, judged by the observedAt of the snapshot', () => {
+  const stalePlan = { ...snapshot(service()), observedAt: STALE_IDEA };
+  const reading = readVerdict(stalePlan, NOW);
+  expect(reading.verdict).toBe('No data');
+  expect(reading.lookFirst).toEqual([{ kind: 'stale', service: 'undercurrent', text: 'undercurrent: plan is stale' }]);
 });
 
 test('a fresh bad state outranks missing data, so a stale source with a blocked idea gives Needs attention', () => {
@@ -297,18 +344,18 @@ test('a snapshot with no services gives No data and never All well', () => {
 test('rankServices puts a service with a fresh prod outage before a service with a blocked idea', () => {
   const blocked = service({ name: 'billing', ideas: [idea({ blocked: { cause: 'no route', sinceHours: 2 } })] });
   const down = service({ name: 'undercurrent', uptime: { 'kore-prod': uptime({ state: 'down' }) } });
-  expect(rankServices([blocked, down], NOW).map((ranked) => ranked.name)).toEqual(['undercurrent', 'billing']);
+  expect(rankServices(snapshot(blocked, down), NOW).map((ranked) => ranked.name)).toEqual(['undercurrent', 'billing']);
 });
 
 test('rankServices puts a service with a stale source before a service that is All well', () => {
   const well = service({ name: 'undercurrent' });
   const stale = service({ name: 'billing', ideas: [idea({ asOf: STALE_IDEA })] });
-  expect(rankServices([well, stale], NOW).map((ranked) => ranked.name)).toEqual(['billing', 'undercurrent']);
+  expect(rankServices(snapshot(well, stale), NOW).map((ranked) => ranked.name)).toEqual(['billing', 'undercurrent']);
 });
 
 test('rankServices keeps the given order of services that share a rank', () => {
   const billing = service({ name: 'billing' });
   const undercurrent = service({ name: 'undercurrent' });
-  expect(rankServices([billing, undercurrent], NOW).map((ranked) => ranked.name)).toEqual(['billing', 'undercurrent']);
-  expect(rankServices([undercurrent, billing], NOW).map((ranked) => ranked.name)).toEqual(['undercurrent', 'billing']);
+  expect(rankServices(snapshot(billing, undercurrent), NOW).map((ranked) => ranked.name)).toEqual(['billing', 'undercurrent']);
+  expect(rankServices(snapshot(undercurrent, billing), NOW).map((ranked) => ranked.name)).toEqual(['undercurrent', 'billing']);
 });

@@ -1,6 +1,6 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, test } from 'vitest';
-import type { Service } from './verdict';
+import type { Plan, Service } from './verdict';
 import { Card } from './Card';
 import { ALL_WELL, PROD_DOWN } from './fixture-snapshots';
 
@@ -15,8 +15,8 @@ function must<T>(value: T | null | undefined, missing: string): T {
   return value;
 }
 
-function renderCard(service: Service): HTMLElement {
-  render(<Card service={service} />);
+function renderCard(service: Service, plan?: Plan): HTMLElement {
+  render(<Card service={service} plan={plan} />);
   return must(document.querySelector<HTMLElement>('article.cockpit-card'), 'article');
 }
 
@@ -34,6 +34,15 @@ test('a card puts its empty plan slot above the idea rows', () => {
   const firstIdea = must(card.querySelector<HTMLElement>('.ideas li'), 'idea row');
   expect(slot.childElementCount).toBe(0);
   expect(slot.textContent).toBe('');
+  expect(slot.compareDocumentPosition(firstIdea) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test('a card with a plan puts the plan view in its plan slot, above the idea rows', () => {
+  const plan = must(ALL_WELL.plans[0], 'plan in the all-well fixture');
+  const card = renderCard(allWellService(), plan);
+  const slot = must(card.querySelector<HTMLElement>('[data-slot="plan"]'), 'plan slot');
+  const firstIdea = must(card.querySelector<HTMLElement>('.ideas li'), 'idea row');
+  expect(slot.querySelector('.plan-now-next')).not.toBeNull();
   expect(slot.compareDocumentPosition(firstIdea) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 

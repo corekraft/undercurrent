@@ -49,15 +49,43 @@ export interface Uptime {
   asOf: string;
 }
 
+export type AliasKind = 'ideafile' | 'planfile' | 'flagname' | 'ticket' | 'title';
+
+export interface AliasRef {
+  kind: AliasKind;
+  name: string;
+}
+
 export interface PlanStep {
+  alias: string;
   title: string;
   state: PlanStepState;
-  cause: string | null;
+  blockedCause: string | null;
+  replaces: AliasRef[] | null;
+  subjectKey: string;
+  lastChange: string | null;
+  link: string | null;
+  proofLink: string | null;
+}
+
+export interface PlanSource {
+  file: string;
+  version: string;
 }
 
 export interface Plan {
-  asOf: string;
+  service: string;
+  purpose: string;
+  source: PlanSource;
   steps: PlanStep[];
+}
+
+export interface ChangeRecord {
+  subjectKey: string;
+  kind: 'created' | 'changed' | 'stateChanged' | 'dropped' | 'replaced';
+  before: string | null;
+  after: string | null;
+  observedAt: string;
 }
 
 export interface Service {
@@ -65,12 +93,19 @@ export interface Service {
   ideas: Idea[];
   features: Feature[];
   uptime: Partial<Record<string, Uptime>>;
-  plan?: Plan;
 }
 
 export interface Snapshot {
+  schemaVersion: number;
+  observedAt: string;
   generatedAt: string;
   services: Service[];
+  plans: Plan[];
+  changes: ChangeRecord[];
+}
+
+export function planOf(snapshot: Snapshot, service: Service): Plan | undefined {
+  return snapshot.plans.find((candidate) => candidate.service === service.name);
 }
 
 export const PROD_ENVIRONMENT = 'kore-prod';
@@ -96,7 +131,7 @@ export interface VerdictReading {
 }
 
 export function readVerdict(snapshot: Snapshot, now: Date): VerdictReading {
-  const items = snapshot.services.flatMap((service) => serviceItems(service, now));
+  const items = snapshot.services.flatMap((service) => serviceItems(service, snapshot, now));
   const ranked = [...items].sort((left, right) => RANK.indexOf(left.kind) - RANK.indexOf(right.kind));
   return {
     verdict: pickVerdict(items, snapshot.services.length),
@@ -105,12 +140,13 @@ export function readVerdict(snapshot: Snapshot, now: Date): VerdictReading {
   };
 }
 
-export function rankServices(services: Service[], now: Date): Service[] {
-  return [...services].sort((left, right) => serviceRank(left, now) - serviceRank(right, now));
+export function rankServices(snapshot: Snapshot, now: Date): Service[] {
+  const rankOf = (service: Service) => serviceRank(service, snapshot, now);
+  return [...snapshot.services].sort((left, right) => rankOf(left) - rankOf(right));
 }
 
-function serviceRank(service: Service, now: Date): number {
-  const ranks = serviceItems(service, now).map((item) => RANK.indexOf(item.kind));
+function serviceRank(service: Service, snapshot: Snapshot, now: Date): number {
+  const ranks = serviceItems(service, snapshot, now).map((item) => RANK.indexOf(item.kind));
   return ranks.length === 0 ? RANK.length : Math.min(...ranks);
 }
 
@@ -122,8 +158,13 @@ function pickVerdict(items: LookFirstItem[], serviceCount: number): Verdict {
   return 'All well';
 }
 
-function serviceItems(service: Service, now: Date): LookFirstItem[] {
-  return [...ideaItems(service, now), ...planItems(service, now), ...featureItems(service, now), ...uptimeItems(service, now)];
+function serviceItems(service: Service, snapshot: Snapshot, now: Date): LookFirstItem[] {
+  return [
+    ...ideaItems(service, now),
+    ...planItems(service, snapshot, now),
+    ...featureItems(service, now),
+    ...uptimeItems(service, now),
+  ];
 }
 
 function ideaItems(service: Service, now: Date): LookFirstItem[] {
@@ -138,14 +179,14 @@ function ideaItems(service: Service, now: Date): LookFirstItem[] {
   return fresh.length < service.ideas.length ? [...items, stale(service, 'ideas are stale')] : items;
 }
 
-function planItems(service: Service, now: Date): LookFirstItem[] {
-  const plan = service.plan;
+function planItems(service: Service, snapshot: Snapshot, now: Date): LookFirstItem[] {
+  const plan = planOf(snapshot, service);
   if (plan === undefined) return [stale(service, 'plan is missing')];
-  if (isStale(plan.asOf, PROMISED_AGE_MINUTES.plan, now)) return [stale(service, 'plan is stale')];
+  if (isStale(snapshot.observedAt, PROMISED_AGE_MINUTES.plan, now)) return [stale(service, 'plan is stale')];
   if (plan.steps.length === 0) return [stale(service, 'plan has no steps')];
   return plan.steps
     .filter((step) => step.state === 'blocked')
-    .map((step) => item('blocked', service, `plan step ${step.title} is blocked${causeSuffix(step.cause)}`));
+    .map((step) => item('blocked', service, `plan step ${step.title} is blocked${causeSuffix(step.blockedCause)}`));
 }
 
 function causeSuffix(cause: string | null): string {

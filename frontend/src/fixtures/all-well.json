@@ -1,4 +1,6 @@
 {
+  "schemaVersion": 1,
+  "observedAt": "2026-12-16T08:59:00Z",
   "generatedAt": "2026-12-16T09:00:00Z",
   "services": [
     {
@@ -119,5 +121,20 @@
         }
       }
     }
-  ]
+  ],
+  "plans": [
+    {
+      "service": "undercurrent",
+      "purpose": "Show each service as a cockpit card",
+      "source": { "file": "infra/plans/24-undercurrent-cockpit.md", "version": "1" },
+      "steps": [
+        { "alias": "5738", "title": "Define the snapshot schema", "state": "done", "blockedCause": null, "replaces": null, "subjectKey": "undercurrent:planstep:01JZ8Q3K5M7N9P2R4T6V8W0X5A", "lastChange": null, "link": "https://github.com/corekraft/kore/issues/5738", "proofLink": "https://github.com/corekraft/undercurrent/pull/55" },
+        { "alias": "5742", "title": "Show the card shell", "state": "done", "blockedCause": null, "replaces": null, "subjectKey": "undercurrent:planstep:01JZ8Q3K5M7N9P2R4T6V8W0X5B", "lastChange": null, "link": "https://github.com/corekraft/kore/issues/5742", "proofLink": "https://github.com/corekraft/undercurrent/pull/64" },
+        { "alias": "5786", "title": "Show the plan view", "state": "now", "blockedCause": null, "replaces": null, "subjectKey": "undercurrent:planstep:01JZ8Q3K5M7N9P2R4T6V8W0X5C", "lastChange": null, "link": "https://github.com/corekraft/kore/issues/5786", "proofLink": null },
+        { "alias": "Show the uptime strip", "title": "Show the uptime strip", "state": "next", "blockedCause": null, "replaces": null, "subjectKey": "undercurrent:planstep:01JZ8Q3K5M7N9P2R4T6V8W0X5D", "lastChange": null, "link": null, "proofLink": null },
+        { "alias": "Show the lanes view", "title": "Show the lanes view", "state": "later", "blockedCause": null, "replaces": null, "subjectKey": "undercurrent:planstep:01JZ8Q3K5M7N9P2R4T6V8W0X5E", "lastChange": null, "link": null, "proofLink": null }
+      ]
+    }
+  ],
+  "changes": []
 }
