@@ -34,6 +34,7 @@ class FlagManifestTest :
                     listOf(
                         "undercurrent.cockpit-screen",
                         "undercurrent.cockpit-ingest",
+                        "undercurrent.cockpit-availability",
                         "undercurrent.cockpit-records",
                     )
             }

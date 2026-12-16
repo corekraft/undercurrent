@@ -26,6 +26,18 @@
       }
     },
     {
+      "name": "undercurrent.cockpit-availability",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows the availability of the application"],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "undercurrent.cockpit-records",
       "default": false,
       "owner": "undercurrent-lead",
