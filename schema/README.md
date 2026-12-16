@@ -1,0 +1,27 @@
+# Cockpit snapshot schema
+
+`snapshot.schema.json` is the contract between a publisher and the cockpit of Undercurrent. A publisher sends one snapshot per service. The snapshot holds the ideas, the features by environment and the uptime of that service. It never holds a token, a key or a private path.
+
+## Rules
+
+- A text field holds at most 80 characters (`maxLength` in `$defs`).
+- A document is at most 64 KiB (`x-maxFileBytes`).
+- An unknown field is refused. The refusal names the field.
+- A nullable field is listed with `null` in its type. Every other field is required.
+- Each word field takes only the words the schema lists: `stage`, idea `state`, `cell`, uptime `state` and `reason`.
+
+## Files
+
+- `snapshot.schema.json`: the layout of the snapshot.
+- `check.mjs`: the checker. It reads the schema with hand-written code and no validator library. It reads only the keywords that the schema uses, and a schema with any other keyword fails the test.
+- `check.test.mjs`: the test. Run it with `node --test schema/check.test.mjs`.
+- `fixtures/`: one snapshot for each case. The test checks each file here. A file named `refused-` must be refused, and every other file must be accepted.
+
+## Fixtures
+
+| Fixture | Outcome | Why |
+|---|---|---|
+| `fixtures/all-well.json` | accepted | A snapshot of one service with every field of the layout, with nullable fields set to `null` where nothing applies. |
+| `fixtures/refused-unknown-field.json` | refused | An idea carries `colour`. The publisher sends states, never colours, so the screen chooses the colour. |
+
+The fixtures here cover the all-well snapshot and the refused unknown field. Later tickets add the other states.

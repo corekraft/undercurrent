@@ -1,0 +1,96 @@
+{
+  "generatedAt": "2026-12-16T09:00:00Z",
+  "services": [
+    {
+      "name": "undercurrent",
+      "ideas": [
+        {
+          "title": "Read the snapshot schema",
+          "flag": null,
+          "stage": "outcome",
+          "state": "worked",
+          "blocked": null,
+          "moneyAsk": false,
+          "asOf": "2026-12-16T08:55:00Z"
+        },
+        {
+          "title": "Show the cockpit card shell",
+          "flag": "undercurrent-cockpit-screen",
+          "stage": "building",
+          "state": "building",
+          "blocked": null,
+          "moneyAsk": false,
+          "asOf": "2026-12-16T08:55:00Z"
+        }
+      ],
+      "features": [
+        {
+          "name": "undercurrent-cockpit-screen",
+          "group": null,
+          "cells": {
+            "kore-nonprod": { "cell": "active", "since": "2026-12-14", "reason": null },
+            "kore-prod": { "cell": "ready", "since": null, "reason": null }
+          },
+          "asOf": "2026-12-16T08:55:00Z"
+        },
+        {
+          "name": "undercurrent-cockpit-plan",
+          "group": null,
+          "cells": {
+            "kore-nonprod": { "cell": "blank", "since": null, "reason": null },
+            "kore-prod": { "cell": "off", "since": null, "reason": null }
+          },
+          "asOf": "2026-12-16T08:55:00Z"
+        }
+      ],
+      "uptime": {
+        "kore-nonprod": {
+          "state": "up",
+          "lastRecord": "2026-12-16T08:59:00Z",
+          "strip": [
+            { "date": "2026-12-03", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-04", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-05", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-06", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-07", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-08", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-09", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-10", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-11", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-12", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-13", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-14", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-15", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-16", "upMinutes": 1440, "downMinutes": 0 }
+          ],
+          "worstDay": null,
+          "deploys": null,
+          "asOf": "2026-12-16T08:59:00Z"
+        },
+        "kore-prod": {
+          "state": "up",
+          "lastRecord": "2026-12-16T08:59:00Z",
+          "strip": [
+            { "date": "2026-12-03", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-04", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-05", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-06", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-07", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-08", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-09", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-10", "upMinutes": 1437, "downMinutes": 3 },
+            { "date": "2026-12-11", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-12", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-13", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-14", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-15", "upMinutes": 1440, "downMinutes": 0 },
+            { "date": "2026-12-16", "upMinutes": 1440, "downMinutes": 0 }
+          ],
+          "worstDay": { "date": "2026-12-10", "downMinutes": 3 },
+          "deploys": { "count": 2, "downNear": 0 },
+          "asOf": "2026-12-16T08:59:00Z"
+        }
+      }
+    }
+  ]
+}
