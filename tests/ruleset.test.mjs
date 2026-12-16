@@ -41,6 +41,11 @@ test('the pull_request rule requires one approving review and no code owner revi
   assert.equal(parameters.require_code_owner_review, false);
 });
 
+test('the pull_request rule dismisses an approval that a later push makes stale', () => {
+  const parameters = ruleOfType(loadRuleset(), 'pull_request').parameters;
+  assert.equal(parameters.dismiss_stale_reviews_on_push, true);
+});
+
 test('the pull_request rule allows squash as the only merge method', () => {
   const parameters = ruleOfType(loadRuleset(), 'pull_request').parameters;
   assert.deepEqual(parameters.allowed_merge_methods, ['squash']);
@@ -51,9 +56,9 @@ test('the required_status_checks rule requires only the check context, from GitH
   assert.deepEqual(checks, [{ context: 'check', integration_id: actionsIntegrationId }]);
 });
 
-test('the required_status_checks rule uses the strict policy', () => {
+test('the required_status_checks rule does not require a branch to be up to date before merge', () => {
   const parameters = ruleOfType(loadRuleset(), 'required_status_checks').parameters;
-  assert.equal(parameters.strict_required_status_checks_policy, true);
+  assert.equal(parameters.strict_required_status_checks_policy, false);
 });
 
 test('the ruleset has no bypass actor', () => {
