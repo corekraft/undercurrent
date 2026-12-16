@@ -23,7 +23,7 @@ class FlagManifestTest :
             }
 
             it(
-                "names the cockpit screen and ingest flags in the flags.yaml that the build puts on the classpath"
+                "names the cockpit screen, ingest and records flags in the flags.yaml on the classpath"
             ) {
                 val text =
                     javaClass.getResourceAsStream("/flags.yaml")!!.use {
@@ -31,7 +31,11 @@ class FlagManifestTest :
                     }
 
                 FlagManifest.parse(text).names shouldBe
-                    listOf("undercurrent.cockpit-screen", "undercurrent.cockpit-ingest")
+                    listOf(
+                        "undercurrent.cockpit-screen",
+                        "undercurrent.cockpit-ingest",
+                        "undercurrent.cockpit-records",
+                    )
             }
         }
     })

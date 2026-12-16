@@ -27,6 +27,8 @@ const readerFixtures = new Set([
   'frontend/src/CardList.test.tsx',
   'frontend/src/snapshot-check.test.ts',
   'frontend/src/snapshot-check.ts',
+  // Reads the layout and never posts it.
+  'bff/src/main/kotlin/dev/kore/bff/cockpit/SnapshotRecordAppender.kt',
 ]);
 
 function walk(directory, found) {
