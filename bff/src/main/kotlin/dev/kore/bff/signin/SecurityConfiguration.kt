@@ -1,9 +1,12 @@
 package dev.kore.bff.signin
 
+import dev.kore.bff.cockpit.INGEST_PATH
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
+import org.springframework.core.Ordered
+import org.springframework.core.annotation.Order
 import org.springframework.core.env.Environment
 import org.springframework.security.config.annotation.web.builders.HttpSecurity
 import org.springframework.security.core.Authentication
@@ -70,6 +73,18 @@ class SecurityConfiguration {
                     .build()
             }
         }
+
+    // The publisher posts with a bearer token, not a browser session. This chain takes only the
+    // ingest path, leaves it open to the controller, which checks the token first, and exempts it
+    // from CSRF. Every other route still runs through the chain above.
+    @Bean
+    @Order(Ordered.HIGHEST_PRECEDENCE)
+    fun publisherIngestFilterChain(http: HttpSecurity): SecurityFilterChain =
+        http
+            .securityMatcher(INGEST_PATH)
+            .authorizeHttpRequests { it.anyRequest().permitAll() }
+            .csrf { it.disable() }
+            .build()
 
     companion object {
         const val REGISTRATION_ID = "golden-path"

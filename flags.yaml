@@ -12,6 +12,18 @@
         "criteria": ["a live run on kore-nonprod shows the cockpit card list"],
         "soakHours": 24
       }
+    },
+    {
+      "name": "undercurrent.cockpit-ingest",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run of the publisher workflow on kore-nonprod posts a snapshot that the BFF accepts"],
+        "soakHours": 24
+      }
     }
   ]
 }
