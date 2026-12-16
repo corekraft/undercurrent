@@ -16,25 +16,15 @@ function first(services: Snapshot['services']): Service {
   return service;
 }
 
-function renderList(snapshot: Snapshot, now: Date = NOW): HTMLElement {
-  const { container } = render(<CardList snapshot={snapshot} source="file" now={now} />);
+function renderList(snapshot: Snapshot): HTMLElement {
+  const { container } = render(<CardList snapshot={snapshot} source="file" now={NOW} />);
   return container;
 }
 
-function minutesAfter(observedAt: string, minutes: number): Date {
-  return new Date(Date.parse(observedAt) + minutes * 60_000);
-}
-
-test('the list greys the cockpit when the snapshot is more than 30 minutes old', () => {
-  const snapshot = { ...ALL_WELL, observedAt: '2026-12-16T08:55:00Z' };
-  const section = renderList(snapshot, minutesAfter(snapshot.observedAt, 31)).querySelector('section.cockpit');
-  expect(section?.getAttribute('data-stale')).toBe('true');
-});
-
-test('the list keeps its colour when the snapshot is 30 minutes old or less', () => {
-  const snapshot = { ...ALL_WELL, observedAt: '2026-12-16T08:55:00Z' };
-  const section = renderList(snapshot, minutesAfter(snapshot.observedAt, 30)).querySelector('section.cockpit');
-  expect(section?.getAttribute('data-stale')).toBe('false');
+test('the list says file on each card of a snapshot read from the snapshot file', () => {
+  const container = renderList(ALL_WELL);
+  const sources = [...container.querySelectorAll('article.cockpit-card .source')].map((word) => word.textContent);
+  expect(sources).toStrictEqual(['file']);
 });
 
 test('the list renders one card for each service, in the order of the rank function', () => {
@@ -65,6 +55,24 @@ test('the list shows the page as-of stamp once, from generatedAt, in the page he
   const container = renderList(ALL_WELL);
   const stamps = [...container.querySelectorAll('header time')].map((stamp) => stamp.textContent);
   expect(stamps).toStrictEqual(['as of 2026-12-16T09:00:00Z']);
+});
+
+function observedMinutesBefore(minutes: number): string {
+  return new Date(NOW.getTime() - minutes * 60_000).toISOString();
+}
+
+test('an old snapshot turns the page grey', () => {
+  const container = renderList({ ...ALL_WELL, observedAt: observedMinutesBefore(31) });
+  const cards = [...container.querySelectorAll<HTMLElement>('article.cockpit-card')];
+  expect(cards.length).toBeGreaterThan(0);
+  for (const card of cards) expect(card.style.color).not.toBe('');
+});
+
+test('a snapshot observed within thirty minutes leaves the page in colour', () => {
+  const container = renderList({ ...ALL_WELL, observedAt: observedMinutesBefore(30) });
+  const cards = [...container.querySelectorAll<HTMLElement>('article.cockpit-card')];
+  expect(cards.length).toBeGreaterThan(0);
+  for (const card of cards) expect(card.style.color).toBe('');
 });
 
 test('the list shows the summary bar above the first card', () => {

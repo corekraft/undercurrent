@@ -1,9 +1,8 @@
 import { planOf, rankServices, type Snapshot, type SnapshotSource } from './verdict';
+import { isPageGrey } from './freshness';
 import { Card } from './Card';
 import { cardAnchor } from './card-anchor';
 import { SummaryBar } from './SummaryBar';
-
-const GREY_AFTER_MS = 30 * 60_000;
 
 export function CardList({
   snapshot,
@@ -14,9 +13,9 @@ export function CardList({
   readonly source: SnapshotSource;
   readonly now: Date;
 }) {
-  const stale = now.getTime() - Date.parse(snapshot.observedAt) > GREY_AFTER_MS;
+  const pageGrey = isPageGrey(snapshot.observedAt, now);
   return (
-    <section className="cockpit" aria-label="Cockpit" data-stale={String(stale)}>
+    <section className="cockpit" aria-label="Cockpit">
       <header>
         <h1>Cockpit</h1>
         <p>
@@ -29,6 +28,8 @@ export function CardList({
           <Card
             service={service}
             plan={planOf(snapshot, service)}
+            now={now}
+            pageGrey={pageGrey}
             source={source}
             asOf={snapshot.observedAt}
           />
