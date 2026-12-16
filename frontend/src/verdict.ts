@@ -147,8 +147,6 @@ export interface CurrentStep {
   stale: boolean;
 }
 
-// The current plan step, shown as the big text in place of No data. Only the
-// presentation changes: readVerdict still answers No data for the same data.
 export function currentStepOf(snapshot: Snapshot, verdict: Verdict, now: Date): CurrentStep | null {
   if (verdict !== 'No data') return null;
   for (const service of snapshot.services) {
