@@ -36,6 +36,7 @@ class FlagManifestTest :
                         "undercurrent.cockpit-ingest",
                         "undercurrent.cockpit-availability",
                         "undercurrent.cockpit-records",
+                        "undercurrent.cockpit-snapshot",
                     )
             }
         }

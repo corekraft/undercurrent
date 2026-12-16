@@ -29,6 +29,9 @@ const readerFixtures = new Set([
   'frontend/src/snapshot-check.ts',
   // Reads the layout and never posts it.
   'bff/src/main/kotlin/dev/kore/bff/cockpit/SnapshotRecordAppender.kt',
+  // Builds the snapshot body from the latest view for a signed-in reader and never posts it.
+  'bff/src/main/kotlin/dev/kore/bff/cockpit/SnapshotRoute.kt',
+  'bff/src/test/kotlin/dev/kore/bff/cockpit/SnapshotRouteTest.kt',
 ]);
 
 function walk(directory, found) {
