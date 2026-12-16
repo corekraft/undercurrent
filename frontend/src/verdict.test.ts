@@ -80,7 +80,6 @@ function plan(overrides: Partial<Plan> = {}): Plan {
   };
 }
 
-// A snapshot holds one plan for each service it names, read at FRESH_IDEA.
 function snapshot(...services: Service[]): Snapshot {
   return {
     schemaVersion: 1,

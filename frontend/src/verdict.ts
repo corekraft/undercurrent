@@ -104,7 +104,6 @@ export interface Snapshot {
   changes: ChangeRecord[];
 }
 
-// The plan of a service is the entry of snapshot.plans whose service name is its own.
 export function planOf(snapshot: Snapshot, service: Service): Plan | undefined {
   return snapshot.plans.find((candidate) => candidate.service === service.name);
 }
