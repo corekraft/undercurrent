@@ -1,4 +1,6 @@
 {
+  "schemaVersion": 1,
+  "observedAt": "2026-12-16T09:00:00Z",
   "generatedAt": "2026-12-16T09:00:00Z",
   "services": [
     {
@@ -191,5 +193,7 @@
         }
       }
     }
-  ]
+  ],
+  "plans": [],
+  "changes": []
 }
