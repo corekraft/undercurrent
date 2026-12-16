@@ -1,4 +1,5 @@
-import { planOf, rankServices, type Snapshot, type SnapshotSource } from './verdict';
+import { planOf, rankServices, serviceKind, type Snapshot, type SnapshotSource } from './verdict';
+import { Age } from './Age';
 import { Card } from './Card';
 import { cardAnchor } from './card-anchor';
 import { SummaryBar } from './SummaryBar';
@@ -16,24 +17,29 @@ export function CardList({
 }) {
   const stale = now.getTime() - Date.parse(snapshot.observedAt) > GREY_AFTER_MS;
   return (
-    <section className="cockpit" aria-label="Cockpit" data-stale={String(stale)}>
-      <header>
+    <section className="cockpit cockpit-screen" aria-label="Cockpit" data-stale={String(stale)}>
+      <header className="cockpit-header">
         <h1>Cockpit</h1>
+        {stale ? <span className="cockpit-stale">stale</span> : null}
         <p>
-          Page <time dateTime={snapshot.generatedAt}>as of {snapshot.generatedAt}</time>
+          Page <Age asOf={snapshot.generatedAt} now={now} />
         </p>
       </header>
       <SummaryBar snapshot={snapshot} now={now} />
-      {rankServices(snapshot, now).map((service, index) => (
-        <div key={index} id={cardAnchor(service.name)}>
-          <Card
-            service={service}
-            plan={planOf(snapshot, service)}
-            source={source}
-            asOf={snapshot.observedAt}
-          />
-        </div>
-      ))}
+      <div className="cockpit-grid">
+        {rankServices(snapshot, now).map((service, index) => (
+          <div key={index} id={cardAnchor(service.name)} className="cockpit-slot">
+            <Card
+              service={service}
+              plan={planOf(snapshot, service)}
+              source={source}
+              asOf={snapshot.observedAt}
+              now={now}
+              kind={serviceKind(service, snapshot, now)}
+            />
+          </div>
+        ))}
+      </div>
     </section>
   );
 }

@@ -1,8 +1,115 @@
-import type { Plan, Service, SnapshotSource } from './verdict';
+import type { Feature, Idea, Plan, Service, ServiceKind, SnapshotSource, StripDay, Uptime } from './verdict';
+import { isFieldStale } from './verdict';
+import { Age } from './Age';
 import { PlanView } from './PlanView';
 
-function Stamp({ asOf }: { readonly asOf: string }) {
-  return <time dateTime={asOf}>as of {asOf}</time>;
+const ENVIRONMENT_PREFIX = 'kore-';
+
+const KIND_WORD: Record<ServiceKind, string> = {
+  outage: 'down',
+  'not-proven': 'not proven',
+  'money-ask': 'money ask',
+  blocked: 'blocked',
+  stale: 'stale data',
+  ok: 'well',
+};
+
+function Environment({ name }: { readonly name: string }) {
+  if (!name.startsWith(ENVIRONMENT_PREFIX)) return <span className="env">{name}</span>;
+  return (
+    <span className="env">
+      <span className="env-prefix">{ENVIRONMENT_PREFIX}</span>
+      {name.slice(ENVIRONMENT_PREFIX.length)}
+    </span>
+  );
+}
+
+function dayKind(day: StripDay): 'up' | 'down' | 'none' {
+  if (day.downMinutes > 0) return 'down';
+  return day.upMinutes > 0 ? 'up' : 'none';
+}
+
+function dayTitle(day: StripDay): string {
+  const kind = dayKind(day);
+  if (kind === 'down') return `${day.date}: ${String(day.downMinutes)} min down`;
+  return `${day.date}: ${kind === 'up' ? 'up all day' : 'no record'}`;
+}
+
+function stripLabel(strip: StripDay[]): string {
+  const downDays = strip.filter((day) => day.downMinutes > 0).length;
+  const days = `Last ${String(strip.length)} days`;
+  if (downDays === 0) return `${days}: no downtime`;
+  return `${days}: ${String(downDays)} ${downDays === 1 ? 'day' : 'days'} with downtime`;
+}
+
+function UptimeRow({ environment, reading, now }: { readonly environment: string; readonly reading: Uptime; readonly now: Date }) {
+  return (
+    <li data-fresh={String(!isFieldStale(reading.asOf, 'uptime', now))}>
+      <Environment name={environment} />
+      <span className="chip" data-state={reading.state}>
+        {reading.state}
+      </span>
+      <span className="strip" role="img" aria-label={stripLabel(reading.strip)}>
+        {reading.strip.map((day) => (
+          <span key={day.date} data-day={dayKind(day)} title={dayTitle(day)} />
+        ))}
+      </span>
+      {reading.worstDay === null ? null : (
+        <span className="chip meta">{`worst ${reading.worstDay.date.slice(5)}: ${String(reading.worstDay.downMinutes)} min`}</span>
+      )}
+      {reading.deploys === null ? null : <span className="chip meta">{`${String(reading.deploys.count)} deploys`}</span>}
+      <Age asOf={reading.asOf} now={now} />
+    </li>
+  );
+}
+
+function FeatureRow({ feature, environments, now }: { readonly feature: Feature; readonly environments: string[]; readonly now: Date }) {
+  return (
+    <li data-fresh={String(!isFieldStale(feature.asOf, 'features', now))}>
+      <span className="feature-name">{feature.name}</span>
+      <span className="cells">
+        {environments.map((environment) => {
+          const cell = feature.cells[environment];
+          return (
+            <span key={environment} className="chip" data-cell={cell?.cell ?? 'missing'} title={cell?.reason ?? undefined}>
+              {environment} {cell?.cell ?? 'no cell'}
+            </span>
+          );
+        })}
+      </span>
+      <Age asOf={feature.asOf} now={now} />
+    </li>
+  );
+}
+
+function IdeaRow({ idea, now }: { readonly idea: Idea; readonly now: Date }) {
+  return (
+    <li data-fresh={String(!isFieldStale(idea.asOf, 'ideas', now))}>
+      <span className="idea-title">{idea.title}</span>
+      <span className="chip" data-stage={idea.stage}>
+        {idea.stage}
+      </span>
+      <span className="chip" data-idea-state={idea.state}>
+        {idea.state}
+      </span>
+      {idea.blocked === null ? null : (
+        <span className="chip" data-flag="blocked" title={idea.blocked.cause}>{`blocked ${String(idea.blocked.sinceHours)} h`}</span>
+      )}
+      {idea.moneyAsk ? (
+        <span className="chip" data-flag="money">
+          money ask
+        </span>
+      ) : null}
+      <Age asOf={idea.asOf} now={now} />
+    </li>
+  );
+}
+
+function missingSentence(missing: string[]): string {
+  const head = missing.slice(0, -1).join(', ');
+  const tail = missing.at(-1) ?? '';
+  const named = head === '' ? tail : `${head} or ${tail}`;
+  return `No ${named} reported.`;
 }
 
 export function Card({
@@ -10,47 +117,80 @@ export function Card({
   plan,
   source,
   asOf,
+  now,
+  kind,
 }: {
   readonly service: Service;
   readonly plan?: Plan;
   readonly source: SnapshotSource;
   readonly asOf: string;
+  readonly now: Date;
+  readonly kind: ServiceKind;
 }) {
   const readings = Object.entries(service.uptime).flatMap(([environment, reading]) =>
     reading === undefined ? [] : [{ environment, reading }],
   );
+  const environments = [...new Set(service.features.flatMap((feature) => Object.keys(feature.cells)))].sort((left, right) =>
+    left.localeCompare(right),
+  );
+  const missing = [
+    ...(plan === undefined ? ['plan'] : []),
+    ...(service.ideas.length === 0 ? ['ideas'] : []),
+    ...(service.features.length === 0 ? ['features'] : []),
+    ...(readings.length === 0 ? ['uptime'] : []),
+  ];
+  const hasReadouts = readings.length + service.features.length + service.ideas.length > 0;
   return (
-    <article className="cockpit-card" data-service={service.name}>
-      <h2>{service.name}</h2>
-      <p className="snapshot-stamp">
-        <span className="source">{source}</span> <Stamp asOf={asOf} />
-      </p>
-      <div className="plan-slot" data-slot="plan">{plan === undefined ? null : <PlanView plan={plan} />}</div>
-      <h3>Ideas</h3>
-      <ol className="ideas">
-        {service.ideas.map((idea, index) => (
-          <li key={index}>
-            <span className="idea-title">{idea.title}</span> <span>{idea.stage}</span> <span>{idea.state}</span>{' '}
-            <Stamp asOf={idea.asOf} />
-          </li>
-        ))}
-      </ol>
-      <h3>Features</h3>
-      <ul className="features">
-        {service.features.map((feature, index) => (
-          <li key={index}>
-            <span>{feature.name}</span> <Stamp asOf={feature.asOf} />
-          </li>
-        ))}
-      </ul>
-      <h3>Uptime</h3>
-      <ul className="uptime">
-        {readings.map(({ environment, reading }) => (
-          <li key={environment}>
-            <span>{environment}</span> <span>{reading.state}</span> <Stamp asOf={reading.asOf} />
-          </li>
-        ))}
-      </ul>
+    <article className="cockpit-card" data-service={service.name} data-kind={kind}>
+      <header className="card-head">
+        <h2>
+          <span className="led" aria-hidden="true" />
+          {service.name}
+        </h2>
+        <span className="card-state">{KIND_WORD[kind]}</span>
+        <p className="snapshot-stamp">
+          <span className="source">{source}</span>
+          <Age asOf={asOf} now={now} />
+        </p>
+      </header>
+      <div className="plan-slot" data-slot="plan">
+        {plan === undefined ? null : <PlanView plan={plan} fresh={!isFieldStale(asOf, 'plan', now)} />}
+      </div>
+      {hasReadouts ? (
+        <div className="readouts">
+          {readings.length === 0 ? null : (
+            <section className="readout">
+              <h3>Uptime</h3>
+              <ul className="uptime">
+                {readings.map(({ environment, reading }) => (
+                  <UptimeRow key={environment} environment={environment} reading={reading} now={now} />
+                ))}
+              </ul>
+            </section>
+          )}
+          {service.features.length === 0 ? null : (
+            <section className="readout">
+              <h3>Activation</h3>
+              <ul className="features">
+                {service.features.map((feature, index) => (
+                  <FeatureRow key={index} feature={feature} environments={environments} now={now} />
+                ))}
+              </ul>
+            </section>
+          )}
+          {service.ideas.length === 0 ? null : (
+            <section className="readout">
+              <h3>Ideas</h3>
+              <ol className="ideas">
+                {service.ideas.map((idea, index) => (
+                  <IdeaRow key={index} idea={idea} now={now} />
+                ))}
+              </ol>
+            </section>
+          )}
+        </div>
+      ) : null}
+      {missing.length === 0 ? null : <p className="quiet">{missingSentence(missing)}</p>}
     </article>
   );
 }

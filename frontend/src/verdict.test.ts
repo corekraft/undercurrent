@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { rankServices, readVerdict, type Feature, type Idea, type Plan, type PlanStep, type Service, type Snapshot, type Uptime } from './verdict';
+import { isFieldStale, rankServices, readVerdict, serviceKind, type Feature, type Idea, type Plan, type PlanStep, type Service, type Snapshot, type Uptime } from './verdict';
 
 const NOW = new Date('2026-12-16T09:00:00Z');
 const FRESH_IDEA = '2026-12-16T08:55:00Z';
@@ -358,4 +358,27 @@ test('rankServices keeps the given order of services that share a rank', () => {
   const undercurrent = service({ name: 'undercurrent' });
   expect(rankServices(snapshot(billing, undercurrent), NOW).map((ranked) => ranked.name)).toEqual(['billing', 'undercurrent']);
   expect(rankServices(snapshot(undercurrent, billing), NOW).map((ranked) => ranked.name)).toEqual(['undercurrent', 'billing']);
+});
+
+test('serviceKind names the worst thing a service shows, and ok for a service with nothing to look at', () => {
+  const blocked = service({ name: 'billing', ideas: [idea({ blocked: { cause: 'no route', sinceHours: 2 } })] });
+  const down = service({ name: 'undercurrent', uptime: { 'kore-prod': uptime({ state: 'down' }) } });
+  const stale = service({ name: 'ledger', ideas: [idea({ asOf: STALE_IDEA })] });
+  const well = service({ name: 'ok' });
+  const whole = snapshot(blocked, down, stale, well);
+  expect([blocked, down, stale, well].map((named) => serviceKind(named, whole, NOW))).toEqual(['blocked', 'outage', 'stale', 'ok']);
+});
+
+test('serviceKind puts the outage before a blocked idea in the same service', () => {
+  const both = service({ ideas: [idea({ blocked: { cause: 'no route', sinceHours: 2 } })], uptime: { 'kore-prod': uptime({ state: 'down' }) } });
+  expect(serviceKind(both, snapshot(both), NOW)).toBe('outage');
+});
+
+test('isFieldStale is true past twice the promised age of its field and false up to it', () => {
+  expect(isFieldStale('2026-12-16T08:53:59Z', 'uptime', NOW)).toBe(true);
+  expect(isFieldStale('2026-12-16T08:54:00Z', 'uptime', NOW)).toBe(false);
+  expect(isFieldStale('2026-12-16T08:54:00Z', 'ideas', NOW)).toBe(false);
+  expect(isFieldStale('2026-12-16T08:30:00Z', 'ideas', NOW)).toBe(false);
+  expect(isFieldStale('2026-12-16T08:29:59Z', 'ideas', NOW)).toBe(true);
+  expect(isFieldStale('not a time', 'plan', NOW)).toBe(true);
 });

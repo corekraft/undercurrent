@@ -61,10 +61,30 @@ test('the list gives each card only the plan that names its service', () => {
   expect(slotted('billing')).toBe(0);
 });
 
-test('the list shows the page as-of stamp once, from generatedAt, in the page header', () => {
+test('the list shows the page age once, from generatedAt, in the page header, with the exact time kept for hover', () => {
   const container = renderList(ALL_WELL);
-  const stamps = [...container.querySelectorAll('header time')].map((stamp) => stamp.textContent);
-  expect(stamps).toStrictEqual(['as of 2026-12-16T09:00:00Z']);
+  const stamps = [...container.querySelectorAll('header.cockpit-header time')];
+  expect(stamps.map((stamp) => stamp.getAttribute('datetime'))).toStrictEqual(['2026-12-16T09:00:00Z']);
+  expect(stamps[0]?.firstChild?.textContent).toBe('just now');
+  expect(stamps[0]?.querySelector('.exact')?.textContent).toBe('2026-12-16T09:00:00Z');
+});
+
+test('the list marks its section as the cockpit screen, so the page styles it and nothing else', () => {
+  expect(renderList(ALL_WELL).querySelector('section.cockpit')?.classList.contains('cockpit-screen')).toBe(true);
+});
+
+test('the list says stale in its header only when it is grey', () => {
+  const snapshot = { ...ALL_WELL, observedAt: '2026-12-16T08:55:00Z' };
+  expect(renderList(snapshot, minutesAfter(snapshot.observedAt, 31)).querySelector('.cockpit-stale')?.textContent).toBe('stale');
+  cleanup();
+  expect(renderList(snapshot, minutesAfter(snapshot.observedAt, 30)).querySelector('.cockpit-stale')).toBeNull();
+});
+
+test('the list puts the cards in one grid, and gives each card the state kind of its service', () => {
+  const container = renderList(PROD_DOWN);
+  const grid = container.querySelector('.cockpit-grid');
+  expect(grid?.querySelectorAll('article.cockpit-card')).toHaveLength(1);
+  expect(grid?.querySelector('article.cockpit-card')?.getAttribute('data-kind')).toBe('outage');
 });
 
 test('the list shows the summary bar above the first card', () => {
