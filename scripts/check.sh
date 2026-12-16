@@ -5,6 +5,10 @@ if [ -d tests ]; then
   node --test tests/*.test.mjs || exit 1
 fi
 
+if [ -d schema ]; then
+  node --test schema/*.test.mjs || exit 1
+fi
+
 node --test "$(dirname "$0")/check-workflow-pins.test.mjs" || exit 1
 node --test "$(dirname "$0")/check-built-page.test.mjs" || exit 1
 
