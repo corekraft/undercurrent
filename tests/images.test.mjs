@@ -43,7 +43,7 @@ test('the frontend image is a Dockerfile image that carries no plan', () => {
   });
 });
 
-test('the bff image is a Jib image that carries the plan', () => {
+test('the bff image is a Jib image that carries the plan and names its N-1 executables', () => {
   const [, bff] = images();
   assert.deepEqual(bff, {
     name: 'bff',
@@ -51,6 +51,10 @@ test('the bff image is a Jib image that carries the plan', () => {
     builder: 'jib',
     carriesPlan: true,
     visibility: 'public',
+    n1: {
+      apply: 'scripts/apply-migrations.sh',
+      previousSuite: 'scripts/previous-suite.sh',
+    },
   });
 });
 
