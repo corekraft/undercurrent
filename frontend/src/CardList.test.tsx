@@ -1,0 +1,38 @@
+import { cleanup, render } from '@testing-library/react';
+import { afterEach, expect, test } from 'vitest';
+import type { Service, Snapshot } from './verdict';
+import { CardList } from './CardList';
+import { ALL_WELL, PROD_DOWN } from './fixture-snapshots';
+
+const NOW = new Date('2026-12-16T09:00:00Z');
+
+afterEach(() => {
+  cleanup();
+});
+
+function first(services: Snapshot['services']): Service {
+  const service = services.at(0);
+  if (service === undefined) throw new Error('the fixture has no service');
+  return service;
+}
+
+function renderList(snapshot: Snapshot): HTMLElement {
+  const { container } = render(<CardList snapshot={snapshot} now={NOW} />);
+  return container;
+}
+
+test('the list renders one card for each service, in the order of the rank function', () => {
+  const allWell: Service = { ...first(ALL_WELL.services), name: 'billing' };
+  const container = renderList({
+    generatedAt: PROD_DOWN.generatedAt,
+    services: [allWell, first(PROD_DOWN.services)],
+  });
+  const names = [...container.querySelectorAll('article.cockpit-card')].map((card) => card.getAttribute('data-service'));
+  expect(names).toStrictEqual(['undercurrent', 'billing']);
+});
+
+test('the list shows the page as-of stamp once, from generatedAt, in the page header', () => {
+  const container = renderList(ALL_WELL);
+  const stamps = [...container.querySelectorAll('header time')].map((stamp) => stamp.textContent);
+  expect(stamps).toStrictEqual(['as of 2026-12-16T09:00:00Z']);
+});

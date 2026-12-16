@@ -105,6 +105,15 @@ export function readVerdict(snapshot: Snapshot, now: Date): VerdictReading {
   };
 }
 
+export function rankServices(services: Service[], now: Date): Service[] {
+  return [...services].sort((left, right) => serviceRank(left, now) - serviceRank(right, now));
+}
+
+function serviceRank(service: Service, now: Date): number {
+  const ranks = serviceItems(service, now).map((item) => RANK.indexOf(item.kind));
+  return ranks.length === 0 ? RANK.length : Math.min(...ranks);
+}
+
 function pickVerdict(items: LookFirstItem[], serviceCount: number): Verdict {
   const kinds = new Set(items.map((item) => item.kind));
   if (kinds.has('outage') || kinds.has('not-proven') || kinds.has('blocked')) return 'Needs attention';
