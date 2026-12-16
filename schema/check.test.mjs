@@ -12,7 +12,11 @@ const allWellText = readFixture('all-well.json');
 const allWell = JSON.parse(allWellText);
 
 const LAYOUT = {
-  root: ['generatedAt', 'services'],
+  root: ['changes', 'generatedAt', 'observedAt', 'plans', 'schemaVersion', 'services'],
+  plan: ['service', 'purpose', 'source', 'steps'],
+  planSource: ['file', 'version'],
+  planStep: ['alias', 'title', 'state', 'blockedCause', 'replaces', 'subjectKey', 'lastChange'],
+  change: ['subjectKey', 'kind', 'before', 'after', 'observedAt'],
   service: ['name', 'ideas', 'features', 'uptime'],
   idea: ['title', 'flag', 'stage', 'state', 'blocked', 'moneyAsk', 'asOf', 'subjectKey', 'lastChange', 'goal', 'aliases', 'fileGone', 'replaces'],
   blocked: ['cause', 'sinceHours'],
@@ -295,4 +299,154 @@ test('documents each fixture by name, and says which are refused', () => {
     assert.ok(readme.includes(name), `README does not name ${name}`);
   }
   assert.match(readme, /refused/);
+});
+
+function examplePlan() {
+  return {
+    service: 'undercurrent',
+    purpose: 'Build the cockpit',
+    source: { file: 'infra/plans/24-undercurrent-cockpit.md', version: '1' },
+    steps: [
+      {
+        alias: '5820',
+        title: 'Add the plans block to the snapshot schema',
+        state: 'now',
+        blockedCause: null,
+        replaces: null,
+        subjectKey: 'undercurrent:planstep:01JZ8Q3K5M7N9P2R4T6V8W0X5D',
+        lastChange: null,
+      },
+    ],
+  };
+}
+
+function exampleChange(overrides = {}) {
+  return {
+    subjectKey: 'undercurrent:idea:01JZ8Q3K5M7N9P2R4T6V8W0X2A',
+    kind: 'stateChanged',
+    before: 'queued',
+    after: 'building',
+    observedAt: '2026-12-16T08:40:00Z',
+    ...overrides,
+  };
+}
+
+function withPlansAndChanges(mutate) {
+  return changed((snapshot) => {
+    snapshot.plans = [examplePlan()];
+    snapshot.changes = [exampleChange()];
+    mutate?.(snapshot);
+  });
+}
+
+test('accepts a plan whose steps carry the seven step fields', () => {
+  assert.deepEqual(checkSnapshot(schema, withPlansAndChanges()), []);
+});
+
+test('refuses a plan step that lacks one of its seven fields', () => {
+  for (const field of LAYOUT.planStep) {
+    const errors = checkSnapshot(schema, withPlansAndChanges((snapshot) => {
+      delete snapshot.plans[0].steps[0][field];
+    }));
+    assert.ok(
+      errors.some((error) => error.path.endsWith('.plans[0].steps[0]') && error.message.includes(`${field} is required`)),
+      `a plan step without ${field} was accepted`,
+    );
+  }
+});
+
+test('refuses a plan step that keeps a dropped field such as link', () => {
+  const errors = checkSnapshot(schema, withPlansAndChanges((snapshot) => {
+    snapshot.plans[0].steps[0].link = 'https://github.com/corekraft/kore/issues/5820';
+  }));
+  assert.ok(errors.some((error) => error.path.endsWith('.steps[0].link') && /unknown field/.test(error.message)));
+});
+
+test('refuses a plan step state outside done, now, blocked, next and later', () => {
+  const errors = checkSnapshot(schema, withPlansAndChanges((snapshot) => {
+    snapshot.plans[0].steps[0].state = 'started';
+  }));
+  assert.equal(errorsAt(errors, '.state').length, 1);
+});
+
+test('accepts a change record of the five fields, with before and after null where nothing applies', () => {
+  const changes = [
+    exampleChange(),
+    exampleChange({ kind: 'created', before: null, after: 'queued' }),
+  ];
+  assert.deepEqual(checkSnapshot(schema, changed((snapshot) => {
+    snapshot.changes = changes;
+  })), []);
+});
+
+test('refuses a change record that carries a field outside its five', () => {
+  const errors = checkSnapshot(schema, changed((snapshot) => {
+    snapshot.changes = [exampleChange({ note: 'moved' })];
+  }));
+  assert.ok(errors.some((error) => error.path.endsWith('.changes[0].note') && /unknown field/.test(error.message)));
+});
+
+test('refuses a change kind outside created, changed, stateChanged, dropped and replaced', () => {
+  const errors = checkSnapshot(schema, changed((snapshot) => {
+    snapshot.changes = [exampleChange({ kind: 'renamed' })];
+  }));
+  assert.equal(errorsAt(errors, '.kind').length, 1);
+});
+
+test('gives every fixture schemaVersion 1 and an observedAt equal to its generatedAt', () => {
+  for (const name of fixtureNames()) {
+    const snapshot = fixtureSnapshot(name);
+    assert.equal(snapshot.schemaVersion, 1, `${name} does not have schemaVersion 1`);
+    assert.equal(snapshot.observedAt, snapshot.generatedAt, `${name} has an observedAt that differs from its generatedAt`);
+  }
+});
+
+test('leaves plans and changes empty in every fixture', () => {
+  for (const name of fixtureNames()) {
+    const snapshot = fixtureSnapshot(name);
+    assert.deepEqual(snapshot.plans, [], `${name} has plans`);
+    assert.deepEqual(snapshot.changes, [], `${name} has changes`);
+  }
+});
+
+test('refuses a post that lacks schemaVersion or observedAt, and names the missing field', () => {
+  for (const field of ['schemaVersion', 'observedAt']) {
+    const errors = checkSnapshot(schema, changed((snapshot) => {
+      delete snapshot[field];
+    }));
+    assert.ok(
+      errors.some((error) => error.path === '$' && error.message.includes(`${field} is required`)),
+      `a post without ${field} was accepted`,
+    );
+  }
+});
+
+test('refuses a post that lacks plans or changes, and names the missing field', () => {
+  for (const field of ['plans', 'changes']) {
+    const errors = checkSnapshot(schema, changed((snapshot) => {
+      delete snapshot[field];
+    }));
+    assert.ok(
+      errors.some((error) => error.path === '$' && error.message.includes(`${field} is required`)),
+      `a post without ${field} was accepted`,
+    );
+  }
+});
+
+test('refuses a schemaVersion other than the integer 1', () => {
+  const errors = checkSnapshot(schema, changed((snapshot) => {
+    snapshot.schemaVersion = 2;
+  }));
+  assert.ok(errors.some((error) => error.path === '$.schemaVersion' && /not one of 1/.test(error.message)));
+});
+
+test('refuses an observedAt with an offset, and accepts one in UTC', () => {
+  const withObservedAt = (value) => changed((snapshot) => {
+    snapshot.observedAt = value;
+  });
+  assert.deepEqual(checkSnapshot(schema, withObservedAt('2026-12-16T09:00:00Z')), []);
+  assert.ok(
+    checkSnapshot(schema, withObservedAt('2026-12-16T10:00:00+01:00'))
+      .some((error) => error.path === '$.observedAt' && /does not match/.test(error.message)),
+  );
 });
