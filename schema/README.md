@@ -23,5 +23,9 @@
 |---|---|---|
 | `fixtures/all-well.json` | accepted | A snapshot of one service with every field of the layout, with nullable fields set to `null` where nothing applies. |
 | `fixtures/refused-unknown-field.json` | refused | An idea carries `colour`. The publisher sends states, never colours, so the screen chooses the colour. |
+| `fixtures/prod-down.json` | accepted | Prod is down now: its uptime state is `down` and its last record is fresh. |
+| `fixtures/stale-source.json` | accepted | The idea source is stale: each idea `asOf` is 40 minutes before `generatedAt`, over twice the 15-minute promise. |
+| `fixtures/missing-data.json` | accepted | Prod has no record at all: its uptime state is `unknown`, and `lastRecord`, `worstDay` and `deploys` are `null`. |
+| `fixtures/not-measured.json` | accepted | Non-prod has no canary log file: its uptime state is `not-measured`, with no last record and an empty strip. |
 
-The fixtures here cover the all-well snapshot and the refused unknown field. Later tickets add the other states.
+The fixtures here cover the all-well snapshot, the refused unknown field and the four states above. Later tickets add the other states.
