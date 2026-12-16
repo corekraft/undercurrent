@@ -91,6 +91,20 @@ test('App holds the Ribbon and the BoardView, and no cockpit, while the cockpit 
   expect(cellColors('#board')).toHaveLength(256);
 });
 
+test('App shows the current plan step as the big text of the summary while the cockpit flag is on', async () => {
+  fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: true }));
+  render(<App />);
+  await settle();
+  expect(document.querySelector('.summary-now-text')?.textContent).toBe('Now: Research and decisions');
+});
+
+test('App shows no current plan step in the summary while the cockpit flag is off', async () => {
+  fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: false }));
+  render(<App />);
+  await settle();
+  expect(document.querySelector('.summary-now')).toBeNull();
+});
+
 test('App says file on the card of a snapshot read from the snapshot file', async () => {
   fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: true }));
   render(<App />);
