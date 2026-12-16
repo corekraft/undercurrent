@@ -24,6 +24,7 @@ const buildsSnapshotBody = /["']?\b(schemaVersion|generatedAt|observedAt)\b["']?
 // honest.
 const readerFixtures = new Set([
   'frontend/src/verdict.test.ts',
+  'frontend/src/CardList.test.tsx',
 ]);
 
 function walk(directory, found) {
