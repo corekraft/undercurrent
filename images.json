@@ -1,4 +1,4 @@
 [
   { "name": "frontend", "context": "frontend", "dockerfile": "frontend/Dockerfile", "carriesPlan": false, "visibility": "public" },
-  { "name": "bff", "context": "bff", "builder": "jib", "carriesPlan": true, "visibility": "public" }
+  { "name": "bff", "context": "bff", "builder": "jib", "carriesPlan": true, "visibility": "public", "n1": { "apply": "scripts/apply-migrations.sh", "previousSuite": "scripts/previous-suite.sh" } }
 ]
