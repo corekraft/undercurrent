@@ -86,9 +86,22 @@ test('every path that images.json names exists in the repository', () => {
   }
 });
 
-test('flags.yaml is JSON that names the undercurrent service and declares no flags', () => {
+test('flags.yaml is JSON that names the undercurrent service and declares the cockpit screen flag, off by default', () => {
   assert.deepEqual(JSON.parse(read(flagsPath)), {
     service: 'undercurrent',
-    flags: [],
+    flags: [
+      {
+        name: 'undercurrent.cockpit-screen',
+        default: false,
+        owner: 'undercurrent-lead',
+        safetyPattern: 'feature-flagged',
+        expiry: '2027-03-16',
+        rollout: {
+          kind: 'flag',
+          criteria: ['live-run-on-kore-nonprod'],
+          soakHours: 4,
+        },
+      },
+    ],
   });
 });

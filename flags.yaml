@@ -1,1 +1,17 @@
-{"service": "undercurrent", "flags": []}
+{
+  "service": "undercurrent",
+  "flags": [
+    {
+      "name": "undercurrent.cockpit-screen",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-03-16",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["live-run-on-kore-nonprod"],
+        "soakHours": 4
+      }
+    }
+  ]
+}
