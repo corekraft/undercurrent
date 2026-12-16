@@ -3,6 +3,7 @@ import { afterEach, expect, test } from 'vitest';
 import type { Service, Snapshot } from './verdict';
 import { CardList } from './CardList';
 import { ALL_WELL, PROD_DOWN } from './fixture-snapshots';
+import type { AvailabilityShown } from './SummaryBar';
 
 const NOW = new Date('2026-12-16T09:00:00Z');
 
@@ -127,4 +128,47 @@ test('each look-first link points to the card of the service that it names', () 
   });
   expect(new Set(named).size).toBe(2);
   expect(targeted).toStrictEqual(named);
+});
+
+const STALE_SNAPSHOT = {
+  ...ALL_WELL,
+  observedAt: '2026-12-16T07:00:00Z',
+  services: ALL_WELL.services.map((service) => ({ ...service, ideas: [], features: [], uptime: {} })),
+};
+
+function badgeOf(container: HTMLElement): string | undefined {
+  return container.querySelector('.card-state')?.textContent;
+}
+
+function renderWithAvailability(availability: AvailabilityShown | null): HTMLElement {
+  const { container } = render(<CardList snapshot={STALE_SNAPSHOT} source="file" now={NOW} availability={availability} />);
+  return container;
+}
+
+function answer(state: 'up' | 'down' | 'cannot-tell'): AvailabilityShown {
+  return { kind: 'answer', availability: { state, parts: [], checkedAt: '2026-12-16T09:00:00Z' } };
+}
+
+test('the badge on the card says the same availability word as the big box', () => {
+  expect(badgeOf(renderWithAvailability(answer('up')))).toBe('Up');
+  cleanup();
+  expect(badgeOf(renderWithAvailability(answer('down')))).toBe('Down');
+  cleanup();
+  expect(badgeOf(renderWithAvailability(answer('cannot-tell')))).toBe('Cannot tell');
+  cleanup();
+  expect(badgeOf(renderWithAvailability({ kind: 'silent' }))).toBe('Not answering');
+  cleanup();
+  expect(badgeOf(renderWithAvailability({ kind: 'sign-in' }))).toBe('Cannot tell');
+  cleanup();
+  expect(badgeOf(renderWithAvailability({ kind: 'pending' }))).toBe('Checking');
+});
+
+test('the badge keeps its own word while the availability flag is off', () => {
+  expect(badgeOf(renderWithAvailability(null))).toBe('no data');
+});
+
+test('the badge of a card for another service keeps its own word', () => {
+  const other = { ...STALE_SNAPSHOT, services: STALE_SNAPSHOT.services.map((service) => ({ ...service, name: 'billing' })) };
+  const { container } = render(<CardList snapshot={other} source="file" now={NOW} availability={answer('up')} />);
+  expect(badgeOf(container)).not.toBe('Up');
 });

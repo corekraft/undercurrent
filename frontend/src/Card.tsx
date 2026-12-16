@@ -133,6 +133,7 @@ export function Card({
   now,
   kind,
   pageGrey,
+  availabilityWord = null,
 }: {
   readonly service: Service;
   readonly plan?: Plan;
@@ -141,6 +142,7 @@ export function Card({
   readonly now: Date;
   readonly kind: ServiceKind;
   readonly pageGrey: boolean;
+  readonly availabilityWord?: string | null;
 }) {
   const readings = Object.entries(service.uptime).flatMap(([environment, reading]) =>
     reading === undefined ? [] : [{ environment, reading }],
@@ -163,7 +165,7 @@ export function Card({
           <span className="led" aria-hidden="true" />
           {service.name}
         </h2>
-        <span className="card-state">{stateWord}</span>
+        <span className="card-state">{availabilityWord ?? stateWord}</span>
         <p className="snapshot-stamp">
           <span className="source">{source}</span>
           <Age asOf={asOf} now={now} />

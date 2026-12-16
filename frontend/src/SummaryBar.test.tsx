@@ -456,3 +456,35 @@ test('with a current step, look first drops the ideas-are-missing and features-a
   const container = renderWith(plannedSnapshot('2026-12-16T08:00:00Z'), answerOf('up'));
   expect(lookFirstTexts(container)).toStrictEqual(['undercurrent: plan is stale']);
 });
+
+const DOWN_ITEM = 'undercurrent: the application is down, no available replica: bff: 0 of 1 ready';
+const SILENT_ITEM = 'undercurrent: the application does not answer';
+
+test('with state Down the first Look first item says the application is down and names the parts with no available replica', () => {
+  const texts = lookFirstTexts(renderWith(prodDownWithStaleIdeas(), answerOf('down')));
+  expect(texts[0]).toBe(DOWN_ITEM);
+});
+
+test('with state Not answering the first Look first item says the application does not answer', () => {
+  expect(lookFirstTexts(renderWith(prodDownWithStaleIdeas(), { kind: 'silent' }))[0]).toBe(SILENT_ITEM);
+});
+
+test('the availability item stands before the items about the plan and survives the cut to three', () => {
+  const texts = lookFirstTexts(renderWith(prodDownWithStaleIdeas(), answerOf('down')));
+  expect(texts).toHaveLength(3);
+  expect(texts[0]).toBe(DOWN_ITEM);
+});
+
+test('with state Up, Cannot tell, a sign-in reading or a pending reading Look first is as it is with the flag off', () => {
+  const off = lookFirstTexts(renderWith(prodDownWithStaleIdeas(), null));
+  const shown: AvailabilityShown[] = [answerOf('up'), answerOf('cannot-tell'), { kind: 'sign-in' }, { kind: 'pending' }];
+  for (const reading of shown) {
+    expect(lookFirstTexts(renderWith(prodDownWithStaleIdeas(), reading))).toStrictEqual(off);
+    cleanup();
+  }
+});
+
+test('with the flag off Look first names no availability item', () => {
+  const texts = lookFirstTexts(renderWith(prodDownWithStaleIdeas(), null));
+  expect(texts.join(' ')).not.toContain('the application');
+});
