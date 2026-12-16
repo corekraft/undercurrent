@@ -4,9 +4,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import tools.jackson.databind.json.JsonMapper
 
-// The flag state that the platform publishes as flags.json beside the BFF. A flag the file
-// leaves out reads off. The file is read on each request, so a new state shows without a
-// restart, and no state is held in memory across replicas.
 class FlagStates(private val readStateFile: () -> String?) {
     fun onNames(): Set<String> {
         val text = readStateFile() ?: return emptySet()

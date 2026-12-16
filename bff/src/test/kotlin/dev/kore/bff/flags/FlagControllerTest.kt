@@ -29,8 +29,7 @@ class FlagControllerTest :
             ) {
                 val mvc = mockMvcFor(listOf(COCKPIT, SEARCH), """{"flags":{"$COCKPIT":true}}""")
 
-                mvc.flagsBody() shouldBe
-                    """{"flags":[{"name":"$COCKPIT","on":true},{"name":"$SEARCH","on":false}]}"""
+                mvc.flagsBody() shouldBe """{"$COCKPIT":true,"$SEARCH":false}"""
             }
 
             it(
@@ -38,8 +37,7 @@ class FlagControllerTest :
             ) {
                 val mvc = mockMvcFor(listOf(COCKPIT, SEARCH), """{"flags":{"$SEARCH":true}}""")
 
-                mvc.flagsBody() shouldBe
-                    """{"flags":[{"name":"$COCKPIT","on":false},{"name":"$SEARCH","on":true}]}"""
+                mvc.flagsBody() shouldBe """{"$COCKPIT":false,"$SEARCH":true}"""
             }
 
             it("returns no value other than each flag's name and its on state") {
@@ -49,7 +47,7 @@ class FlagControllerTest :
                         """{"flags":{"$COCKPIT":true},"owner":"someone","token":"not-for-the-browser"}""",
                     )
 
-                mvc.flagsBody() shouldBe """{"flags":[{"name":"$COCKPIT","on":true}]}"""
+                mvc.flagsBody() shouldBe """{"$COCKPIT":true}"""
             }
         }
     })

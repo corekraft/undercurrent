@@ -2,7 +2,6 @@ package dev.kore.bff.flags
 
 import tools.jackson.databind.json.JsonMapper
 
-// The flag names that flags.yaml declares, in the order the manifest lists them.
 class FlagManifest(val names: List<String>) {
     companion object {
         fun parse(text: String): FlagManifest {
