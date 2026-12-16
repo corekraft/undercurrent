@@ -41,6 +41,11 @@ test('the pull_request rule requires one approving review and no code owner revi
   assert.equal(parameters.require_code_owner_review, false);
 });
 
+test('the pull_request rule dismisses an approval that a later push makes stale', () => {
+  const parameters = ruleOfType(loadRuleset(), 'pull_request').parameters;
+  assert.equal(parameters.dismiss_stale_reviews_on_push, true);
+});
+
 test('the pull_request rule allows squash as the only merge method', () => {
   const parameters = ruleOfType(loadRuleset(), 'pull_request').parameters;
   assert.deepEqual(parameters.allowed_merge_methods, ['squash']);
