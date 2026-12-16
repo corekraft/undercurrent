@@ -12,7 +12,7 @@ Rules for working in the undercurrent app. Read them before you change a file.
 - No secret in the repository. No plaintext secret on disk.
 - Pin every dependency, tool and image to an exact version.
 - Commit subjects follow Conventional Commits, in lowercase imperative form.
-- The body of each commit holds one line `Safety-pattern: <name>`. The name is `no-behaviour-change` for tests, documents, and a source change that keeps each run-time value, which a unit test shows, `feature-flagged`, `dark-launched` or `expand-contract`. A change to `migrations/` names `expand-contract`.
+- The body of each commit holds one line `Safety-pattern: <name>`. The name is `no-behaviour-change` for tests, documents, and a source change that keeps each run-time value, which a unit test shows, `feature-flagged`, `dark-launched` or `expand-contract`. A change to `migrations/` names `expand-contract`. A change to a file that is neither a test nor a document, under the name `no-behaviour-change`, also holds one line `Identity-test: <path of the test this change adds or changes>` in its commit body; `images / sign` refuses the change without it.
 - When the app needs a platform capability that does not exist, stop and file a `Capability request:` issue in `corekraft/kore`. Do not work around it in app code.
 
 ## Exceptions
