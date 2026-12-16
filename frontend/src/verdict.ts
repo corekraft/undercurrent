@@ -114,7 +114,7 @@ export const PROD_ENVIRONMENT = 'kore-prod';
 
 const PROMISED_AGE_MINUTES = { ideas: 15, features: 15, plan: 15, uptime: 3 } as const;
 const STALE_AFTER_PROMISES = 2;
-const LOOK_FIRST_LIMIT = 3;
+export const LOOK_FIRST_LIMIT = 3;
 
 export type LookFirstKind = 'outage' | 'not-proven' | 'money-ask' | 'blocked' | 'stale';
 

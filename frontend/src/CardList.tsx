@@ -3,7 +3,7 @@ import { Age } from './Age';
 import { isPageGrey } from './freshness';
 import { Card } from './Card';
 import { cardAnchor } from './card-anchor';
-import { SummaryBar, type AvailabilityShown } from './SummaryBar';
+import { APP_NAME, SummaryBar, availabilityWord, type AvailabilityShown } from './SummaryBar';
 
 export function CardList({
   snapshot,
@@ -38,6 +38,7 @@ export function CardList({
               now={now}
               kind={serviceKind(service, snapshot, now)}
               pageGrey={stale}
+              availabilityWord={availability !== null && service.name === APP_NAME ? availabilityWord(availability) : null}
             />
           </div>
         ))}

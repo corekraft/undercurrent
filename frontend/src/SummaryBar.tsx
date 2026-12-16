@@ -3,6 +3,7 @@ import type { AvailabilityPart, AvailabilityReading } from './api';
 import { cardAnchor } from './card-anchor';
 import { ageOf } from './age';
 import {
+  LOOK_FIRST_LIMIT,
   currentStepOf,
   rankServices,
   readVerdict,
@@ -20,6 +21,7 @@ const VERDICT_SLUG: Record<Verdict, string> = {
   'No data': 'no-data',
 };
 
+export const APP_NAME = 'undercurrent';
 const NOT_ANSWERING = 'Not answering';
 const SIGN_IN_AGAIN = 'Sign in again to check';
 const CHECKING = 'Checking';
@@ -27,6 +29,21 @@ const STATE_WORD = { up: 'Up', down: 'Down', 'cannot-tell': 'Cannot tell' } as c
 const PART_LABEL = { ideas: 'ideas', features: 'features', uptime: 'uptime history' } as const;
 
 export type AvailabilityShown = AvailabilityReading | { kind: 'pending' };
+
+export function availabilityWord(reading: AvailabilityShown): string {
+  if (reading.kind === 'sign-in') return STATE_WORD['cannot-tell'];
+  if (reading.kind === 'silent') return NOT_ANSWERING;
+  if (reading.kind === 'pending') return CHECKING;
+  return STATE_WORD[reading.availability.state];
+}
+
+function availabilityItem(reading: AvailabilityShown): LookFirstItem[] {
+  if (reading.kind === 'silent') return [{ kind: 'outage', service: APP_NAME, text: `${APP_NAME}: the application does not answer` }];
+  if (reading.kind !== 'answer' || reading.availability.state !== 'down') return [];
+  const missing = reading.availability.parts.filter((part) => part.availableReplicas === 0);
+  const named = missing.length === 0 ? '' : `, no available replica: ${missing.map(partReadyText).join(', ')}`;
+  return [{ kind: 'outage', service: APP_NAME, text: `${APP_NAME}: the application is down${named}` }];
+}
 
 type Part = keyof typeof PART_LABEL;
 const MISSING_PART_ENDINGS: readonly string[] = [': ideas are missing', ': features are missing'];
@@ -76,7 +93,8 @@ function AvailabilitySummary({
 }) {
   const verdict = readVerdict(snapshot, now);
   const current = currentStepShown(snapshot, now);
-  const lookFirst = current === null ? verdict.lookFirst : verdict.lookFirst.filter((item) => !isMissingPartItem(item));
+  const rest = current === null ? verdict.lookFirst : verdict.lookFirst.filter((item) => !isMissingPartItem(item));
+  const lookFirst = [...availabilityItem(reading), ...rest].slice(0, LOOK_FIRST_LIMIT);
   const notConnected = notConnectedLine(missingParts(snapshot));
   return (
     <section
@@ -105,32 +123,16 @@ function availabilityColour(reading: AvailabilityShown): string {
 }
 
 function AvailabilityBigText({ reading }: { readonly reading: AvailabilityShown }) {
-  if (reading.kind === 'sign-in') {
-    return (
-      <p className="summary-availability summary-big" data-state="cannot-tell">
-        {STATE_WORD['cannot-tell']}
-      </p>
-    );
-  }
-  if (reading.kind === 'silent') {
-    return (
-      <p className="summary-availability summary-big" data-state="silent">
-        {NOT_ANSWERING}
-      </p>
-    );
-  }
-  if (reading.kind === 'pending') {
-    return (
-      <p className="summary-availability summary-big" data-state="pending">
-        {CHECKING}
-      </p>
-    );
-  }
   return (
-    <p className="summary-availability summary-big" data-state={reading.availability.state}>
-      {STATE_WORD[reading.availability.state]}
+    <p className="summary-availability summary-big" data-state={bigState(reading)}>
+      {availabilityWord(reading)}
     </p>
   );
+}
+
+function bigState(reading: AvailabilityShown): string {
+  if (reading.kind === 'sign-in') return 'cannot-tell';
+  return reading.kind === 'answer' ? reading.availability.state : reading.kind;
 }
 
 function StateLine({ reading }: { readonly reading: AvailabilityShown }) {
