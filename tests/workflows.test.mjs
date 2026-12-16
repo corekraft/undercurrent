@@ -386,3 +386,17 @@ for (const [name, path] of [['check.sh', scriptPath], ['full.sh', fullScriptPath
     assert.ok(lines.includes(builtPageTestLine), `${name} should run the built page test outside any if`);
   });
 }
+
+const schemaTestLine = 'node --test schema/*.test.mjs || exit 1';
+
+for (const [name, path] of [['check.sh', scriptPath], ['full.sh', fullScriptPath]]) {
+  test(`${name} runs the cockpit schema tests under schema/ when schema/ exists`, () => {
+    const lines = readFileSync(path, 'utf8').split('\n').map((line) => line.trim());
+    assert.ok(lines.includes(schemaTestLine), `${name} should run node --test on schema/*.test.mjs`);
+  });
+
+  test(`${name} exits 1 when a cockpit schema test under schema/ fails`, (t) => {
+    const result = runScript(path, scratchDir(t, { 'schema/failing.test.mjs': failingTest }));
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+  });
+}
