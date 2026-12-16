@@ -357,11 +357,11 @@ test('refuses a plan step that lacks one of its nine fields, including link and 
   }
 });
 
-test('refuses a plan step that keeps a dropped field such as link', () => {
+test('refuses a plan step that keeps a dropped field such as asOf', () => {
   const errors = checkSnapshot(schema, withPlansAndChanges((snapshot) => {
-    snapshot.plans[0].steps[0].link = 'https://github.com/corekraft/kore/issues/5820';
+    snapshot.plans[0].steps[0].asOf = '2026-12-16T08:55:00Z';
   }));
-  assert.ok(errors.some((error) => error.path.endsWith('.steps[0].link') && /unknown field/.test(error.message)));
+  assert.ok(errors.some((error) => error.path.endsWith('.steps[0].asOf') && /unknown field/.test(error.message)));
 });
 
 test('refuses a plan step state outside done, now, blocked, next and later', () => {
