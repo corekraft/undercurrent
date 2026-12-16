@@ -1,8 +1,20 @@
 #!/bin/sh
 set -eu
 
+# CI sets KORE_DIR to the kore checkout at the pinned commit. Its CLI runs the safety-pattern rule
+# that the rule tests and the pull request check use. --ignore-scripts skips kore's husky hooks.
+if [ -n "${KORE_DIR:-}" ]; then
+  npm --prefix "$KORE_DIR/tools/kore" ci --ignore-scripts || exit 1
+  npm --prefix "$KORE_DIR/tools/kore" run build || exit 1
+fi
+
 if [ -d tests ]; then
   node --test tests/*.test.mjs || exit 1
+fi
+
+# CI sets PR_HEAD_SHA only for a pull request, so a push to main skips this check.
+if [ -n "${PR_HEAD_SHA:-}" ]; then
+  node "$(dirname "$0")/check-pr-pattern.mjs" || exit 1
 fi
 
 if [ -d schema ]; then
