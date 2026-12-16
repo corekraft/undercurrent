@@ -1,4 +1,4 @@
-import { rankServices, type Snapshot } from './verdict';
+import { planOf, rankServices, type Snapshot } from './verdict';
 import { Card } from './Card';
 
 export function CardList({ snapshot, now }: { readonly snapshot: Snapshot; readonly now: Date }) {
@@ -11,7 +11,7 @@ export function CardList({ snapshot, now }: { readonly snapshot: Snapshot; reado
         </p>
       </header>
       {rankServices(snapshot, now).map((service, index) => (
-        <Card key={index} service={service} />
+        <Card key={index} service={service} plan={planOf(snapshot, service)} />
       ))}
     </section>
   );
