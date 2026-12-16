@@ -1,5 +1,7 @@
 import { planOf, rankServices, type Snapshot } from './verdict';
 import { Card } from './Card';
+import { cardAnchor } from './card-anchor';
+import { SummaryBar } from './SummaryBar';
 
 export function CardList({ snapshot, now }: { readonly snapshot: Snapshot; readonly now: Date }) {
   return (
@@ -10,8 +12,11 @@ export function CardList({ snapshot, now }: { readonly snapshot: Snapshot; reado
           Page <time dateTime={snapshot.generatedAt}>as of {snapshot.generatedAt}</time>
         </p>
       </header>
+      <SummaryBar snapshot={snapshot} now={now} />
       {rankServices(snapshot, now).map((service, index) => (
-        <Card key={index} service={service} plan={planOf(snapshot, service)} />
+        <div key={index} id={cardAnchor(service.name)}>
+          <Card service={service} plan={planOf(snapshot, service)} />
+        </div>
       ))}
     </section>
   );

@@ -50,3 +50,31 @@ test('the list shows the page as-of stamp once, from generatedAt, in the page he
   const stamps = [...container.querySelectorAll('header time')].map((stamp) => stamp.textContent);
   expect(stamps).toStrictEqual(['as of 2026-12-16T09:00:00Z']);
 });
+
+test('the list shows the summary bar above the first card', () => {
+  const container = renderList(ALL_WELL);
+  const bar = container.querySelector('section.summary-bar');
+  const firstCard = container.querySelector('article.cockpit-card');
+  if (bar === null || firstCard === null) throw new Error('the list has no summary bar or no card');
+  expect(bar.compareDocumentPosition(firstCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test('each look-first link points to the card of the service that it names', () => {
+  const crowded: Snapshot = {
+    ...PROD_DOWN,
+    services: [
+      first(PROD_DOWN.services),
+      { ...first(ALL_WELL.services), name: 'billing', ideas: [{ ...first(ALL_WELL.services).ideas[0], blocked: { cause: 'approval', sinceHours: 2 } }] },
+    ],
+    plans: ALL_WELL.plans,
+  };
+  const container = renderList(crowded);
+  const links = [...container.querySelectorAll<HTMLAnchorElement>('.summary-look-first a')];
+  const named = links.map((link) => link.textContent.split(':')[0]);
+  const targeted = links.map((link) => {
+    const anchored = container.querySelector(link.getAttribute('href') ?? '');
+    return anchored?.querySelector('article.cockpit-card')?.getAttribute('data-service');
+  });
+  expect(new Set(named).size).toBe(2);
+  expect(targeted).toStrictEqual(named);
+});
