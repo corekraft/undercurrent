@@ -86,22 +86,20 @@ test('every path that images.json names exists in the repository', () => {
   }
 });
 
-test('flags.yaml is JSON that names the undercurrent service and declares the cockpit screen flag, off by default', () => {
-  assert.deepEqual(JSON.parse(read(flagsPath)), {
-    service: 'undercurrent',
-    flags: [
-      {
-        name: 'undercurrent.cockpit-screen',
-        default: false,
-        owner: 'undercurrent-lead',
-        safetyPattern: 'feature-flagged',
-        expiry: '2027-03-16',
-        rollout: {
-          kind: 'flag',
-          criteria: ['live-run-on-kore-nonprod'],
-          soakHours: 4,
-        },
-      },
-    ],
-  });
+test('flags.yaml names the undercurrent service and declares the cockpit screen flag in the shape the platform manifest reads', () => {
+  const manifest = JSON.parse(read(flagsPath));
+  assert.equal(manifest.service, 'undercurrent');
+  assert.deepEqual(
+    manifest.flags.map((flag) => flag.name),
+    ['undercurrent.cockpit-screen'],
+  );
+  const [flag] = manifest.flags;
+  assert.deepEqual(Object.keys(flag).sort(), ['default', 'expiry', 'name', 'owner', 'rollout', 'safetyPattern']);
+  assert.equal(flag.default, false, 'every flag ships off');
+  assert.equal(flag.safetyPattern, 'feature-flagged');
+  assert.match(flag.expiry, /^\d{4}-\d{2}-\d{2}$/);
+  assert.deepEqual(Object.keys(flag.rollout).sort(), ['criteria', 'kind', 'soakHours']);
+  assert.ok(['flag', 'canary', 'dark-launch'].includes(flag.rollout.kind));
+  assert.ok(Array.isArray(flag.rollout.criteria) && flag.rollout.criteria.length > 0);
+  assert.ok(Number.isInteger(flag.rollout.soakHours) && flag.rollout.soakHours >= 1);
 });

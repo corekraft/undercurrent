@@ -6,11 +6,11 @@
       "default": false,
       "owner": "undercurrent-lead",
       "safetyPattern": "feature-flagged",
-      "expiry": "2027-03-16",
+      "expiry": "2027-06-30",
       "rollout": {
         "kind": "flag",
-        "criteria": ["live-run-on-kore-nonprod"],
-        "soakHours": 4
+        "criteria": ["a live run on kore-nonprod shows the cockpit card list"],
+        "soakHours": 24
       }
     }
   ]
