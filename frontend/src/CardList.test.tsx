@@ -24,11 +24,25 @@ function renderList(snapshot: Snapshot): HTMLElement {
 test('the list renders one card for each service, in the order of the rank function', () => {
   const allWell: Service = { ...first(ALL_WELL.services), name: 'billing' };
   const container = renderList({
+    ...ALL_WELL,
     generatedAt: PROD_DOWN.generatedAt,
     services: [allWell, first(PROD_DOWN.services)],
   });
   const names = [...container.querySelectorAll('article.cockpit-card')].map((card) => card.getAttribute('data-service'));
   expect(names).toStrictEqual(['undercurrent', 'billing']);
+});
+
+test('the list gives each card only the plan that names its service', () => {
+  const billing: Service = { ...first(ALL_WELL.services), name: 'billing' };
+  const container = renderList({
+    ...ALL_WELL,
+    services: [billing, first(ALL_WELL.services)],
+    plans: ALL_WELL.plans,
+  });
+  const slotted = (service: string) =>
+    container.querySelector(`article[data-service="${service}"] [data-slot="plan"]`)?.childElementCount;
+  expect(slotted('undercurrent')).toBeGreaterThan(0);
+  expect(slotted('billing')).toBe(0);
 });
 
 test('the list shows the page as-of stamp once, from generatedAt, in the page header', () => {
