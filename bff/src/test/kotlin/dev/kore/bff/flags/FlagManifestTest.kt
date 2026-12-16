@@ -31,7 +31,11 @@ class FlagManifestTest :
                     }
 
                 FlagManifest.parse(text).names shouldBe
-                    listOf("undercurrent.cockpit-screen", "undercurrent.cockpit-ingest")
+                    listOf(
+                        "undercurrent.cockpit-screen",
+                        "undercurrent.cockpit-ingest",
+                        "undercurrent.cockpit-availability",
+                    )
             }
         }
     })
