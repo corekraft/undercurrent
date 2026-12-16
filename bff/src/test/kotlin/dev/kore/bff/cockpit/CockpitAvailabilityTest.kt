@@ -4,7 +4,6 @@ import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.comparables.shouldBeLessThan
 import io.kotest.matchers.shouldBe
 import java.time.Clock
-import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 
@@ -17,9 +16,9 @@ internal const val PROD = "undercurrent--prod"
 internal const val BFF = "undercurrent-bff"
 internal const val FRONTEND = "undercurrent-frontend"
 internal const val AVAILABLE_QUERY =
-    """kube_deployment_status_replicas_available{namespace=~"undercurrent--.*",deployment=~"undercurrent-bff|undercurrent-frontend"}"""
+    """kube_deployment_status_replicas_available{namespace=~"undercurrent--.*",deployment=~"undercurrent-bff|undercurrent-frontend"} and (timestamp(kube_deployment_status_replicas_available{namespace=~"undercurrent--.*",deployment=~"undercurrent-bff|undercurrent-frontend"}) > time() - 180)"""
 internal const val SPEC_QUERY =
-    """kube_deployment_spec_replicas{namespace=~"undercurrent--.*",deployment=~"undercurrent-bff|undercurrent-frontend"}"""
+    """kube_deployment_spec_replicas{namespace=~"undercurrent--.*",deployment=~"undercurrent-bff|undercurrent-frontend"} and (timestamp(kube_deployment_spec_replicas{namespace=~"undercurrent--.*",deployment=~"undercurrent-bff|undercurrent-frontend"}) > time() - 180)"""
 
 internal fun fleetAnswer(
     available: List<Series>,
@@ -124,24 +123,34 @@ class CockpitAvailabilityTest :
                     }
             }
 
-            it("answers cannot-tell when the newest sample is older than 3 minutes") {
-                val stale = NOW.minus(Duration.ofMinutes(3)).minusSeconds(1)
+            it("answers cannot-tell when Prometheus returns an empty result for both metrics") {
+                StubPrometheus(fleetAnswer(available = emptyList(), specs = emptyList())).use { stub
+                    ->
+                    val answer = stub.availability().read()
+
+                    answer.state shouldBe "cannot-tell"
+                    answer.parts shouldBe
+                        listOf(
+                            AvailabilityPart(BFF, null, null),
+                            AvailabilityPart(FRONTEND, null, null),
+                        )
+                }
+            }
+
+            it(
+                "sends each fixed query with its 3-minute age filter as the exact text, and no other query"
+            ) {
                 StubPrometheus(
                         fleetAnswer(
                             available = deployments(NONPROD, bff = "2", frontend = "1"),
                             specs = deployments(NONPROD, bff = "2", frontend = "1"),
-                            at = stale,
                         )
                     )
                     .use { stub ->
-                        val answer = stub.availability().read()
+                        stub.availability().read()
 
-                        answer.state shouldBe "cannot-tell"
-                        answer.parts shouldBe
-                            listOf(
-                                AvailabilityPart(BFF, null, null),
-                                AvailabilityPart(FRONTEND, null, null),
-                            )
+                        stub.requestCount shouldBe 2
+                        stub.queries.toSet() shouldBe setOf(AVAILABLE_QUERY, SPEC_QUERY)
                     }
             }
 
