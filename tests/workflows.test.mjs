@@ -315,6 +315,18 @@ test('the tests job runs scripts/full.sh and nothing else', () => {
   assert.deepEqual(runs, ['scripts/full.sh']);
 });
 
+test('the check job turns off the Testcontainers Ryuk reaper in the environment of the step that runs scripts/check.sh', () => {
+  const step = loadWorkflow().jobs.check.steps.find((candidate) => candidate.run === 'scripts/check.sh');
+  assert.ok(step, 'no step runs scripts/check.sh');
+  assert.equal(step.env?.TESTCONTAINERS_RYUK_DISABLED, 'true');
+});
+
+test('the tests job turns off the Testcontainers Ryuk reaper in the environment of the step that runs scripts/full.sh', () => {
+  const step = loadFullWorkflow().jobs.tests.steps.find((candidate) => candidate.run === 'scripts/full.sh');
+  assert.ok(step, 'no step runs scripts/full.sh');
+  assert.equal(step.env?.TESTCONTAINERS_RYUK_DISABLED, 'true');
+});
+
 test('the full job has one step, and that step takes the tests job result from needs', () => {
   const steps = loadFullWorkflow().jobs.full.steps;
   assert.equal(steps.length, 1);
