@@ -118,6 +118,7 @@ function serviceItems(service: Service, now: Date): LookFirstItem[] {
 }
 
 function ideaItems(service: Service, now: Date): LookFirstItem[] {
+  if (service.ideas.length === 0) return [stale(service, 'ideas are missing')];
   const fresh = service.ideas.filter((idea) => !isStale(idea.asOf, PROMISED_AGE_MINUTES.ideas, now));
   const items = fresh.flatMap((idea) => [
     ...(idea.blocked === null
@@ -132,6 +133,7 @@ function planItems(service: Service, now: Date): LookFirstItem[] {
   const plan = service.plan;
   if (plan === undefined) return [];
   if (isStale(plan.asOf, PROMISED_AGE_MINUTES.plan, now)) return [stale(service, 'plan is stale')];
+  if (plan.steps.length === 0) return [stale(service, 'plan has no steps')];
   return plan.steps
     .filter((step) => step.state === 'blocked')
     .map((step) => item('blocked', service, `plan step ${step.title} is blocked${causeSuffix(step.cause)}`));
@@ -142,10 +144,12 @@ function causeSuffix(cause: string | null): string {
 }
 
 function featureItems(service: Service, now: Date): LookFirstItem[] {
+  if (service.features.length === 0) return [stale(service, 'features are missing')];
   const fresh = service.features.filter((feature) => !isStale(feature.asOf, PROMISED_AGE_MINUTES.features, now));
   const items = fresh.flatMap((feature) => {
     const cell = feature.cells[PROD_ENVIRONMENT];
-    if (cell?.cell !== 'not-proven') return [];
+    if (cell === undefined) return [stale(service, `${feature.name} has no cell for ${PROD_ENVIRONMENT}`)];
+    if (cell.cell !== 'not-proven') return [];
     const reason = cell.reason === null ? '' : ` (${cell.reason})`;
     return [item('not-proven', service, `${feature.name} is not proven on ${PROD_ENVIRONMENT}${reason}`)];
   });
@@ -155,6 +159,7 @@ function featureItems(service: Service, now: Date): LookFirstItem[] {
 function uptimeItems(service: Service, now: Date): LookFirstItem[] {
   const items: LookFirstItem[] = [];
   const missing: string[] = [];
+  if (service.uptime[PROD_ENVIRONMENT] === undefined) items.push(stale(service, `uptime has no reading for ${PROD_ENVIRONMENT}`));
   for (const [environment, reading] of Object.entries(service.uptime)) {
     if (reading === undefined) continue;
     if (isStale(reading.asOf, PROMISED_AGE_MINUTES.uptime, now) || reading.state === 'unknown' || reading.state === 'not-measured') {

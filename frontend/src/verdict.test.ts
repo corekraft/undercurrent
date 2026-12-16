@@ -198,6 +198,60 @@ test('an uptime reading that is not measured gives No data and never All well', 
   ]);
 });
 
+test('a service with no uptime readings gives No data and never All well', () => {
+  const silent = service({ uptime: {} });
+  const reading = readVerdict(snapshot(silent), NOW);
+  expect(reading.verdict).toBe('No data');
+  expect(reading.lookFirst).toEqual([
+    { kind: 'stale', service: 'undercurrent', text: 'undercurrent: uptime has no reading for kore-prod' },
+  ]);
+});
+
+test('a service with no prod uptime reading gives No data and never All well, even when non-prod is up', () => {
+  const nonprodOnly = service({ uptime: { 'kore-nonprod': uptime() } });
+  const reading = readVerdict(snapshot(nonprodOnly), NOW);
+  expect(reading.verdict).toBe('No data');
+  expect(reading.lookFirst).toEqual([
+    { kind: 'stale', service: 'undercurrent', text: 'undercurrent: uptime has no reading for kore-prod' },
+  ]);
+});
+
+test('a service with no ideas gives No data and never All well', () => {
+  const empty = service({ ideas: [] });
+  const reading = readVerdict(snapshot(empty), NOW);
+  expect(reading.verdict).toBe('No data');
+  expect(reading.lookFirst).toEqual([{ kind: 'stale', service: 'undercurrent', text: 'undercurrent: ideas are missing' }]);
+});
+
+test('a service with no features gives No data and never All well', () => {
+  const empty = service({ features: [] });
+  const reading = readVerdict(snapshot(empty), NOW);
+  expect(reading.verdict).toBe('No data');
+  expect(reading.lookFirst).toEqual([{ kind: 'stale', service: 'undercurrent', text: 'undercurrent: features are missing' }]);
+});
+
+test('a feature with no prod cell gives No data and never All well', () => {
+  const noProd = service({
+    features: [feature({ cells: { 'kore-nonprod': { cell: 'active', since: '2026-12-14', reason: null } } })],
+  });
+  const reading = readVerdict(snapshot(noProd), NOW);
+  expect(reading.verdict).toBe('No data');
+  expect(reading.lookFirst).toEqual([
+    {
+      kind: 'stale',
+      service: 'undercurrent',
+      text: 'undercurrent: undercurrent-cockpit-screen has no cell for kore-prod',
+    },
+  ]);
+});
+
+test('a plan with no steps gives No data and never All well', () => {
+  const emptyPlan = service({ plan: { asOf: FRESH_IDEA, steps: [] } });
+  const reading = readVerdict(snapshot(emptyPlan), NOW);
+  expect(reading.verdict).toBe('No data');
+  expect(reading.lookFirst).toEqual([{ kind: 'stale', service: 'undercurrent', text: 'undercurrent: plan has no steps' }]);
+});
+
 test('a fresh bad state outranks missing data, so a stale source with a blocked idea gives Needs attention', () => {
   const mixed = service({
     ideas: [idea({ asOf: STALE_IDEA }), idea({ title: 'Show the card', blocked: { cause: 'no route', sinceHours: 1 } })],
