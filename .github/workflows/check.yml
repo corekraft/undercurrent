@@ -36,6 +36,9 @@
           }
         },
         {
+          "env": {
+            "TESTCONTAINERS_RYUK_DISABLED": "true"
+          },
           "run": "scripts/check.sh"
         }
       ]
