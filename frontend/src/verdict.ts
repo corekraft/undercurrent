@@ -96,7 +96,7 @@ export interface Service {
 }
 
 export interface Snapshot {
-  schemaVersion: 1;
+  schemaVersion: number;
   observedAt: string;
   generatedAt: string;
   services: Service[];
