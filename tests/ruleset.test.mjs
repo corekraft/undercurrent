@@ -56,9 +56,9 @@ test('the required_status_checks rule requires only the check context, from GitH
   assert.deepEqual(checks, [{ context: 'check', integration_id: actionsIntegrationId }]);
 });
 
-test('the required_status_checks rule uses the strict policy', () => {
+test('the required_status_checks rule does not require a branch to be up to date before merge', () => {
   const parameters = ruleOfType(loadRuleset(), 'required_status_checks').parameters;
-  assert.equal(parameters.strict_required_status_checks_policy, true);
+  assert.equal(parameters.strict_required_status_checks_policy, false);
 });
 
 test('the ruleset has no bypass actor', () => {
