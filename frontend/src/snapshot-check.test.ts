@@ -101,3 +101,25 @@ test.each(REJECTED)('refuses a snapshot whose plan step holds %s, and names the 
     '$.plans[0].steps[0].title holds a token or a private path, which the screen refuses. Remove it.',
   ]);
 });
+
+interface ShippedPlan {
+  readonly service: string;
+  readonly source: { readonly file: string };
+  readonly steps: readonly { readonly alias: string; readonly title: string; readonly state: string }[];
+}
+
+test('accepts the shipped cockpit snapshot, which holds the steps of plan 24 with a state each', () => {
+  const shipped = readFileSync(join(import.meta.dirname, '..', 'public', 'cockpit-snapshot.json'), 'utf8');
+  expect(checkSnapshot(shipped)).toStrictEqual([]);
+
+  const plans = (JSON.parse(shipped) as { plans: ShippedPlan[] }).plans;
+  const plan = plans.find((entry) => entry.source.file === 'infra/plans/24-undercurrent-cockpit.md');
+  expect(plan?.service).toBe('undercurrent');
+  expect(plan?.steps.map((step) => step.alias)).toStrictEqual(
+    Array.from({ length: 11 }, (_unused, index) => `step-${String(index)}`),
+  );
+  expect(plan?.steps[0]?.title).toBe('Step 0: Research And Decisions, Done First');
+  for (const step of plan?.steps ?? []) {
+    expect(['done', 'now', 'blocked', 'next', 'later'], `${step.alias} has no state`).toContain(step.state);
+  }
+});
