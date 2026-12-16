@@ -2,12 +2,16 @@ import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { BoardView } from './BoardView';
 import { CardList } from './CardList';
-import { readCockpitSnapshot, readOnFlags, type CockpitReading } from './api';
+import { readAvailability, readCockpitSnapshot, readOnFlags, type CockpitReading } from './api';
 import { COCKPIT_SCREEN_FLAG, FLAGS_KEY } from './flags';
 import { Ribbon } from './Ribbon';
 import { createQueryClient } from './query-client';
 
 const COCKPIT_KEY = ['cockpit-snapshot'] as const;
+const AVAILABILITY_KEY = ['cockpit-availability'] as const;
+const AVAILABILITY_FLAG = 'undercurrent.cockpit-availability';
+const AVAILABILITY_EVERY_MS = 30_000;
+const PENDING_AVAILABILITY = { kind: 'pending' } as const;
 
 function useCockpit() {
   const { data: onFlags = [] } = useQuery({
@@ -15,12 +19,19 @@ function useCockpit() {
     queryFn: () => readOnFlags(globalThis.fetch),
   });
   const cockpitOn = onFlags.includes(COCKPIT_SCREEN_FLAG);
+  const availabilityOn = onFlags.includes(AVAILABILITY_FLAG);
   const { data: reading } = useQuery({
     queryKey: COCKPIT_KEY,
     queryFn: () => readCockpitSnapshot(globalThis.fetch),
     enabled: cockpitOn,
   });
-  return { cockpitOn, reading };
+  const { data: availability } = useQuery({
+    queryKey: AVAILABILITY_KEY,
+    queryFn: () => readAvailability(globalThis.fetch),
+    enabled: availabilityOn,
+    refetchInterval: AVAILABILITY_EVERY_MS,
+  });
+  return { cockpitOn, reading, availability: availabilityOn ? (availability ?? PENDING_AVAILABILITY) : null };
 }
 
 function Refusal({ reading }: { readonly reading: CockpitReading | null | undefined }) {
@@ -29,9 +40,9 @@ function Refusal({ reading }: { readonly reading: CockpitReading | null | undefi
 }
 
 function Page() {
-  const { cockpitOn, reading } = useCockpit();
+  const { cockpitOn, reading, availability } = useCockpit();
   if (cockpitOn && reading?.kind === 'shown') {
-    return <CardList snapshot={reading.snapshot} source={reading.source} now={new Date()} />;
+    return <CardList snapshot={reading.snapshot} source={reading.source} now={new Date()} availability={availability} />;
   }
   return (
     <>

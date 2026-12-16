@@ -2,9 +2,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, expect, test, vi } from 'vitest';
 import {
+  COCKPIT_AVAILABILITY_PATH,
   COCKPIT_FILE_PATH,
   COCKPIT_SNAPSHOT_PATH,
   fetchSnapshot,
+  readAvailability,
   needsSignIn,
   postTile,
   readCockpitSnapshot,
@@ -195,4 +197,81 @@ test('a status other than 404 from the cockpit snapshot route reads as no snapsh
 test('an unreachable cockpit snapshot route reads as no snapshot', async () => {
   const fetchFn = vi.fn<FetchFn>(() => Promise.reject(new TypeError('network down')));
   expect(await readCockpitSnapshot(fetchFn)).toBeNull();
+});
+
+const AVAILABILITY_ANSWER = {
+  state: 'up',
+  parts: [
+    { name: 'undercurrent-bff', availableReplicas: 1, specReplicas: 1 },
+    { name: 'undercurrent-frontend', availableReplicas: 1, specReplicas: 1 },
+  ],
+  checkedAt: '2026-12-16T09:00:00Z',
+};
+
+test('reading the availability returns the answer that the route gives', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(new Response(JSON.stringify(AVAILABILITY_ANSWER), { status: 200 })));
+  expect(await readAvailability(fetchFn)).toStrictEqual({ kind: 'answer', availability: AVAILABILITY_ANSWER });
+});
+
+test('reading the availability calls only /api/cockpit/availability', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(new Response(JSON.stringify(AVAILABILITY_ANSWER), { status: 200 })));
+  await readAvailability(fetchFn);
+  expect(requestedPaths(fetchFn)).toEqual([COCKPIT_AVAILABILITY_PATH]);
+  expect(COCKPIT_AVAILABILITY_PATH).toBe('/api/cockpit/availability');
+});
+
+test('a status other than ok from the availability route reads as silent', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(statusReply(502)));
+  expect(await readAvailability(fetchFn)).toStrictEqual({ kind: 'silent' });
+});
+
+test('an unreachable availability route reads as silent', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.reject(new TypeError('network down')));
+  expect(await readAvailability(fetchFn)).toStrictEqual({ kind: 'silent' });
+});
+
+test('a read that does not answer within 5 seconds reads as silent', async () => {
+  vi.useFakeTimers();
+  try {
+    const fetchFn = vi.fn<FetchFn>(() => new Promise<Response>(() => {}));
+    const reading = readAvailability(fetchFn);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(await reading).toStrictEqual({ kind: 'silent' });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('the availability read carries a signal, so that the browser can drop a read that hangs', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(new Response(JSON.stringify(AVAILABILITY_ANSWER), { status: 200 })));
+  await readAvailability(fetchFn);
+  expect(fetchFn.mock.calls[0]?.[1]?.signal).toBeInstanceOf(AbortSignal);
+});
+
+test('the availability read does not follow a redirect, so that a session that has ended is seen as such', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(new Response(JSON.stringify(AVAILABILITY_ANSWER), { status: 200 })));
+  await readAvailability(fetchFn);
+  expect(fetchFn.mock.calls[0]?.[1]?.redirect).toBe('manual');
+});
+
+test('a redirect to the sign-in page from the availability route reads as sign-in', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(redirectAnswer()));
+  expect(await readAvailability(fetchFn)).toStrictEqual({ kind: 'sign-in' });
+});
+
+test('an unauthorised answer from the availability route reads as sign-in', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(statusReply(401)));
+  expect(await readAvailability(fetchFn)).toStrictEqual({ kind: 'sign-in' });
+});
+
+test('an availability answer whose parts is not a list reads as silent', async () => {
+  const fetchFn = vi.fn<FetchFn>(() =>
+    Promise.resolve(new Response(JSON.stringify({ ...AVAILABILITY_ANSWER, parts: 'bff' }), { status: 200 })),
+  );
+  expect(await readAvailability(fetchFn)).toStrictEqual({ kind: 'silent' });
+});
+
+test('an availability answer with a state that is not known reads as silent', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(new Response(JSON.stringify({ ...AVAILABILITY_ANSWER, state: 'maybe' }), { status: 200 })));
+  expect(await readAvailability(fetchFn)).toStrictEqual({ kind: 'silent' });
 });
