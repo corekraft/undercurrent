@@ -50,6 +50,9 @@ dependencies {
 
 tasks.test {
     useJUnitPlatform()
+    testLogging {
+        events("passed", "skipped", "failed")
+    }
 }
 
 detekt {
@@ -60,6 +63,7 @@ tasks.named("check") { dependsOn("detektMain", "detektTest") }
 
 tasks.processResources {
     from("../migrations") { into("db/migration") }
+    from("..") { include("flags.yaml") }
 }
 
 tasks.register<JavaExec>("migrate") {
