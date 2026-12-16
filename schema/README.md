@@ -9,6 +9,8 @@
 - An unknown field is refused. The refusal names the field.
 - A nullable field is listed with `null` in its type. Every other field is required.
 - Each word field takes only the words the schema lists: `stage`, idea `state`, `cell`, uptime `state` and `reason`.
+- A snapshot carries `schemaVersion`, which is the integer 1, and `observedAt`, an ISO 8601 UTC time. It also carries the `plans` block and the `changes` block. A post that lacks one of the four is refused.
+- Each plan step carries the fields `alias`, `title`, `state`, `blockedCause`, `replaces`, `subjectKey` and `lastChange`. Each change carries `subjectKey`, `kind`, `before`, `after` and `observedAt`, and nothing else.
 
 ## Files
 

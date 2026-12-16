@@ -5,12 +5,22 @@
   "x-maxFileBytes": 65536,
   "type": "object",
   "additionalProperties": false,
-  "required": ["generatedAt", "services"],
+  "required": ["schemaVersion", "observedAt", "generatedAt", "services", "plans", "changes"],
   "properties": {
+    "schemaVersion": { "type": "integer", "enum": [1] },
+    "observedAt": { "$ref": "#/$defs/utcDateTime" },
     "generatedAt": { "$ref": "#/$defs/dateTime" },
     "services": {
       "type": "array",
       "items": { "$ref": "#/$defs/service" }
+    },
+    "plans": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/plan" }
+    },
+    "changes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/change" }
     }
   },
   "$defs": {
@@ -51,6 +61,67 @@
     "envName": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]{0,39}$"
+    },
+    "utcDateTime": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 80,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["service", "purpose", "source", "steps"],
+      "properties": {
+        "service": { "$ref": "#/$defs/text" },
+        "purpose": { "$ref": "#/$defs/text" },
+        "source": { "$ref": "#/$defs/planSource" },
+        "steps": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/planStep" }
+        }
+      }
+    },
+    "planSource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "version"],
+      "properties": {
+        "file": { "$ref": "#/$defs/text" },
+        "version": { "$ref": "#/$defs/text" }
+      }
+    },
+    "planStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["alias", "title", "state", "blockedCause", "replaces", "subjectKey", "lastChange"],
+      "properties": {
+        "alias": { "$ref": "#/$defs/text" },
+        "title": { "$ref": "#/$defs/text" },
+        "state": {
+          "type": "string",
+          "enum": ["done", "now", "blocked", "next", "later"]
+        },
+        "blockedCause": { "$ref": "#/$defs/nullableText" },
+        "replaces": { "$ref": "#/$defs/nullableAliasList" },
+        "subjectKey": { "$ref": "#/$defs/text" },
+        "lastChange": { "$ref": "#/$defs/nullableUtcDateTime" }
+      }
+    },
+    "change": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subjectKey", "kind", "before", "after", "observedAt"],
+      "properties": {
+        "subjectKey": { "$ref": "#/$defs/text" },
+        "kind": {
+          "type": "string",
+          "enum": ["created", "changed", "stateChanged", "dropped", "replaced"]
+        },
+        "before": { "$ref": "#/$defs/nullableText" },
+        "after": { "$ref": "#/$defs/nullableText" },
+        "observedAt": { "$ref": "#/$defs/utcDateTime" }
+      }
     },
     "service": {
       "type": "object",
