@@ -68,6 +68,11 @@
       "maxLength": 80,
       "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
     },
+    "nullableTicketUrl": {
+      "type": ["string", "null"],
+      "maxLength": 80,
+      "pattern": "^https://github\\.com/[^\\s]+/(issues|pull)/[0-9]+$"
+    },
     "plan": {
       "type": "object",
       "additionalProperties": false,
@@ -94,7 +99,7 @@
     "planStep": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["alias", "title", "state", "blockedCause", "replaces", "subjectKey", "lastChange"],
+      "required": ["alias", "title", "state", "blockedCause", "replaces", "subjectKey", "lastChange", "link", "proofLink"],
       "properties": {
         "alias": { "$ref": "#/$defs/text" },
         "title": { "$ref": "#/$defs/text" },
@@ -105,7 +110,9 @@
         "blockedCause": { "$ref": "#/$defs/nullableText" },
         "replaces": { "$ref": "#/$defs/nullableAliasList" },
         "subjectKey": { "$ref": "#/$defs/text" },
-        "lastChange": { "$ref": "#/$defs/nullableUtcDateTime" }
+        "lastChange": { "$ref": "#/$defs/nullableUtcDateTime" },
+        "link": { "$ref": "#/$defs/nullableTicketUrl" },
+        "proofLink": { "$ref": "#/$defs/nullableTicketUrl" }
       }
     },
     "change": {
