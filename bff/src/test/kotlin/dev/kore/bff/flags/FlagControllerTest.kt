@@ -27,7 +27,7 @@ class FlagControllerTest :
             it(
                 "answers each flag that flags.yaml declares, with its state, in the order declared"
             ) {
-                val mvc = mockMvcFor(listOf(COCKPIT, SEARCH), """{"flags":{"$COCKPIT":true}}""")
+                val mvc = mockMvcFor(listOf(COCKPIT, SEARCH), """{"$COCKPIT":true}""")
 
                 mvc.flagsBody() shouldBe """{"$COCKPIT":true,"$SEARCH":false}"""
             }
@@ -35,7 +35,7 @@ class FlagControllerTest :
             it(
                 "reads a flag off when the state file leaves it out and on when the state file turns it on"
             ) {
-                val mvc = mockMvcFor(listOf(COCKPIT, SEARCH), """{"flags":{"$SEARCH":true}}""")
+                val mvc = mockMvcFor(listOf(COCKPIT, SEARCH), """{"$SEARCH":true}""")
 
                 mvc.flagsBody() shouldBe """{"$COCKPIT":false,"$SEARCH":true}"""
             }
@@ -44,7 +44,7 @@ class FlagControllerTest :
                 val mvc =
                     mockMvcFor(
                         listOf(COCKPIT),
-                        """{"flags":{"$COCKPIT":true},"owner":"someone","token":"not-for-the-browser"}""",
+                        """{"$COCKPIT":true,"owner":"someone","token":"not-for-the-browser"}""",
                     )
 
                 mvc.flagsBody() shouldBe """{"$COCKPIT":true}"""
