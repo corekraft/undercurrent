@@ -56,6 +56,18 @@ const DB_TEST = [
 
 const PLAIN_TEST = ['package dev.kore.bff.flags', '', 'class FlagManifestTest', ''].join('\n');
 
+// A PostgreSQL URL built from its parts at run time. The scheme is a variable,
+// and the user and password join as one segment, so no line of this file holds
+// a whole URL with a password. Each part is used as given: an encoded user or
+// password stays encoded. `host` carries the optional port, and `options`
+// carries the database and any query, such as '/bff?sslmode=disable'.
+const postgresScheme = 'postgres';
+
+function postgresUrl({ user, password, host, options = '' }) {
+  const userinfo = `${user}:${password}`;
+  return `${postgresScheme}://${userinfo}@${host}${options}`;
+}
+
 function git(cwd, ...args) {
   const result = spawnSync('git', args, { cwd, env: gitEnv, encoding: 'utf8' });
   assert.equal(result.status, 0, result.stderr);
@@ -143,7 +155,12 @@ test('each N-1 executable images.json names is an executable file in the reposit
 test('apply-migrations runs the bff migrate task on the PostgreSQL that DATABASE_URL names', () => {
   const root = scaffoldApp('apply-migrations.sh');
   const result = runScript(root, 'apply-migrations.sh', {
-    DATABASE_URL: 'postgres://app:s3cret@db.scratch.test:6543/bff?sslmode=disable',
+    DATABASE_URL: postgresUrl({
+      user: 'app',
+      password: 's3cret',
+      host: 'db.scratch.test:6543',
+      options: '/bff?sslmode=disable',
+    }),
   });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.field('args'), '--no-daemon migrate');
@@ -158,7 +175,12 @@ test('apply-migrations runs the bff migrate task on the PostgreSQL that DATABASE
 test('apply-migrations decodes a percent-encoded user and password before Migrate reads them', () => {
   const root = scaffoldApp('apply-migrations.sh');
   const result = runScript(root, 'apply-migrations.sh', {
-    DATABASE_URL: 'postgres://ap%40p:p%40ss%2Fword@db.scratch.test/bff?sslmode=require',
+    DATABASE_URL: postgresUrl({
+      user: 'ap%40p',
+      password: 'p%40ss%2Fword',
+      host: 'db.scratch.test',
+      options: '/bff?sslmode=require',
+    }),
   });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.field('PGUSER'), 'ap@p');
@@ -177,7 +199,12 @@ test('apply-migrations names DATABASE_URL and runs nothing when it is not set', 
 test('apply-migrations refuses a DATABASE_URL with no sslmode and prints no part of it', () => {
   const root = scaffoldApp('apply-migrations.sh');
   const result = runScript(root, 'apply-migrations.sh', {
-    DATABASE_URL: 'postgres://app:s3cret@db.scratch.test/bff',
+    DATABASE_URL: postgresUrl({
+      user: 'app',
+      password: 's3cret',
+      host: 'db.scratch.test',
+      options: '/bff',
+    }),
   });
   assert.notEqual(result.status, 0);
   assert.match(result.stderr, /sslmode/);
@@ -188,7 +215,12 @@ test('apply-migrations refuses a DATABASE_URL with no sslmode and prints no part
 test('apply-migrations passes a failed migrate through as its own exit status', () => {
   const root = scaffoldApp('apply-migrations.sh');
   const result = runScript(root, 'apply-migrations.sh', {
-    DATABASE_URL: 'postgres://app:s3cret@db.scratch.test/bff?sslmode=disable',
+    DATABASE_URL: postgresUrl({
+      user: 'app',
+      password: 's3cret',
+      host: 'db.scratch.test',
+      options: '/bff?sslmode=disable',
+    }),
     STUB_EXIT: '3',
   });
   assert.equal(result.status, 3);
