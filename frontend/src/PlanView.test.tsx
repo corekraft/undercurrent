@@ -105,6 +105,5 @@ test('a step with no proof link shows no proof yet on its click', () => {
 
 test('the plan view shows no count of tickets', () => {
   const container = renderPlan(EVERY_STATE);
-  expect(container.textContent).not.toMatch(/\d+\s+tickets?/i);
   expect(container.textContent).not.toMatch(/ticket/i);
 });

@@ -38,7 +38,9 @@ export function PlanView({ plan }: { readonly plan: Plan }) {
               className="plan-step"
               data-state={step.state}
               aria-pressed={openIndex === index}
-              onClick={() => setOpenIndex(openIndex === index ? null : index)}
+              onClick={() => {
+                setOpenIndex(openIndex === index ? null : index);
+              }}
             >
               <span className="plan-step-title">{step.title}</span> <span className="plan-step-state">{step.state}</span>
               {step.blockedCause === null ? null : <span className="plan-step-cause"> {step.blockedCause}</span>}
