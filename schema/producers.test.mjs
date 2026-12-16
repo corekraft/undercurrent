@@ -19,12 +19,14 @@ const sourceFile = /\.(kt|kts|ts|tsx|js|jsx|mjs|java)$/;
 // `generatedAt: string` does not count.
 const buildsSnapshotBody = /["']?\b(schemaVersion|generatedAt|observedAt)\b["']?\s*(:(?!\s*(string|number|boolean)\b)|=(?!=))/;
 
-// Test files that build a snapshot body in memory to feed a reader. Each one
-// names a file that never posts the body. The second test below keeps the list
-// honest.
+// Files that hold a snapshot body in memory and never post it: test files that
+// feed a reader, and the checker that reads the layout. Each one names a file
+// that never posts the body. The second test below keeps the list honest.
 const readerFixtures = new Set([
   'frontend/src/verdict.test.ts',
   'frontend/src/CardList.test.tsx',
+  'frontend/src/snapshot-check.test.ts',
+  'frontend/src/snapshot-check.ts',
 ]);
 
 function walk(directory, found) {

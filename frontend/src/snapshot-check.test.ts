@@ -1,0 +1,103 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test, vi } from 'vitest';
+import { checkSnapshot, type Refusal } from './snapshot-check';
+
+const FIXTURES = join(import.meta.dirname, '..', '..', 'schema', 'fixtures');
+const REJECTED = ['ghp_', 'github_pat_', '-----BEGIN', '/home/', '/Users/', '~/'];
+
+function fixture(name: string): string {
+  return readFileSync(join(FIXTURES, name), 'utf8');
+}
+
+function changed(mutate: (snapshot: Record<string, unknown>) => void): string {
+  const snapshot = JSON.parse(fixture('plan-undercurrent.json')) as Record<string, unknown>;
+  mutate(snapshot);
+  return JSON.stringify(snapshot);
+}
+
+function firstStep(snapshot: Record<string, unknown>): Record<string, unknown> {
+  return (snapshot.plans as { steps: Record<string, unknown>[] }[])[0].steps[0];
+}
+
+function refusalsAt(refusals: Refusal[], path: string): Refusal[] {
+  return refusals.filter((refusal) => refusal.path === path);
+}
+
+test('accepts every fixture of schema/fixtures, and refuses each file named refused-', () => {
+  const names = readdirSync(FIXTURES).filter((file) => file.endsWith('.json'));
+  for (const name of names.sort((left, right) => left.localeCompare(right))) {
+    const refusals = checkSnapshot(fixture(name));
+    if (name.startsWith('refused-')) {
+      expect(refusals.length, `${name} was accepted`).toBeGreaterThan(0);
+    } else {
+      expect(refusals, `${name} was refused`).toStrictEqual([]);
+    }
+  }
+});
+
+test('refuses an unknown field and names it', () => {
+  const refusals = checkSnapshot(fixture('refused-unknown-field.json'));
+  const named = refusals.filter((refusal) => refusal.path.endsWith('.colour'));
+  expect(named).toHaveLength(1);
+  expect(named[0]?.message).toContain('unknown field');
+});
+
+test('counts the 64 KiB cap in UTF-8 bytes, with no Buffer in scope', () => {
+  vi.stubGlobal('Buffer', undefined);
+  try {
+    expect(checkSnapshot('é'.repeat(40_000))[0]?.message).toContain('over the 65536-byte cap');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+test('refuses a text of 81 characters and accepts one of 80', () => {
+  const titled = (length: number) =>
+    changed((snapshot) => {
+      firstStep(snapshot).title = 'x'.repeat(length);
+    });
+  expect(refusalsAt(checkSnapshot(titled(80)), '$.plans[0].steps[0].title')).toStrictEqual([]);
+  expect(refusalsAt(checkSnapshot(titled(81)), '$.plans[0].steps[0].title')).toHaveLength(1);
+});
+
+test('refuses a step state outside done, now, blocked, next and later', () => {
+  const refusals = checkSnapshot(changed((snapshot) => {
+    firstStep(snapshot).state = 'shipped';
+  }));
+  expect(refusalsAt(refusals, '$.plans[0].steps[0].state')).toHaveLength(1);
+});
+
+test('refuses a step that omits a field of the layout, and names the field', () => {
+  const refusals = checkSnapshot(changed((snapshot) => {
+    delete firstStep(snapshot).proofLink;
+  }));
+  expect(refusals.some((refusal) => refusal.message.includes('proofLink is required'))).toBe(true);
+});
+
+test('refuses a date that the calendar does not have, and a time with an offset', () => {
+  const feb30 = checkSnapshot(changed((snapshot) => {
+    snapshot.observedAt = '2026-02-30T00:00:00Z';
+  }));
+  const offset = checkSnapshot(changed((snapshot) => {
+    snapshot.observedAt = '2026-12-16T08:55:00+01:00';
+  }));
+  expect(refusalsAt(feb30, '$.observedAt')).toHaveLength(1);
+  expect(refusalsAt(offset, '$.observedAt')).toHaveLength(1);
+});
+
+test('refuses a link that is not a GitHub issue or pull URL', () => {
+  const refusals = checkSnapshot(changed((snapshot) => {
+    firstStep(snapshot).link = 'https://example.com/issues/1';
+  }));
+  expect(refusalsAt(refusals, '$.plans[0].steps[0].link')).toHaveLength(1);
+});
+
+test.each(REJECTED)('refuses a snapshot whose plan step holds %s, and names the step title', (rejected) => {
+  const refusals = checkSnapshot(changed((snapshot) => {
+    firstStep(snapshot).title = `Read ${rejected} now`;
+  }));
+  expect(refusals.map((refusal) => refusal.message)).toStrictEqual([
+    '$.plans[0].steps[0].title holds a token or a private path, which the screen refuses. Remove it.',
+  ]);
+});
