@@ -14,7 +14,7 @@
         "id-token": "write",
         "packages": "write"
       },
-      "uses": "corekraft/kore/.github/workflows/app-images.yml@230ed42ce8b417f70d8d05d2c4c294bf8e070ffd"
+      "uses": "corekraft/kore/.github/workflows/app-images.yml@72647a9e49adff742e94cb42217c07dc15ec9cf8"
     }
   }
 }
