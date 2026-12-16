@@ -91,7 +91,7 @@ test('flags.yaml names the undercurrent service and declares the cockpit screen,
   assert.equal(manifest.service, 'undercurrent');
   assert.deepEqual(
     manifest.flags.map((flag) => flag.name),
-    ['undercurrent.cockpit-screen', 'undercurrent.cockpit-ingest', 'undercurrent.cockpit-availability', 'undercurrent.cockpit-records'],
+    ['undercurrent.cockpit-screen', 'undercurrent.cockpit-ingest', 'undercurrent.cockpit-availability', 'undercurrent.cockpit-records', 'undercurrent.cockpit-snapshot'],
   );
   for (const flag of manifest.flags) {
     assert.deepEqual(Object.keys(flag).sort(), ['default', 'expiry', 'name', 'owner', 'rollout', 'safetyPattern']);
