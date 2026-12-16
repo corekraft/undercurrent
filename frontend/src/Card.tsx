@@ -1,9 +1,12 @@
 import type { Feature, Idea, Plan, Service, ServiceKind, SnapshotSource, StripDay, Uptime } from './verdict';
-import { isFieldStale } from './verdict';
+import { freshnessOf, type FieldKind, type Freshness } from './freshness';
 import { Age } from './Age';
+import { Stamp } from './Stamp';
 import { PlanView } from './PlanView';
 
 const ENVIRONMENT_PREFIX = 'kore-';
+
+const NOTHING_REPORTED = 'no data';
 
 const KIND_WORD: Record<ServiceKind, string> = {
   outage: 'down',
@@ -42,9 +45,15 @@ function stripLabel(strip: StripDay[]): string {
   return `${days}: ${String(downDays)} ${downDays === 1 ? 'day' : 'days'} with downtime`;
 }
 
-function UptimeRow({ environment, reading, now }: { readonly environment: string; readonly reading: Uptime; readonly now: Date }) {
+function rowFreshness(kind: FieldKind, asOf: string | null | undefined, now: Date, pageGrey: boolean): { freshness: Freshness; fresh: string } {
+  const freshness = freshnessOf(kind, asOf, now);
+  return { freshness, fresh: String(!pageGrey && freshness === 'fresh') };
+}
+
+function UptimeRow({ environment, reading, now, pageGrey }: { readonly environment: string; readonly reading: Uptime; readonly now: Date; readonly pageGrey: boolean }) {
+  const { freshness, fresh } = rowFreshness('uptime', reading.asOf, now, pageGrey);
   return (
-    <li data-fresh={String(!isFieldStale(reading.asOf, 'uptime', now))}>
+    <li data-fresh={fresh}>
       <Environment name={environment} />
       <span className="chip" data-state={reading.state}>
         {reading.state}
@@ -58,14 +67,15 @@ function UptimeRow({ environment, reading, now }: { readonly environment: string
         <span className="chip meta">{`worst ${reading.worstDay.date.slice(5)}: ${String(reading.worstDay.downMinutes)} min`}</span>
       )}
       {reading.deploys === null ? null : <span className="chip meta">{`${String(reading.deploys.count)} deploys`}</span>}
-      <Age asOf={reading.asOf} now={now} />
+      <Stamp asOf={reading.asOf} freshness={freshness} now={now} />
     </li>
   );
 }
 
-function FeatureRow({ feature, environments, now }: { readonly feature: Feature; readonly environments: string[]; readonly now: Date }) {
+function FeatureRow({ feature, environments, now, pageGrey }: { readonly feature: Feature; readonly environments: string[]; readonly now: Date; readonly pageGrey: boolean }) {
+  const { freshness, fresh } = rowFreshness('activation', feature.asOf, now, pageGrey);
   return (
-    <li data-fresh={String(!isFieldStale(feature.asOf, 'features', now))}>
+    <li data-fresh={fresh}>
       <span className="feature-name">{feature.name}</span>
       <span className="cells">
         {environments.map((environment) => {
@@ -77,18 +87,21 @@ function FeatureRow({ feature, environments, now }: { readonly feature: Feature;
           );
         })}
       </span>
-      <Age asOf={feature.asOf} now={now} />
+      <Stamp asOf={feature.asOf} freshness={freshness} now={now} />
     </li>
   );
 }
 
-function IdeaRow({ idea, now }: { readonly idea: Idea; readonly now: Date }) {
+function IdeaRow({ idea, now, pageGrey }: { readonly idea: Idea; readonly now: Date; readonly pageGrey: boolean }) {
+  const { freshness, fresh } = rowFreshness('idea', idea.asOf, now, pageGrey);
   return (
-    <li data-fresh={String(!isFieldStale(idea.asOf, 'ideas', now))}>
+    <li data-fresh={fresh}>
       <span className="idea-title">{idea.title}</span>
-      <span className="chip" data-stage={idea.stage}>
-        {idea.stage}
-      </span>
+      {idea.stage === idea.state ? null : (
+        <span className="chip" data-stage={idea.stage}>
+          {idea.stage}
+        </span>
+      )}
       <span className="chip" data-idea-state={idea.state}>
         {idea.state}
       </span>
@@ -100,7 +113,7 @@ function IdeaRow({ idea, now }: { readonly idea: Idea; readonly now: Date }) {
           money ask
         </span>
       ) : null}
-      <Age asOf={idea.asOf} now={now} />
+      <Stamp asOf={idea.asOf} freshness={freshness} now={now} />
     </li>
   );
 }
@@ -119,6 +132,7 @@ export function Card({
   asOf,
   now,
   kind,
+  pageGrey,
 }: {
   readonly service: Service;
   readonly plan?: Plan;
@@ -126,6 +140,7 @@ export function Card({
   readonly asOf: string;
   readonly now: Date;
   readonly kind: ServiceKind;
+  readonly pageGrey: boolean;
 }) {
   const readings = Object.entries(service.uptime).flatMap(([environment, reading]) =>
     reading === undefined ? [] : [{ environment, reading }],
@@ -140,21 +155,22 @@ export function Card({
     ...(readings.length === 0 ? ['uptime'] : []),
   ];
   const hasReadouts = readings.length + service.features.length + service.ideas.length > 0;
+  const stateWord = kind === 'stale' && !hasReadouts ? NOTHING_REPORTED : KIND_WORD[kind];
   return (
-    <article className="cockpit-card" data-service={service.name} data-kind={kind}>
+    <article className="cockpit-card" data-service={service.name} data-kind={kind} data-grey={String(pageGrey)}>
       <header className="card-head">
         <h2>
           <span className="led" aria-hidden="true" />
           {service.name}
         </h2>
-        <span className="card-state">{KIND_WORD[kind]}</span>
+        <span className="card-state">{stateWord}</span>
         <p className="snapshot-stamp">
           <span className="source">{source}</span>
           <Age asOf={asOf} now={now} />
         </p>
       </header>
       <div className="plan-slot" data-slot="plan">
-        {plan === undefined ? null : <PlanView plan={plan} fresh={!isFieldStale(asOf, 'plan', now)} />}
+        {plan === undefined ? null : <PlanView plan={plan} fresh={!pageGrey} />}
       </div>
       {hasReadouts ? (
         <div className="readouts">
@@ -163,7 +179,7 @@ export function Card({
               <h3>Uptime</h3>
               <ul className="uptime">
                 {readings.map(({ environment, reading }) => (
-                  <UptimeRow key={environment} environment={environment} reading={reading} now={now} />
+                  <UptimeRow key={environment} environment={environment} reading={reading} now={now} pageGrey={pageGrey} />
                 ))}
               </ul>
             </section>
@@ -173,7 +189,7 @@ export function Card({
               <h3>Activation</h3>
               <ul className="features">
                 {service.features.map((feature, index) => (
-                  <FeatureRow key={index} feature={feature} environments={environments} now={now} />
+                  <FeatureRow key={index} feature={feature} environments={environments} now={now} pageGrey={pageGrey} />
                 ))}
               </ul>
             </section>
@@ -183,7 +199,7 @@ export function Card({
               <h3>Ideas</h3>
               <ol className="ideas">
                 {service.ideas.map((idea, index) => (
-                  <IdeaRow key={index} idea={idea} now={now} />
+                  <IdeaRow key={index} idea={idea} now={now} pageGrey={pageGrey} />
                 ))}
               </ol>
             </section>

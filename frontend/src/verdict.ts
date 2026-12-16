@@ -154,10 +154,6 @@ export function serviceKind(service: Service, snapshot: Snapshot, now: Date): Se
   return RANK[rank] ?? 'ok';
 }
 
-export function isFieldStale(asOf: string, field: keyof typeof PROMISED_AGE_MINUTES, now: Date): boolean {
-  return isStale(asOf, PROMISED_AGE_MINUTES[field], now);
-}
-
 function serviceRank(service: Service, snapshot: Snapshot, now: Date): number {
   const ranks = serviceItems(service, snapshot, now).map((item) => RANK.indexOf(item.kind));
   return ranks.length === 0 ? RANK.length : Math.min(...ranks);

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { isFieldStale, rankServices, readVerdict, serviceKind, type Feature, type Idea, type Plan, type PlanStep, type Service, type Snapshot, type Uptime } from './verdict';
+import { rankServices, readVerdict, serviceKind, type Feature, type Idea, type Plan, type PlanStep, type Service, type Snapshot, type Uptime } from './verdict';
 
 const NOW = new Date('2026-12-16T09:00:00Z');
 const FRESH_IDEA = '2026-12-16T08:55:00Z';
@@ -372,13 +372,4 @@ test('serviceKind names the worst thing a service shows, and ok for a service wi
 test('serviceKind puts the outage before a blocked idea in the same service', () => {
   const both = service({ ideas: [idea({ blocked: { cause: 'no route', sinceHours: 2 } })], uptime: { 'kore-prod': uptime({ state: 'down' }) } });
   expect(serviceKind(both, snapshot(both), NOW)).toBe('outage');
-});
-
-test('isFieldStale is true past twice the promised age of its field and false up to it', () => {
-  expect(isFieldStale('2026-12-16T08:53:59Z', 'uptime', NOW)).toBe(true);
-  expect(isFieldStale('2026-12-16T08:54:00Z', 'uptime', NOW)).toBe(false);
-  expect(isFieldStale('2026-12-16T08:54:00Z', 'ideas', NOW)).toBe(false);
-  expect(isFieldStale('2026-12-16T08:30:00Z', 'ideas', NOW)).toBe(false);
-  expect(isFieldStale('2026-12-16T08:29:59Z', 'ideas', NOW)).toBe(true);
-  expect(isFieldStale('not a time', 'plan', NOW)).toBe(true);
 });

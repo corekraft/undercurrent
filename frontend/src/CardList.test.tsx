@@ -73,6 +73,20 @@ test('the list marks its section as the cockpit screen, so the page styles it an
   expect(renderList(ALL_WELL).querySelector('section.cockpit')?.classList.contains('cockpit-screen')).toBe(true);
 });
 
+test('an old snapshot turns the page grey, and each card says so', () => {
+  const container = renderList({ ...ALL_WELL, observedAt: '2026-12-16T08:29:00Z' });
+  const cards = [...container.querySelectorAll<HTMLElement>('article.cockpit-card')];
+  expect(cards.length).toBeGreaterThan(0);
+  for (const card of cards) expect(card.dataset.grey).toBe('true');
+});
+
+test('a snapshot observed within thirty minutes leaves each card in colour', () => {
+  const container = renderList({ ...ALL_WELL, observedAt: '2026-12-16T08:30:00Z' });
+  const cards = [...container.querySelectorAll<HTMLElement>('article.cockpit-card')];
+  expect(cards.length).toBeGreaterThan(0);
+  for (const card of cards) expect(card.dataset.grey).toBe('false');
+});
+
 test('the list says stale in its header only when it is grey', () => {
   const snapshot = { ...ALL_WELL, observedAt: '2026-12-16T08:55:00Z' };
   expect(renderList(snapshot, minutesAfter(snapshot.observedAt, 31)).querySelector('.cockpit-stale')?.textContent).toBe('stale');

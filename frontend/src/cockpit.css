@@ -135,6 +135,22 @@ body:has(.cockpit-screen) .cell {
   white-space: nowrap;
 }
 
+.cockpit-screen .age.missing {
+  border-bottom: 0;
+  cursor: default;
+  font-style: italic;
+}
+
+.cockpit-screen .stale-word {
+  padding: 0 0.4rem;
+  border: 1px solid var(--muted);
+  border-radius: 0.25rem;
+  color: var(--muted);
+  font: 700 0.65rem var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
 .cockpit-screen .exact {
   position: absolute;
   width: 1px;

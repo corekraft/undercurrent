@@ -7,7 +7,7 @@ import { ALL_WELL, PROD_DOWN } from './fixture-snapshots';
 const MAX_TEXT_CHARACTERS = 80;
 const OBSERVED_AT = '2026-12-16T08:58:30Z';
 const NOW = new Date('2026-12-16T09:00:00Z');
-const LATER = new Date('2026-12-16T09:40:00Z');
+const ABSENT_STAMP = null as unknown as string;
 
 afterEach(() => {
   cleanup();
@@ -22,10 +22,10 @@ function renderCard(
   service: Service,
   plan?: Plan,
   source: SnapshotSource = 'file',
-  now: Date = NOW,
   kind: ServiceKind = 'ok',
+  pageGrey = false,
 ): HTMLElement {
-  render(<Card service={service} plan={plan} source={source} asOf={OBSERVED_AT} now={now} kind={kind} />);
+  render(<Card service={service} plan={plan} source={source} asOf={OBSERVED_AT} now={NOW} kind={kind} pageGrey={pageGrey} />);
   return must(document.querySelector<HTMLElement>('article.cockpit-card'), 'article');
 }
 
@@ -68,7 +68,7 @@ test('a card shows the age of its snapshot, and keeps the exact observedAt time 
 });
 
 test('a card names the state of its service in a word and in its data-kind', () => {
-  const card = renderCard(prodDownService(), undefined, 'file', NOW, 'outage');
+  const card = renderCard(prodDownService(), undefined, 'file', 'outage');
   expect(card.dataset.kind).toBe('outage');
   expect(card.querySelector('.card-state')?.textContent).toBe('down');
   cleanup();
@@ -93,11 +93,11 @@ test('a card with a plan puts the plan view in its plan slot, above the readouts
   expect(slot.compareDocumentPosition(firstIdea) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
-test('a card gives its plan the freshness of the snapshot', () => {
+test('a card gives its plan the greyness of the page', () => {
   const plan = must(ALL_WELL.plans[0], 'plan in the all-well fixture');
   expect(renderCard(allWellService(), plan).querySelector('section.plan')?.getAttribute('data-fresh')).toBe('true');
   cleanup();
-  expect(renderCard(allWellService(), plan, 'file', LATER).querySelector('section.plan')?.getAttribute('data-fresh')).toBe('false');
+  expect(renderCard(allWellService(), plan, 'file', 'ok', true).querySelector('section.plan')?.getAttribute('data-fresh')).toBe('false');
 });
 
 test('a card shows one idea row for each idea, with its age and its stage and state as chips', () => {
@@ -178,17 +178,83 @@ test('an uptime reading shows its worst day and its deploys as chips, when it ha
   expect([...row.querySelectorAll('.meta')].map((chip) => chip.textContent)).toStrictEqual(['worst 12-10: 3 min', '2 deploys']);
 });
 
-test('a fresh reading keeps its colour and a reading past twice its promise loses it', () => {
-  expect(uptimeRow(renderCard(allWellService()), 'kore-prod').dataset.fresh).toBe('true');
-  cleanup();
-  expect(uptimeRow(renderCard(allWellService(), undefined, 'file', LATER), 'kore-prod').dataset.fresh).toBe('false');
+type StampedField = 'idea' | 'activation' | 'uptime';
+
+const ROW_SELECTOR: Record<StampedField, string> = {
+  idea: '.ideas li',
+  activation: '.features li',
+  uptime: '.uptime li',
+};
+
+function minutesBefore(minutes: number): string {
+  return new Date(NOW.getTime() - minutes * 60_000).toISOString();
+}
+
+function serviceWithStamp(field: StampedField, asOf: string): Service {
+  const service = allWellService();
+  if (field === 'idea') return { ...service, ideas: service.ideas.map((idea) => ({ ...idea, asOf })) };
+  if (field === 'activation') return { ...service, features: service.features.map((feature) => ({ ...feature, asOf })) };
+  return {
+    ...service,
+    uptime: Object.fromEntries(
+      Object.entries(service.uptime).map(([environment, reading]) => [environment, reading === undefined ? undefined : { ...reading, asOf }]),
+    ),
+  };
+}
+
+function firstRowOf(card: HTMLElement, field: StampedField): HTMLElement {
+  return must(card.querySelector<HTMLElement>(ROW_SELECTOR[field]), `${field} row`);
+}
+
+test.each<[StampedField, number]>([
+  ['idea', 61],
+  ['activation', 61],
+  ['uptime', 13],
+])('a stale %s field loses its colour and reads stale, in a word', (field, minutesOld) => {
+  const row = firstRowOf(renderCard(serviceWithStamp(field, minutesBefore(minutesOld))), field);
+  expect(row.dataset.fresh).toBe('false');
+  expect(row.querySelector('.stale-word')?.textContent).toBe('stale');
 });
 
-test('an idea and a feature lose their colour when they are past twice their promise', () => {
-  const stale = renderCard(allWellService(), undefined, 'file', LATER);
-  const rows = [...stale.querySelectorAll<HTMLElement>('.ideas li, .features li')];
-  expect(rows).toHaveLength(4);
-  expect(rows.map((row) => row.dataset.fresh)).toStrictEqual(['false', 'false', 'false', 'false']);
+test.each<StampedField>(['idea', 'activation', 'uptime'])('a fresh %s field keeps its colour and does not read stale', (field) => {
+  const row = firstRowOf(renderCard(allWellService()), field);
+  expect(row.dataset.fresh).toBe('true');
+  expect(row.querySelector('.stale-word')).toBeNull();
+});
+
+test.each<StampedField>(['idea', 'activation', 'uptime'])('a missing %s field loses its colour and reads no data, with no age', (field) => {
+  const row = firstRowOf(renderCard(serviceWithStamp(field, ABSENT_STAMP)), field);
+  expect(row.dataset.fresh).toBe('false');
+  expect(row.querySelector('.missing')?.textContent).toBe('no data');
+  expect(row.querySelector('time')).toBeNull();
+});
+
+test('a card on a grey page turns grey, and every field of it loses its colour', () => {
+  const card = renderCard(allWellService(), undefined, 'file', 'ok', true);
+  expect(card.dataset.grey).toBe('true');
+  const rows = [...card.querySelectorAll<HTMLElement>('.ideas li, .features li, .uptime li')];
+  expect(rows).toHaveLength(6);
+  expect(rows.every((row) => row.dataset.fresh === 'false')).toBe(true);
+});
+
+test('a card on a page in colour keeps its colour', () => {
+  const card = renderCard(allWellService());
+  expect(card.dataset.grey).toBe('false');
+});
+
+test('a service with nothing reported says no data, and a service with stale data says stale data', () => {
+  expect(renderCard(emptyService(), undefined, 'file', 'stale').querySelector('.card-state')?.textContent).toBe('no data');
+  cleanup();
+  expect(renderCard(allWellService(), undefined, 'file', 'stale').querySelector('.card-state')?.textContent).toBe('stale data');
+});
+
+test('an idea whose stage and state are the same word shows that word once', () => {
+  const source = allWellService();
+  const idea = must(source.ideas[1], 'building idea');
+  const card = renderCard({ ...source, ideas: [idea] });
+  const chips = [...card.querySelectorAll('.ideas li .chip')].map((chip) => chip.textContent);
+  expect(chips).toStrictEqual(['building']);
+  expect(card.querySelector('.ideas li .chip')?.getAttribute('data-idea-state')).toBe('building');
 });
 
 test('a card with no ideas, features or uptime shows one quiet line and no empty heading', () => {
