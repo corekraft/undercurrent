@@ -1,7 +1,11 @@
 import type { Snapshot, Tile } from './board-state';
+import { checkSnapshot } from './snapshot-check';
+import type { Snapshot as CockpitSnapshot, SnapshotSource } from './verdict';
 
 export const TILES_PATH = '/api/tiles';
 export const FLAGS_PATH = '/api/flags';
+export const COCKPIT_SNAPSHOT_PATH = '/api/cockpit/snapshot';
+export const COCKPIT_FILE_PATH = '/cockpit-snapshot.json';
 export const WHOAMI_PATH = '/api/whoami';
 export const SIGN_IN_ADDRESS = '/oauth2/authorization/golden-path';
 export const SIGN_IN_TRIED_KEY = 'undercurrent.sign-in-tried';
@@ -44,6 +48,31 @@ export async function fetchSnapshot(fetchFn: FetchFn): Promise<Snapshot> {
 
 export function snapshotLoader(fetchFn: FetchFn): () => Promise<Snapshot> {
   return () => fetchSnapshot(fetchFn);
+}
+
+export type CockpitReading =
+  | { kind: 'shown'; snapshot: CockpitSnapshot; source: SnapshotSource }
+  | { kind: 'refused'; message: string };
+
+function readingOf(text: string, source: SnapshotSource): CockpitReading {
+  const refusals = checkSnapshot(text);
+  if (refusals.length > 0) return { kind: 'refused', message: refusals[0].message };
+  return { kind: 'shown', snapshot: JSON.parse(text) as CockpitSnapshot, source };
+}
+
+export async function readCockpitSnapshot(fetchFn: FetchFn): Promise<CockpitReading | null> {
+  try {
+    const live = await fetchFn(COCKPIT_SNAPSHOT_PATH, {
+      headers: { accept: 'application/json' },
+      credentials: 'same-origin',
+    });
+    const fromFile = live.status === 404;
+    const response = fromFile ? await fetchFn(COCKPIT_FILE_PATH) : live;
+    if (!response.ok) return null;
+    return readingOf(await response.text(), fromFile ? 'file' : 'live');
+  } catch {
+    return null;
+  }
 }
 
 export interface WriteAnswer {

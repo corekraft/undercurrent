@@ -1,6 +1,6 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, test } from 'vitest';
-import type { Plan, Service } from './verdict';
+import type { Plan, Service, SnapshotSource } from './verdict';
 import { Card } from './Card';
 import { ALL_WELL, PROD_DOWN } from './fixture-snapshots';
 
@@ -29,11 +29,17 @@ function minutesBefore(minutes: number): string {
   return new Date(NOW.getTime() - minutes * 60_000).toISOString();
 }
 
+const OBSERVED_AT = '2026-12-16T08:59:30Z';
+
 function renderCard(
   service: Service,
-  { plan, pageGrey = false }: { readonly plan?: Plan; readonly pageGrey?: boolean } = {},
+  { plan, pageGrey = false, source = 'file' }: {
+    readonly plan?: Plan;
+    readonly pageGrey?: boolean;
+    readonly source?: SnapshotSource;
+  } = {},
 ): HTMLElement {
-  render(<Card service={service} plan={plan} now={NOW} pageGrey={pageGrey} />);
+  render(<Card service={service} plan={plan} now={NOW} pageGrey={pageGrey} source={source} asOf={OBSERVED_AT} />);
   return must(document.querySelector<HTMLElement>('article.cockpit-card'), 'article');
 }
 
@@ -161,4 +167,19 @@ test('a card on a grey page turns grey', () => {
 test('a card on a page in colour keeps its colour', () => {
   const card = renderCard(allWellService());
   expect(card.style.color).toBe('');
+});
+
+test('a card says file for a snapshot read from the snapshot file', () => {
+  const card = renderCard(allWellService());
+  expect(must(card.querySelector('.source'), 'source word').textContent).toBe('file');
+});
+
+test('a card says live for a snapshot read from the snapshot route', () => {
+  const card = renderCard(allWellService(), { source: 'live' });
+  expect(must(card.querySelector('.source'), 'source word').textContent).toBe('live');
+});
+
+test('a card shows the observedAt stamp of its snapshot', () => {
+  const card = renderCard(allWellService());
+  expect(must(card.querySelector('.snapshot-stamp'), 'snapshot stamp').textContent).toContain(`as of ${OBSERVED_AT}`);
 });

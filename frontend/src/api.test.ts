@@ -1,12 +1,23 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beforeEach, expect, test, vi } from 'vitest';
 import {
+  COCKPIT_FILE_PATH,
+  COCKPIT_SNAPSHOT_PATH,
   fetchSnapshot,
   needsSignIn,
   postTile,
+  readCockpitSnapshot,
   SIGN_IN_TRIED_KEY,
   snapshotLoader,
   type FetchFn,
 } from './api';
+
+const COCKPIT_FILE_TEXT = readFileSync(
+  join(import.meta.dirname, '..', '..', 'schema', 'fixtures', 'plan-undercurrent.json'),
+  'utf8',
+);
+const REFUSED_COCKPIT_TEXT = COCKPIT_FILE_TEXT.replace('Build the cockpit', 'Build ghp_ the cockpit');
 
 const tile = { x: 1, y: 2, color: 'red' };
 
@@ -146,4 +157,42 @@ test('a whoami request that throws asks for no sign-in', async () => {
 test.each([404, 500])('a whoami reply with status %i asks for no sign-in', async (status) => {
   const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(statusReply(status)));
   expect(await needsSignIn(fetchFn, '/')).toBe(false);
+});
+
+function cockpitFile(text: string): Response {
+  return new Response(text, { status: 200 });
+}
+
+test('a 404 from the cockpit snapshot route loads the snapshot file, and reads it as file', async () => {
+  const fetchFn = vi.fn<FetchFn>()
+    .mockResolvedValueOnce(statusReply(404))
+    .mockResolvedValueOnce(cockpitFile(COCKPIT_FILE_TEXT));
+  expect(await readCockpitSnapshot(fetchFn)).toMatchObject({ kind: 'shown', source: 'file' });
+  expect(requestedPaths(fetchFn)).toEqual([COCKPIT_SNAPSHOT_PATH, COCKPIT_FILE_PATH]);
+});
+
+test('a 200 from the cockpit snapshot route reads the snapshot as live, and loads no file', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(cockpitFile(COCKPIT_FILE_TEXT)));
+  expect(await readCockpitSnapshot(fetchFn)).toMatchObject({ kind: 'shown', source: 'live' });
+  expect(requestedPaths(fetchFn)).toEqual([COCKPIT_SNAPSHOT_PATH]);
+});
+
+test('a snapshot file that holds a token is refused, and the refusal names the token', async () => {
+  const fetchFn = vi.fn<FetchFn>()
+    .mockResolvedValueOnce(statusReply(404))
+    .mockResolvedValueOnce(cockpitFile(REFUSED_COCKPIT_TEXT));
+  const reading = await readCockpitSnapshot(fetchFn);
+  if (reading?.kind !== 'refused') throw new Error('the file was not refused');
+  expect(reading.message).toContain('holds a token or a private path');
+});
+
+test('a status other than 404 from the cockpit snapshot route reads as no snapshot, and loads no file', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(statusReply(500)));
+  expect(await readCockpitSnapshot(fetchFn)).toBeNull();
+  expect(requestedPaths(fetchFn)).toEqual([COCKPIT_SNAPSHOT_PATH]);
+});
+
+test('an unreachable cockpit snapshot route reads as no snapshot', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.reject(new TypeError('network down')));
+  expect(await readCockpitSnapshot(fetchFn)).toBeNull();
 });

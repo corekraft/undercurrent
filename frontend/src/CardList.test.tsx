@@ -17,9 +17,15 @@ function first(services: Snapshot['services']): Service {
 }
 
 function renderList(snapshot: Snapshot): HTMLElement {
-  const { container } = render(<CardList snapshot={snapshot} now={NOW} />);
+  const { container } = render(<CardList snapshot={snapshot} source="file" now={NOW} />);
   return container;
 }
+
+test('the list says file on each card of a snapshot read from the snapshot file', () => {
+  const container = renderList(ALL_WELL);
+  const sources = [...container.querySelectorAll('article.cockpit-card .source')].map((word) => word.textContent);
+  expect(sources).toStrictEqual(['file']);
+});
 
 test('the list renders one card for each service, in the order of the rank function', () => {
   const allWell: Service = { ...first(ALL_WELL.services), name: 'billing' };
