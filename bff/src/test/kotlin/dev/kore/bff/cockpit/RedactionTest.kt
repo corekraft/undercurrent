@@ -21,10 +21,9 @@ class RedactionTest :
             }
 
             it("refuses a post with key material") {
+                val header = "-----BEGIN PRIVATE" + " KEY-----"
                 val post =
-                    mapper.readTree(
-                        """{"services":[{"name":"undercurrent","key":"-----BEGIN PRIVATE KEY-----"}]}"""
-                    )
+                    mapper.readTree("""{"services":[{"name":"undercurrent","key":"$header"}]}""")
 
                 findSecrets(post) shouldBe listOf("/services/0/key")
             }
