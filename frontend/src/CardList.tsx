@@ -10,7 +10,7 @@ export function CardList({ snapshot, now }: { readonly snapshot: Snapshot; reado
           Page <time dateTime={snapshot.generatedAt}>as of {snapshot.generatedAt}</time>
         </p>
       </header>
-      {rankServices(snapshot.services, now).map((service, index) => (
+      {rankServices(snapshot, now).map((service, index) => (
         <Card key={index} service={service} />
       ))}
     </section>

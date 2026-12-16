@@ -24,6 +24,7 @@ function renderList(snapshot: Snapshot): HTMLElement {
 test('the list renders one card for each service, in the order of the rank function', () => {
   const allWell: Service = { ...first(ALL_WELL.services), name: 'billing' };
   const container = renderList({
+    ...ALL_WELL,
     generatedAt: PROD_DOWN.generatedAt,
     services: [allWell, first(PROD_DOWN.services)],
   });
