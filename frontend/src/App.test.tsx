@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { App } from './App';
-import { actedEventSource, fakeFetch, reply, settle } from './board-test-support';
+import { actedEventSource, fakeFetch, heldReply, reply, settle } from './board-test-support';
 import { COCKPIT_FILE_PATH, COCKPIT_SNAPSHOT_PATH, FLAGS_PATH, TILES_PATH } from './api';
 import { COCKPIT_SCREEN_FLAG } from './flags';
 
@@ -15,11 +15,16 @@ const COCKPIT_FILE_TEXT = readFileSync(
 );
 const REFUSED_COCKPIT_TEXT = COCKPIT_FILE_TEXT.replace('Build the cockpit', 'Build ghp_ the cockpit');
 
-function fakePlatform(flagsReply: () => Response = () => reply(200, {}), cockpitFile = COCKPIT_FILE_TEXT) {
+function fakePlatform(
+  flagsReply: () => Response | Promise<Response> = () => reply(200, {}),
+  cockpitFile: string | null = COCKPIT_FILE_TEXT,
+) {
   const { fetchFn, calls } = fakeFetch((call) => {
     if (call.url === FLAGS_PATH) return flagsReply();
     if (call.url === COCKPIT_SNAPSHOT_PATH) return reply(404, {});
-    if (call.url === COCKPIT_FILE_PATH) return new Response(cockpitFile, { status: 200 });
+    if (call.url === COCKPIT_FILE_PATH) {
+      return cockpitFile === null ? reply(404, {}) : new Response(cockpitFile, { status: 200 });
+    }
     return reply(200, TILES_ANSWER);
   });
   const { EventSourceFn, sources } = actedEventSource();
@@ -50,15 +55,39 @@ test('App shows no cockpit card while the cockpit flag is off', async () => {
   expect(document.querySelectorAll('article.cockpit-card')).toHaveLength(0);
 });
 
-test('App shows the cockpit card list above the board while the cockpit flag is on', async () => {
+test('App holds the cockpit alone, with no Ribbon and no BoardView, while the cockpit flag is on and a snapshot is on screen', async () => {
   fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: true }));
   render(<App />);
   await settle();
-  const cockpit = document.querySelector('section.cockpit');
-  const board = document.getElementById('board');
-  if (cockpit === null || board === null) throw new Error('the page has no cockpit or no board');
   expect(document.querySelectorAll('article.cockpit-card')).toHaveLength(1);
-  expect(cockpit.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(document.querySelector('.ribbon')).toBeNull();
+  expect(document.getElementById('board')).toBeNull();
+});
+
+test('App holds the Ribbon and the BoardView, and no cockpit, while the cockpit flag is off', async () => {
+  fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: false }));
+  render(<App />);
+  await settle();
+  expect(document.querySelector('.ribbon')).not.toBeNull();
+  expect(document.querySelector('section.cockpit')).toBeNull();
+  expect(cellColors('#board')).toHaveLength(256);
+});
+
+test('App holds the Ribbon and the BoardView, and no cockpit, while the flags are still loading', async () => {
+  fakePlatform(() => heldReply().response);
+  render(<App />);
+  await settle();
+  expect(document.querySelector('.ribbon')).not.toBeNull();
+  expect(document.querySelector('section.cockpit')).toBeNull();
+  expect(cellColors('#board')).toHaveLength(256);
+});
+
+test('App holds the Ribbon and the BoardView, and no cockpit, while the cockpit flag is on and no snapshot is readable', async () => {
+  fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: true }), null);
+  render(<App />);
+  await settle();
+  expect(document.querySelector('.ribbon')).not.toBeNull();
+  expect(document.querySelector('section.cockpit')).toBeNull();
   expect(cellColors('#board')).toHaveLength(256);
 });
 
@@ -75,6 +104,15 @@ test('App refuses a snapshot file that fails the redaction check, and shows no c
   await settle();
   expect(document.querySelectorAll('article.cockpit-card')).toHaveLength(0);
   expect(document.querySelector('[role="alert"]')?.textContent).toContain('holds a token or a private path');
+});
+
+test('App holds the Ribbon and the BoardView, beside the refusal alert, while the cockpit flag is on and the snapshot file is refused', async () => {
+  fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: true }), REFUSED_COCKPIT_TEXT);
+  render(<App />);
+  await settle();
+  expect(document.querySelector('[role="alert"]')).not.toBeNull();
+  expect(document.querySelector('.ribbon')).not.toBeNull();
+  expect(cellColors('#board')).toHaveLength(256);
 });
 
 test('App keeps the board and shows no cockpit card when the flags endpoint is missing', async () => {
