@@ -14,9 +14,10 @@ const allWell = JSON.parse(allWellText);
 const LAYOUT = {
   root: ['generatedAt', 'services'],
   service: ['name', 'ideas', 'features', 'uptime'],
-  idea: ['title', 'flag', 'stage', 'state', 'blocked', 'moneyAsk', 'asOf'],
+  idea: ['title', 'flag', 'stage', 'state', 'blocked', 'moneyAsk', 'asOf', 'subjectKey', 'lastChange', 'goal', 'aliases', 'fileGone', 'replaces'],
   blocked: ['cause', 'sinceHours'],
-  feature: ['name', 'group', 'cells', 'asOf'],
+  feature: ['name', 'group', 'cells', 'asOf', 'subjectKey', 'lastChange', 'aliases'],
+  alias: ['kind', 'name'],
   cell: ['cell', 'since', 'reason'],
   uptime: ['state', 'lastRecord', 'strip', 'worstDay', 'deploys', 'asOf'],
   stripDay: ['date', 'upMinutes', 'downMinutes'],
@@ -134,6 +135,81 @@ test('refuses an idea that omits a field of the layout', () => {
     delete firstIdea(snapshot).asOf;
   }));
   assert.ok(errors.some((error) => error.path.endsWith('.ideas[0]') && error.message.includes('asOf is required')));
+});
+
+const IDEA_PER_ITEM_FIELDS = ['subjectKey', 'lastChange', 'goal', 'aliases', 'fileGone', 'replaces'];
+const FEATURE_PER_ITEM_FIELDS = ['subjectKey', 'lastChange', 'aliases'];
+
+test('refuses an idea that lacks any one of the six per-item fields', () => {
+  for (const field of IDEA_PER_ITEM_FIELDS) {
+    const errors = checkSnapshot(schema, changed((snapshot) => {
+      delete firstIdea(snapshot)[field];
+    }));
+    assert.ok(
+      errors.some((error) => error.path.endsWith('.ideas[0]') && error.message.includes(`${field} is required`)),
+      `an idea without ${field} was accepted`,
+    );
+  }
+});
+
+test('refuses a feature that lacks subjectKey, lastChange or aliases', () => {
+  for (const field of FEATURE_PER_ITEM_FIELDS) {
+    const errors = checkSnapshot(schema, changed((snapshot) => {
+      delete snapshot.services[0].features[0][field];
+    }));
+    assert.ok(
+      errors.some((error) => error.path.endsWith('.features[0]') && error.message.includes(`${field} is required`)),
+      `a feature without ${field} was accepted`,
+    );
+  }
+});
+
+test('accepts a lastChange in ISO 8601 UTC and null, and refuses a time with an offset', () => {
+  const withLastChange = (value) => changed((snapshot) => {
+    firstIdea(snapshot).lastChange = value;
+  });
+  assert.deepEqual(checkSnapshot(schema, withLastChange('2026-12-16T08:55:00Z')), []);
+  assert.deepEqual(checkSnapshot(schema, withLastChange(null)), []);
+  assert.equal(errorsAt(checkSnapshot(schema, withLastChange('2026-12-16T08:55:00+01:00')), '.lastChange').length, 1);
+});
+
+test('refuses a goal of 81 characters and accepts one of 80', () => {
+  const withGoal = (length) => changed((snapshot) => {
+    firstIdea(snapshot).goal = 'g'.repeat(length);
+  });
+  assert.deepEqual(checkSnapshot(schema, withGoal(80)), []);
+  assert.equal(errorsAt(checkSnapshot(schema, withGoal(81)), '.goal').length, 1);
+});
+
+test('refuses an alias kind outside ideafile, planfile, flagname, ticket and title', () => {
+  const errors = checkSnapshot(schema, changed((snapshot) => {
+    firstIdea(snapshot).aliases = [{ kind: 'slug', name: 'read-the-snapshot-schema' }];
+  }));
+  assert.equal(errorsAt(errors, '.kind').length, 1);
+});
+
+test('refuses an alias with a field outside kind and name', () => {
+  const errors = checkSnapshot(schema, changed((snapshot) => {
+    firstIdea(snapshot).aliases = [{ kind: 'ticket', name: '#5808', subjectKey: 'undercurrent:idea:x' }];
+  }));
+  assert.ok(errors.some((error) => error.message.includes('.subjectKey is an unknown field')));
+});
+
+test('refuses fileGone that is not a boolean', () => {
+  const errors = checkSnapshot(schema, changed((snapshot) => {
+    firstIdea(snapshot).fileGone = 'yes';
+  }));
+  const [error] = errorsAt(errors, '.fileGone');
+  assert.ok(error && /should be boolean/.test(error.message), `expected a boolean refusal, got ${JSON.stringify(errors)}`);
+});
+
+test('accepts replaces as null or a list of aliases, and refuses a plain text', () => {
+  const withReplaces = (value) => changed((snapshot) => {
+    firstIdea(snapshot).replaces = value;
+  });
+  assert.deepEqual(checkSnapshot(schema, withReplaces(null)), []);
+  assert.deepEqual(checkSnapshot(schema, withReplaces([{ kind: 'ideafile', name: '0250' }])), []);
+  assert.equal(errorsAt(checkSnapshot(schema, withReplaces('0250')), '.replaces').length, 1);
 });
 
 test('refuses a null where only the nullable fields take null', () => {
