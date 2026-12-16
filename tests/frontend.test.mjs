@@ -49,6 +49,8 @@ function runWithFakeNpm(t, script, { failingCommand = '', builtPage = localPage 
   );
   const env = { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH}` };
   delete env.NODE_TEST_CONTEXT;
+  // CI sets these for the pull request check; the fake npm must see only the frontend commands.
+  for (const name of ['KORE_DIR', 'PR_BASE_SHA', 'PR_HEAD_SHA', 'PR_TITLE']) delete env[name];
   return spawnSync(join(repoDir, 'scripts', script), [], { cwd: dir, env, encoding: 'utf8' });
 }
 

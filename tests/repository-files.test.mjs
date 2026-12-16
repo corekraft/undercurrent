@@ -25,6 +25,7 @@ const agentsRules = [
   ['every dependency, tool and image is pinned to an exact version', 'exact version'],
   ['commit subjects follow Conventional Commits', 'Conventional Commits'],
   ['a missing platform capability is filed as a Capability request', 'Capability request'],
+  ['a no-behaviour-change change to a source file names its Identity-test trailer', 'Identity-test'],
 ];
 
 const koreOnlyNames = [

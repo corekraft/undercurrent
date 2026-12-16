@@ -49,6 +49,8 @@ function scratchDir(t, files = {}) {
 function runScript(path, cwd) {
   const env = { ...process.env };
   delete env.NODE_TEST_CONTEXT;
+  // CI sets these for the pull request check; a scratch directory of a test must not inherit them.
+  for (const name of ['KORE_DIR', 'PR_BASE_SHA', 'PR_HEAD_SHA', 'PR_TITLE']) delete env[name];
   return spawnSync(path, [], { cwd, env, encoding: 'utf8' });
 }
 
@@ -229,6 +231,73 @@ test('check.sh does nothing for frontend/ and exits 0 without printing no tests 
   const result = runCheck(scratchDir(t, { 'frontend/.keep': '' }));
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(result.stdout, /no tests yet/);
+});
+
+const imagesKorePin = 'corekraft/kore/.github/workflows/app-images.yml@230ed42ce8b417f70d8d05d2c4c294bf8e070ffd';
+
+function fakeNpmDir(t) {
+  const dir = scratchDir(t, { 'bin/npm': '#!/bin/sh\necho "npm $*" >> "$NPM_LOG"\n' });
+  chmodSync(join(dir, 'bin', 'npm'), 0o755);
+  return dir;
+}
+
+test('the check job checks out kore at the commit the images workflow pins, into platform, with no credentials', () => {
+  const steps = loadWorkflow().jobs.check.steps;
+  const kore = steps.find((step) => step.with?.repository === 'corekraft/kore');
+  assert.ok(kore, 'no step checks out corekraft/kore');
+  assert.equal(kore.uses, pinnedCheckout);
+  assert.equal(kore.with.ref, imagesKorePin.split('@')[1], 'the kore checkout is not at the images pin');
+  assert.equal(kore.with.path, 'platform');
+  assert.equal(kore.with['persist-credentials'], false);
+});
+
+test('the check job fetches the full history, so the pull request base and head commits are present', () => {
+  const steps = loadWorkflow().jobs.check.steps;
+  const app = steps.find((step) => step.uses === pinnedCheckout && !step.with.repository);
+  assert.equal(app.with['fetch-depth'], 0);
+});
+
+test('the check job gives check.sh the kore checkout and the pull request base, head and title', () => {
+  const steps = loadWorkflow().jobs.check.steps;
+  const run = steps.find((step) => step.run === 'scripts/check.sh');
+  assert.deepEqual(run.env, {
+    KORE_DIR: '${{ github.workspace }}/platform',
+    PR_BASE_SHA: '${{ github.event.pull_request.base.sha }}',
+    PR_HEAD_SHA: '${{ github.event.pull_request.head.sha }}',
+    PR_TITLE: '${{ github.event.pull_request.title }}',
+  });
+});
+
+test('check.sh builds the kore CLI with npm ci --ignore-scripts before it runs the tests, when KORE_DIR is set', (t) => {
+  const dir = scratchDir(t);
+  const bin = fakeNpmDir(t);
+  const log = join(bin, 'npm.log');
+  const env = { ...process.env, PATH: `${bin}/bin:${process.env.PATH}`, NPM_LOG: log, KORE_DIR: '/kore/checkout' };
+  delete env.PR_HEAD_SHA;
+  const result = spawnSync(scriptPath, [], { cwd: dir, env, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(
+    readFileSync(log, 'utf8'),
+    'npm --prefix /kore/checkout/tools/kore ci --ignore-scripts\nnpm --prefix /kore/checkout/tools/kore run build\n',
+  );
+});
+
+test('check.sh runs the pull request check when PR_HEAD_SHA is set', (t) => {
+  const dir = scratchDir(t);
+  const env = { ...process.env, PR_HEAD_SHA: '0'.repeat(40), PR_BASE_SHA: '0'.repeat(40), PR_TITLE: 'fix', KORE_DIR: '' };
+  const result = spawnSync(scriptPath, [], { cwd: dir, env, encoding: 'utf8' });
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stderr, /pull request check:/);
+});
+
+test('check.sh skips the pull request check on a push, when PR_HEAD_SHA is not set', (t) => {
+  const dir = scratchDir(t);
+  const env = { ...process.env };
+  delete env.PR_HEAD_SHA;
+  delete env.KORE_DIR;
+  const result = spawnSync(scriptPath, [], { cwd: dir, env, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.doesNotMatch(result.stdout + result.stderr, /pull request check:/);
 });
 
 test('full.yml parses as JSON', () => {
