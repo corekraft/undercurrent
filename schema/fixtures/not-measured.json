@@ -1,0 +1,201 @@
+{
+  "generatedAt": "2026-12-16T09:00:00Z",
+  "services": [
+    {
+      "name": "undercurrent",
+      "ideas": [
+        {
+          "title": "Read the snapshot schema",
+          "flag": null,
+          "stage": "outcome",
+          "state": "worked",
+          "blocked": null,
+          "moneyAsk": false,
+          "asOf": "2026-12-16T08:55:00Z",
+          "subjectKey": "undercurrent:idea:01JZ8Q3K5M7N9P2R4T6V8W0X1Y",
+          "lastChange": "2026-12-16T08:40:00Z",
+          "goal": "Define the snapshot layout and its fixtures",
+          "aliases": [
+            {
+              "kind": "ideafile",
+              "name": "0250"
+            },
+            {
+              "kind": "ticket",
+              "name": "corekraft/kore#5738"
+            }
+          ],
+          "fileGone": false,
+          "replaces": null
+        },
+        {
+          "title": "Show the cockpit card shell",
+          "flag": "undercurrent-cockpit-screen",
+          "stage": "building",
+          "state": "building",
+          "blocked": null,
+          "moneyAsk": false,
+          "asOf": "2026-12-16T08:55:00Z",
+          "subjectKey": "undercurrent:idea:01JZ8Q3K5M7N9P2R4T6V8W0X2A",
+          "lastChange": null,
+          "goal": "Show one card for each registered service",
+          "aliases": [
+            {
+              "kind": "ideafile",
+              "name": "0251"
+            }
+          ],
+          "fileGone": false,
+          "replaces": null
+        }
+      ],
+      "features": [
+        {
+          "name": "undercurrent-cockpit-screen",
+          "group": null,
+          "cells": {
+            "kore-nonprod": {
+              "cell": "active",
+              "since": "2026-12-14",
+              "reason": null
+            },
+            "kore-prod": {
+              "cell": "ready",
+              "since": null,
+              "reason": null
+            }
+          },
+          "asOf": "2026-12-16T08:55:00Z",
+          "subjectKey": "undercurrent:flag:01JZ8Q3K5M7N9P2R4T6V8W0X3B",
+          "lastChange": "2026-12-14T09:30:00Z",
+          "aliases": [
+            {
+              "kind": "flagname",
+              "name": "undercurrent-cockpit-screen"
+            }
+          ]
+        },
+        {
+          "name": "undercurrent-cockpit-plan",
+          "group": null,
+          "cells": {
+            "kore-nonprod": {
+              "cell": "blank",
+              "since": null,
+              "reason": null
+            },
+            "kore-prod": {
+              "cell": "off",
+              "since": null,
+              "reason": null
+            }
+          },
+          "asOf": "2026-12-16T08:55:00Z",
+          "subjectKey": "undercurrent:flag:01JZ8Q3K5M7N9P2R4T6V8W0X4C",
+          "lastChange": null,
+          "aliases": [
+            {
+              "kind": "flagname",
+              "name": "undercurrent-cockpit-plan"
+            }
+          ]
+        }
+      ],
+      "uptime": {
+        "kore-nonprod": {
+          "state": "not-measured",
+          "lastRecord": null,
+          "strip": [],
+          "worstDay": null,
+          "deploys": null,
+          "asOf": "2026-12-16T09:00:00Z"
+        },
+        "kore-prod": {
+          "state": "up",
+          "lastRecord": "2026-12-16T08:59:00Z",
+          "strip": [
+            {
+              "date": "2026-12-03",
+              "upMinutes": 1440,
+              "downMinutes": 0
+            },
+            {
+              "date": "2026-12-04",
+              "upMinutes": 1440,
+              "downMinutes": 0
+            },
+            {
+              "date": "2026-12-05",
+              "upMinutes": 1440,
+              "downMinutes": 0
+            },
+            {
+              "date": "2026-12-06",
+              "upMinutes": 1440,
+              "downMinutes": 0
+            },
+            {
+              "date": "2026-12-07",
+              "upMinutes": 1440,
+              "downMinutes": 0
+            },
+            {
+              "date": "2026-12-08",
+              "upMinutes": 1440,
+              "downMinutes": 0
+            },
+            {
+              "date": "2026-12-09",
+              "upMinutes": 1440,
+              "downMinutes": 0
+            },
+            {
+              "date": "2026-12-10",
+              "upMinutes": 1437,
+              "downMinutes": 3
+            },
+            {
+              "date": "2026-12-11",
+              "upMinutes": 1440,
+              "downMinutes": 0
+            },
+            {
+              "date": "2026-12-12",
+              "upMinutes": 1440,
+              "downMinutes": 0
+            },
+            {
+              "date": "2026-12-13",
+              "upMinutes": 1440,
+              "downMinutes": 0
+            },
+            {
+              "date": "2026-12-14",
+              "upMinutes": 1440,
+              "downMinutes": 0
+            },
+            {
+              "date": "2026-12-15",
+              "upMinutes": 1440,
+              "downMinutes": 0
+            },
+            {
+              "date": "2026-12-16",
+              "upMinutes": 1440,
+              "downMinutes": 0
+            }
+          ],
+          "worstDay": {
+            "date": "2026-12-10",
+            "downMinutes": 3
+          },
+          "deploys": {
+            "count": 2,
+            "downNear": 0
+          },
+          "asOf": "2026-12-16T08:59:00Z"
+        }
+      }
+    }
+  ]
+}
