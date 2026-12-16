@@ -1,94 +1,212 @@
-import type { CSSProperties, ReactNode } from 'react';
+import type { Feature, Idea, Plan, Service, ServiceKind, SnapshotSource, StripDay, Uptime } from './verdict';
 import { freshnessOf, type FieldKind, type Freshness } from './freshness';
-import type { Plan, Service, SnapshotSource } from './verdict';
+import { Age } from './Age';
+import { Stamp } from './Stamp';
 import { PlanView } from './PlanView';
 
-const GREY_TEXT = '#6e7781';
+const ENVIRONMENT_PREFIX = 'kore-';
 
-function greyWhen(grey: boolean): CSSProperties | undefined {
-  return grey ? { color: GREY_TEXT } : undefined;
-}
+const NOTHING_REPORTED = 'no data';
 
-function Stamp({ asOf, freshness }: { readonly asOf: string | null | undefined; readonly freshness: Freshness }) {
-  if (freshness === 'missing') return <span className="stamp">no data</span>;
+const KIND_WORD: Record<ServiceKind, string> = {
+  outage: 'down',
+  'not-proven': 'not proven',
+  'money-ask': 'money ask',
+  blocked: 'blocked',
+  stale: 'stale data',
+  ok: 'well',
+};
+
+function Environment({ name }: { readonly name: string }) {
+  if (!name.startsWith(ENVIRONMENT_PREFIX)) return <span className="env">{name}</span>;
   return (
-    <span className="stamp">
-      <time dateTime={asOf ?? undefined}>as of {asOf}</time>
-      {freshness === 'stale' ? ' stale' : null}
+    <span className="env">
+      <span className="env-prefix">{ENVIRONMENT_PREFIX}</span>
+      {name.slice(ENVIRONMENT_PREFIX.length)}
     </span>
   );
 }
 
-function Field({
-  kind,
-  asOf,
-  now,
-  pageGrey,
-  children,
-}: {
-  readonly kind: FieldKind;
-  readonly asOf: string | null | undefined;
-  readonly now: Date;
-  readonly pageGrey: boolean;
-  readonly children: ReactNode;
-}) {
+function dayKind(day: StripDay): 'up' | 'down' | 'none' {
+  if (day.downMinutes > 0) return 'down';
+  return day.upMinutes > 0 ? 'up' : 'none';
+}
+
+function dayTitle(day: StripDay): string {
+  const kind = dayKind(day);
+  if (kind === 'down') return `${day.date}: ${String(day.downMinutes)} min down`;
+  return `${day.date}: ${kind === 'up' ? 'up all day' : 'no record'}`;
+}
+
+function stripLabel(strip: StripDay[]): string {
+  const downDays = strip.filter((day) => day.downMinutes > 0).length;
+  const days = `Last ${String(strip.length)} days`;
+  if (downDays === 0) return `${days}: no downtime`;
+  return `${days}: ${String(downDays)} ${downDays === 1 ? 'day' : 'days'} with downtime`;
+}
+
+function rowFreshness(kind: FieldKind, asOf: string | null | undefined, now: Date, pageGrey: boolean): { freshness: Freshness; fresh: string } {
   const freshness = freshnessOf(kind, asOf, now);
+  return { freshness, fresh: String(!pageGrey && freshness === 'fresh') };
+}
+
+function UptimeRow({ environment, reading, now, pageGrey }: { readonly environment: string; readonly reading: Uptime; readonly now: Date; readonly pageGrey: boolean }) {
+  const { freshness, fresh } = rowFreshness('uptime', reading.asOf, now, pageGrey);
   return (
-    <li style={greyWhen(pageGrey || freshness !== 'fresh')}>
-      {children} <Stamp asOf={asOf} freshness={freshness} />
+    <li data-fresh={fresh}>
+      <Environment name={environment} />
+      <span className="chip" data-state={reading.state}>
+        {reading.state}
+      </span>
+      <span className="strip" role="img" aria-label={stripLabel(reading.strip)}>
+        {reading.strip.map((day) => (
+          <span key={day.date} data-day={dayKind(day)} title={dayTitle(day)} />
+        ))}
+      </span>
+      {reading.worstDay === null ? null : (
+        <span className="chip meta">{`worst ${reading.worstDay.date.slice(5)}: ${String(reading.worstDay.downMinutes)} min`}</span>
+      )}
+      {reading.deploys === null ? null : <span className="chip meta">{`${String(reading.deploys.count)} deploys`}</span>}
+      <Stamp asOf={reading.asOf} freshness={freshness} now={now} />
     </li>
   );
+}
+
+function FeatureRow({ feature, environments, now, pageGrey }: { readonly feature: Feature; readonly environments: string[]; readonly now: Date; readonly pageGrey: boolean }) {
+  const { freshness, fresh } = rowFreshness('activation', feature.asOf, now, pageGrey);
+  return (
+    <li data-fresh={fresh}>
+      <span className="feature-name">{feature.name}</span>
+      <span className="cells">
+        {environments.map((environment) => {
+          const cell = feature.cells[environment];
+          return (
+            <span key={environment} className="chip" data-cell={cell?.cell ?? 'missing'} title={cell?.reason ?? undefined}>
+              {environment} {cell?.cell ?? 'no cell'}
+            </span>
+          );
+        })}
+      </span>
+      <Stamp asOf={feature.asOf} freshness={freshness} now={now} />
+    </li>
+  );
+}
+
+function IdeaRow({ idea, now, pageGrey }: { readonly idea: Idea; readonly now: Date; readonly pageGrey: boolean }) {
+  const { freshness, fresh } = rowFreshness('idea', idea.asOf, now, pageGrey);
+  return (
+    <li data-fresh={fresh}>
+      <span className="idea-title">{idea.title}</span>
+      {idea.stage === idea.state ? null : (
+        <span className="chip" data-stage={idea.stage}>
+          {idea.stage}
+        </span>
+      )}
+      <span className="chip" data-idea-state={idea.state}>
+        {idea.state}
+      </span>
+      {idea.blocked === null ? null : (
+        <span className="chip" data-flag="blocked" title={idea.blocked.cause}>{`blocked ${String(idea.blocked.sinceHours)} h`}</span>
+      )}
+      {idea.moneyAsk ? (
+        <span className="chip" data-flag="money">
+          money ask
+        </span>
+      ) : null}
+      <Stamp asOf={idea.asOf} freshness={freshness} now={now} />
+    </li>
+  );
+}
+
+function missingSentence(missing: string[]): string {
+  const head = missing.slice(0, -1).join(', ');
+  const tail = missing.at(-1) ?? '';
+  const named = head === '' ? tail : `${head} or ${tail}`;
+  return `No ${named} reported.`;
 }
 
 export function Card({
   service,
   plan,
-  now,
-  pageGrey,
   source,
   asOf,
+  now,
+  kind,
+  pageGrey,
 }: {
   readonly service: Service;
   readonly plan?: Plan;
-  readonly now: Date;
-  readonly pageGrey: boolean;
   readonly source: SnapshotSource;
   readonly asOf: string;
+  readonly now: Date;
+  readonly kind: ServiceKind;
+  readonly pageGrey: boolean;
 }) {
   const readings = Object.entries(service.uptime).flatMap(([environment, reading]) =>
     reading === undefined ? [] : [{ environment, reading }],
   );
+  const environments = [...new Set(service.features.flatMap((feature) => Object.keys(feature.cells)))].sort((left, right) =>
+    left.localeCompare(right),
+  );
+  const missing = [
+    ...(plan === undefined ? ['plan'] : []),
+    ...(service.ideas.length === 0 ? ['ideas'] : []),
+    ...(service.features.length === 0 ? ['features'] : []),
+    ...(readings.length === 0 ? ['uptime'] : []),
+  ];
+  const hasReadouts = readings.length + service.features.length + service.ideas.length > 0;
+  const stateWord = kind === 'stale' && !hasReadouts ? NOTHING_REPORTED : KIND_WORD[kind];
   return (
-    <article className="cockpit-card" data-service={service.name} style={greyWhen(pageGrey)}>
-      <h2>{service.name}</h2>
-      <p className="snapshot-stamp">
-        <span className="source">{source}</span> <time dateTime={asOf}>as of {asOf}</time>
-      </p>
-      <div className="plan-slot" data-slot="plan">{plan === undefined ? null : <PlanView plan={plan} />}</div>
-      <h3>Ideas</h3>
-      <ol className="ideas">
-        {service.ideas.map((idea, index) => (
-          <Field key={index} kind="idea" asOf={idea.asOf} now={now} pageGrey={pageGrey}>
-            <span className="idea-title">{idea.title}</span> <span>{idea.stage}</span> <span>{idea.state}</span>
-          </Field>
-        ))}
-      </ol>
-      <h3>Features</h3>
-      <ul className="features">
-        {service.features.map((feature, index) => (
-          <Field key={index} kind="activation" asOf={feature.asOf} now={now} pageGrey={pageGrey}>
-            <span>{feature.name}</span>
-          </Field>
-        ))}
-      </ul>
-      <h3>Uptime</h3>
-      <ul className="uptime">
-        {readings.map(({ environment, reading }) => (
-          <Field key={environment} kind="uptime" asOf={reading.asOf} now={now} pageGrey={pageGrey}>
-            <span>{environment}</span> <span>{reading.state}</span>
-          </Field>
-        ))}
-      </ul>
+    <article className="cockpit-card" data-service={service.name} data-kind={kind} data-grey={String(pageGrey)}>
+      <header className="card-head">
+        <h2>
+          <span className="led" aria-hidden="true" />
+          {service.name}
+        </h2>
+        <span className="card-state">{stateWord}</span>
+        <p className="snapshot-stamp">
+          <span className="source">{source}</span>
+          <Age asOf={asOf} now={now} />
+        </p>
+      </header>
+      <div className="plan-slot" data-slot="plan">
+        {plan === undefined ? null : <PlanView plan={plan} fresh={!pageGrey} />}
+      </div>
+      {hasReadouts ? (
+        <div className="readouts">
+          {readings.length === 0 ? null : (
+            <section className="readout">
+              <h3>Uptime</h3>
+              <ul className="uptime">
+                {readings.map(({ environment, reading }) => (
+                  <UptimeRow key={environment} environment={environment} reading={reading} now={now} pageGrey={pageGrey} />
+                ))}
+              </ul>
+            </section>
+          )}
+          {service.features.length === 0 ? null : (
+            <section className="readout">
+              <h3>Activation</h3>
+              <ul className="features">
+                {service.features.map((feature, index) => (
+                  <FeatureRow key={index} feature={feature} environments={environments} now={now} pageGrey={pageGrey} />
+                ))}
+              </ul>
+            </section>
+          )}
+          {service.ideas.length === 0 ? null : (
+            <section className="readout">
+              <h3>Ideas</h3>
+              <ol className="ideas">
+                {service.ideas.map((idea, index) => (
+                  <IdeaRow key={index} idea={idea} now={now} pageGrey={pageGrey} />
+                ))}
+              </ol>
+            </section>
+          )}
+        </div>
+      ) : null}
+      {missing.length === 0 ? null : <p className="quiet">{missingSentence(missing)}</p>}
     </article>
   );
 }

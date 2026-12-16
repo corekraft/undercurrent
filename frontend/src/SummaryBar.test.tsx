@@ -116,3 +116,53 @@ test('the bar counts each service that is not measured', () => {
 test('the bar shows no ticket count', () => {
   expect(renderBar(prodDownWithStaleIdeas()).textContent).not.toMatch(/ticket/i);
 });
+
+test('the bar names its verdict as a slug for the page to colour, and Needs attention is not All well', () => {
+  const slug = (snapshot: Snapshot) => renderBar(snapshot).querySelector('section.summary-bar')?.getAttribute('data-verdict');
+  expect(slug(ALL_WELL)).toBe('all-well');
+  cleanup();
+  expect(slug(PROD_DOWN)).toBe('needs-attention');
+  cleanup();
+  expect(slug({ ...ALL_WELL, services: [] })).toBe('no-data');
+});
+
+test('each look-first item names its kind, so the page draws it with its own mark', () => {
+  const kinds = [...renderBar(prodDownWithStaleIdeas()).querySelectorAll('.summary-look-first li')].map((row) => row.getAttribute('data-kind'));
+  expect(kinds).toStrictEqual(['outage', 'stale']);
+});
+
+test('the bar shows the words Look first above the items, and nothing when there is no item', () => {
+  expect(renderBar(prodDownWithStaleIdeas()).querySelector('.summary-label')?.textContent).toBe('Look first');
+  cleanup();
+  expect(renderBar(ALL_WELL).querySelector('.summary-label')).toBeNull();
+});
+
+test('the bar lists each service as a link to its card, worst first, with its state kind', () => {
+  const billing: Service = { ...allWellService(), name: 'billing' };
+  const plan = must(ALL_WELL.plans.at(0), 'plan');
+  const container = renderBar({
+    ...PROD_DOWN,
+    services: [billing, must(PROD_DOWN.services.at(0), 'service')],
+    plans: [...PROD_DOWN.plans, { ...plan, service: 'billing' }],
+  });
+  const pips = [...container.querySelectorAll<HTMLAnchorElement>('.summary-services a')];
+  expect(pips.map((pip) => [pip.textContent, pip.dataset.kind, pip.getAttribute('href')])).toStrictEqual([
+    ['undercurrent', 'outage', '#cockpit-card-undercurrent'],
+    ['billing', 'ok', '#cockpit-card-billing'],
+  ]);
+});
+
+test('the bar shows no not-measured line when every service is measured', () => {
+  expect(renderBar(ALL_WELL).querySelector('.summary-not-measured')).toBeNull();
+});
+
+test('the service links sit in the side column with the Look first items, never in the verdict column', () => {
+  const container = renderBar(prodDownWithStaleIdeas());
+  expect(container.querySelector('.summary-main .summary-services')).toBeNull();
+  expect(container.querySelector('.summary-side .summary-services')).not.toBeNull();
+  expect(container.querySelector('.summary-side .summary-look-first')).not.toBeNull();
+  cleanup();
+  const quiet = renderBar(ALL_WELL);
+  expect(quiet.querySelector('.summary-side .summary-services')).not.toBeNull();
+  expect(quiet.querySelector('.summary-side .summary-look-first')).toBeNull();
+});

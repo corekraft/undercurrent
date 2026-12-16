@@ -147,6 +147,13 @@ export function rankServices(snapshot: Snapshot, now: Date): Service[] {
   return [...snapshot.services].sort((left, right) => rankOf(left) - rankOf(right));
 }
 
+export type ServiceKind = LookFirstKind | 'ok';
+
+export function serviceKind(service: Service, snapshot: Snapshot, now: Date): ServiceKind {
+  const rank = serviceRank(service, snapshot, now);
+  return RANK[rank] ?? 'ok';
+}
+
 function serviceRank(service: Service, snapshot: Snapshot, now: Date): number {
   const ranks = serviceItems(service, snapshot, now).map((item) => RANK.indexOf(item.kind));
   return ranks.length === 0 ? RANK.length : Math.min(...ranks);

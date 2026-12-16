@@ -509,3 +509,88 @@ for (const script of ['check.sh', 'full.sh']) {
     assert.equal(result.stderr, 'frontend/dist/index.html does not exist\n');
   });
 }
+
+const stylePath = join(sourceDir, 'cockpit.css');
+const DARK_QUERY = '@media (prefers-color-scheme: dark)';
+const SCREEN_CLASS = '.cockpit-screen';
+const AA_TEXT_RATIO = 4.5;
+
+function unscopedSelectors(css) {
+  return [...css.matchAll(/([^{}]+)\{/g)]
+    .map((match) => match[1].trim())
+    .filter((header) => !header.startsWith('@'))
+    .flatMap((header) => header.split(/\s*,\s*/))
+    .filter((selector) => !selector.includes(SCREEN_CLASS));
+}
+
+function colorTokens(block) {
+  return Object.fromEntries(
+    [...block.matchAll(/--([a-z]+):\s*(#[0-9a-f]{6})\s*;/g)].map((match) => [match[1], match[2]]),
+  );
+}
+
+function themesOf(css) {
+  const light = colorTokens(css.slice(0, css.indexOf('@media')));
+  const darkStart = css.indexOf(DARK_QUERY);
+  const dark = colorTokens(css.slice(darkStart, css.indexOf('body:has(', darkStart)));
+  return { light, dark: { ...light, ...dark } };
+}
+
+function luminance(hex) {
+  const [red, green, blue] = [1, 3, 5].map((start) => {
+    const channel = parseInt(hex.slice(start, start + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+function contrast(first, second) {
+  const [light, dark] = [luminance(first), luminance(second)].sort((left, right) => right - left);
+  return (light + 0.05) / (dark + 0.05);
+}
+
+function lowContrastPairs(theme) {
+  const pairs = ['text', 'muted', 'ok', 'bad', 'warn', 'info'].flatMap((foreground) =>
+    ['panel', 'bg', 'inset'].map((background) => [foreground, background]),
+  );
+  return pairs
+    .filter(([foreground, background]) => contrast(theme[foreground], theme[background]) < AA_TEXT_RATIO)
+    .map(([foreground, background]) => `${foreground} on ${background}`);
+}
+
+test('each selector of the cockpit stylesheet names .cockpit-screen, so the page with the flag off keeps its look', () => {
+  assert.ok(existsSync(stylePath), 'frontend/src/cockpit.css is missing');
+  assert.deepEqual(unscopedSelectors(read(stylePath)), []);
+});
+
+test('the scope check names a selector that leaves out .cockpit-screen, also in a list and in a media query', () => {
+  const css = [
+    '.cockpit-screen .a, .b { color: red; }',
+    '@media (max-width: 1px) { body > h1 { color: red; } :root:has(.cockpit-screen) { color: red; } }',
+  ].join('\n');
+  assert.deepEqual(unscopedSelectors(css), ['.b', 'body > h1']);
+});
+
+test('the state colours and the text colours of the cockpit meet WCAG AA contrast in the light and the dark theme', () => {
+  const themes = themesOf(read(stylePath));
+  assert.deepEqual(Object.keys(themes.light).sort(), ['bad', 'bg', 'info', 'inset', 'line', 'muted', 'ok', 'panel', 'text', 'warn']);
+  assert.deepEqual(lowContrastPairs(themes.light), []);
+  assert.deepEqual(lowContrastPairs(themes.dark), []);
+});
+
+test('the contrast check gives 21 for black on white, and names a pair under 4.5', () => {
+  assert.equal(Math.round(contrast('#000000', '#ffffff')), 21);
+  const theme = { text: '#000000', muted: '#777777', ok: '#000000', bad: '#000000', warn: '#000000', info: '#000000', panel: '#ffffff', bg: '#ffffff', inset: '#ffffff' };
+  assert.deepEqual(lowContrastPairs(theme), ['muted on panel', 'muted on bg', 'muted on inset']);
+});
+
+test('the cockpit stylesheet loads no font, image or style from another host', () => {
+  const css = read(stylePath);
+  assert.doesNotMatch(css, /@import|@font-face|url\s*\(/i);
+  assert.doesNotMatch(css, /(https?:)?\/\/[a-z0-9.-]+\.[a-z]{2,}/i);
+});
+
+test('the entry file imports the stylesheet from src, which is the folder that the image copies', () => {
+  assert.match(read(join(sourceDir, 'main.tsx')), /^import '\.\/cockpit\.css';$/m);
+  assert.ok(read(dockerfilePath).split('\n').includes('COPY src/ src/'));
+});

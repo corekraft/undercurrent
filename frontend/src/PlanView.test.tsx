@@ -42,8 +42,8 @@ const EVERY_STATE = plan([
   step({ title: 'Show the lanes view', state: 'later' }),
 ]);
 
-function renderPlan(value: Plan): HTMLElement {
-  const { container } = render(<PlanView plan={value} />);
+function renderPlan(value: Plan, fresh = true): HTMLElement {
+  const { container } = render(<PlanView plan={value} fresh={fresh} />);
   return container;
 }
 
@@ -106,4 +106,58 @@ test('a step with no proof link shows no proof yet on its click', () => {
 test('the plan view shows no count of tickets', () => {
   const container = renderPlan(EVERY_STATE);
   expect(container.textContent).not.toMatch(/ticket/i);
+});
+
+test('each step keeps its title and its state word in two elements, so the word stands apart from the title', () => {
+  const container = renderPlan(EVERY_STATE);
+  const now = chipFor(container, 'Show the plan view');
+  expect(now.querySelector('.plan-step-title')?.textContent).toBe('Show the plan view');
+  expect(now.querySelector('.plan-step-state')?.textContent).toBe('now');
+});
+
+test('each step carries a mark that the page draws as its own shape, hidden from a screen reader', () => {
+  const container = renderPlan(EVERY_STATE);
+  const marks = [...container.querySelectorAll('.plan-step .plan-step-mark')];
+  expect(marks).toHaveLength(5);
+  for (const mark of marks) expect(mark.getAttribute('aria-hidden')).toBe('true');
+});
+
+test('only the step in state now is the current step', () => {
+  const container = renderPlan(EVERY_STATE);
+  const current = chips(container).filter((chip) => chip.getAttribute('aria-current') === 'step');
+  expect(current.map((chip) => chip.dataset.state)).toStrictEqual(['now']);
+});
+
+test('the track lists each step in an item that names its state', () => {
+  const container = renderPlan(EVERY_STATE);
+  const states = [...container.querySelectorAll<HTMLElement>('.plan-steps > li')].map((item) => item.dataset.state);
+  expect(states).toStrictEqual(['done', 'now', 'blocked', 'next', 'later']);
+});
+
+test('a plan older than its promise is marked not fresh, so the page drops its colour', () => {
+  expect(renderPlan(EVERY_STATE).querySelector('section.plan')?.getAttribute('data-fresh')).toBe('true');
+  cleanup();
+  expect(renderPlan(EVERY_STATE, false).querySelector('section.plan')?.getAttribute('data-fresh')).toBe('false');
+});
+
+test('a link of a step reads as the repository and the number, and a link that is no ticket reads as it is', () => {
+  const container = renderPlan(
+    plan([step({ state: 'now', proofLink: 'https://example.com/proof' })]),
+  );
+  fireEvent.click(chipFor(container, 'Show the plan view'));
+  expect(container.querySelector('a.plan-link')?.textContent).toBe('kore#5786');
+  expect(container.querySelector('a.plan-proof')?.textContent).toBe('https://example.com/proof');
+});
+
+test('a proof link to a pull request reads as the repository and the number', () => {
+  const container = renderPlan(EVERY_STATE);
+  fireEvent.click(chipFor(container, 'Show the plan view'));
+  expect(container.querySelector('a.plan-proof')?.textContent).toBe('undercurrent#65');
+});
+
+test('a step with no link shows no link yet on its click', () => {
+  const container = renderPlan(plan([step({ state: 'next', link: null })]));
+  fireEvent.click(chipFor(container, 'Show the plan view'));
+  expect(container.querySelector('.plan-link')?.textContent).toBe('no link yet');
+  expect(container.querySelector('a.plan-link')).toBeNull();
 });
