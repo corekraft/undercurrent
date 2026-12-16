@@ -200,7 +200,7 @@ class MigrationTest :
 
             it("records its history in schema_migrations and not in Flyway's default table") {
                 val database = PostgresForTests.migratedDatabase()
-                scalar(database, "SELECT COUNT(*) FROM schema_migrations WHERE success") shouldBe 4
+                scalar(database, "SELECT COUNT(*) FROM schema_migrations WHERE success") shouldBe 5
                 tableCount(database, "flyway_schema_history") shouldBe 0
             }
 
