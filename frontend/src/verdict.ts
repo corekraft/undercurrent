@@ -95,6 +95,8 @@ export interface Service {
   uptime: Partial<Record<string, Uptime>>;
 }
 
+export type SnapshotSource = 'live' | 'file';
+
 export interface Snapshot {
   schemaVersion: number;
   observedAt: string;

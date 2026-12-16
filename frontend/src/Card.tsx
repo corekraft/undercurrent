@@ -1,6 +1,6 @@
 import type { CSSProperties, ReactNode } from 'react';
 import { freshnessOf, type FieldKind, type Freshness } from './freshness';
-import type { Plan, Service } from './verdict';
+import type { Plan, Service, SnapshotSource } from './verdict';
 import { PlanView } from './PlanView';
 
 const GREY_TEXT = '#6e7781';
@@ -45,11 +45,15 @@ export function Card({
   plan,
   now,
   pageGrey,
+  source,
+  asOf,
 }: {
   readonly service: Service;
   readonly plan?: Plan;
   readonly now: Date;
   readonly pageGrey: boolean;
+  readonly source: SnapshotSource;
+  readonly asOf: string;
 }) {
   const readings = Object.entries(service.uptime).flatMap(([environment, reading]) =>
     reading === undefined ? [] : [{ environment, reading }],
@@ -57,6 +61,9 @@ export function Card({
   return (
     <article className="cockpit-card" data-service={service.name} style={greyWhen(pageGrey)}>
       <h2>{service.name}</h2>
+      <p className="snapshot-stamp">
+        <span className="source">{source}</span> <time dateTime={asOf}>as of {asOf}</time>
+      </p>
       <div className="plan-slot" data-slot="plan">{plan === undefined ? null : <PlanView plan={plan} />}</div>
       <h3>Ideas</h3>
       <ol className="ideas">

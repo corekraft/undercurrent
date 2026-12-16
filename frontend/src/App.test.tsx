@@ -1,15 +1,27 @@
 import { act, render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { expect, test, vi } from 'vitest';
 import { App } from './App';
 import { actedEventSource, fakeFetch, reply, settle } from './board-test-support';
-import { FLAGS_PATH, TILES_PATH } from './api';
+import { COCKPIT_FILE_PATH, COCKPIT_SNAPSHOT_PATH, FLAGS_PATH, TILES_PATH } from './api';
 import { COCKPIT_SCREEN_FLAG } from './flags';
 
 const TILES_ANSWER = { seq: 1, tiles: [{ x: 0, y: 0, color: 'red' }] };
+const COCKPIT_FILE_TEXT = readFileSync(
+  join(import.meta.dirname, '..', '..', 'schema', 'fixtures', 'plan-undercurrent.json'),
+  'utf8',
+);
+const REFUSED_COCKPIT_TEXT = COCKPIT_FILE_TEXT.replace('Build the cockpit', 'Build ghp_ the cockpit');
 
-function fakePlatform(flagsReply: () => Response = () => reply(200, {})) {
-  const { fetchFn, calls } = fakeFetch((call) => (call.url === FLAGS_PATH ? flagsReply() : reply(200, TILES_ANSWER)));
+function fakePlatform(flagsReply: () => Response = () => reply(200, {}), cockpitFile = COCKPIT_FILE_TEXT) {
+  const { fetchFn, calls } = fakeFetch((call) => {
+    if (call.url === FLAGS_PATH) return flagsReply();
+    if (call.url === COCKPIT_SNAPSHOT_PATH) return reply(404, {});
+    if (call.url === COCKPIT_FILE_PATH) return new Response(cockpitFile, { status: 200 });
+    return reply(200, TILES_ANSWER);
+  });
   const { EventSourceFn, sources } = actedEventSource();
   vi.stubGlobal('fetch', fetchFn);
   vi.stubGlobal('EventSource', EventSourceFn);
@@ -48,6 +60,21 @@ test('App shows the cockpit card list above the board while the cockpit flag is 
   expect(document.querySelectorAll('article.cockpit-card')).toHaveLength(1);
   expect(cockpit.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(cellColors('#board')).toHaveLength(256);
+});
+
+test('App says file on the card of a snapshot read from the snapshot file', async () => {
+  fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: true }));
+  render(<App />);
+  await settle();
+  expect(document.querySelector('article.cockpit-card .source')?.textContent).toBe('file');
+});
+
+test('App refuses a snapshot file that fails the redaction check, and shows no card', async () => {
+  fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: true }), REFUSED_COCKPIT_TEXT);
+  render(<App />);
+  await settle();
+  expect(document.querySelectorAll('article.cockpit-card')).toHaveLength(0);
+  expect(document.querySelector('[role="alert"]')?.textContent).toContain('holds a token or a private path');
 });
 
 test('App keeps the board and shows no cockpit card when the flags endpoint is missing', async () => {
