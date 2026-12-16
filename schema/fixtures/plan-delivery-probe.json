@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-12-15T00:00:00Z",
+  "generatedAt": "2026-12-15T00:00:00Z",
+  "services": [
+    {
+      "name": "delivery-probe",
+      "ideas": [],
+      "features": [],
+      "uptime": {}
+    }
+  ],
+  "plans": [
+    {
+      "service": "delivery-probe",
+      "purpose": "Prove that a delivery probe runs on prod",
+      "source": {
+        "file": "infra/plans/delivery-probe.md",
+        "version": "0000000"
+      },
+      "steps": [
+        {
+          "alias": "step-0",
+          "title": "Add the probe",
+          "state": "done",
+          "blockedCause": null,
+          "replaces": null,
+          "subjectKey": "delivery-probe:planstep:01HZZZZZZZZZZZZZZZZZZZZZ00",
+          "lastChange": null,
+          "link": null,
+          "proofLink": null
+        },
+        {
+          "alias": "step-1",
+          "title": "Run the probe",
+          "state": "now",
+          "blockedCause": null,
+          "replaces": null,
+          "subjectKey": "delivery-probe:planstep:01HZZZZZZZZZZZZZZZZZZZZZ01",
+          "lastChange": null,
+          "link": null,
+          "proofLink": null
+        },
+        {
+          "alias": "step-2",
+          "title": "Prove it on prod",
+          "state": "next",
+          "blockedCause": null,
+          "replaces": null,
+          "subjectKey": "delivery-probe:planstep:01HZZZZZZZZZZZZZZZZZZZZZ02",
+          "lastChange": null,
+          "link": null,
+          "proofLink": null
+        }
+      ]
+    }
+  ],
+  "changes": []
+}

@@ -29,5 +29,9 @@
 | `fixtures/stale-source.json` | accepted | The idea source is stale: each idea `asOf` is 40 minutes before `generatedAt`, over twice the 15-minute promise. |
 | `fixtures/missing-data.json` | accepted | Prod has no record at all: its uptime state is `unknown`, and `lastRecord`, `worstDay` and `deploys` are `null`. |
 | `fixtures/not-measured.json` | accepted | Non-prod has no canary log file: its uptime state is `not-measured`, with no last record and an empty strip. |
+| `fixtures/plan-undercurrent.json` | accepted | The plan of undercurrent: eleven steps, step 0 now, step 1 next and the rest later. |
+| `fixtures/plan-delivery-probe.json` | accepted | The plan of delivery-probe: add the probe done, run the probe now, prove it on prod next. |
 
-The fixtures here cover the all-well snapshot, the refused unknown field and the four states above. Later tickets add the other states.
+`fixtures/plan-undercurrent.json` holds the plan of undercurrent with eleven steps, and `fixtures/plan-delivery-probe.json` holds the plan of delivery-probe with three steps.
+
+The fixtures here cover the all-well snapshot, the refused unknown field, the four states above and the two plans. Later tickets add the other states.
