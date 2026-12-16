@@ -75,6 +75,69 @@ export async function readCockpitSnapshot(fetchFn: FetchFn): Promise<CockpitRead
   }
 }
 
+export const COCKPIT_AVAILABILITY_PATH = '/api/cockpit/availability';
+
+export type AvailabilityState = 'up' | 'down' | 'cannot-tell';
+
+export interface AvailabilityPart {
+  name: string;
+  availableReplicas: number;
+  specReplicas: number | null;
+}
+
+export interface Availability {
+  state: AvailabilityState;
+  parts: AvailabilityPart[];
+  checkedAt: string;
+}
+
+export type AvailabilityReading = { kind: 'silent' } | { kind: 'sign-in' } | { kind: 'answer'; availability: Availability };
+
+const AVAILABILITY_STATES: readonly string[] = ['up', 'down', 'cannot-tell'];
+
+function isAvailability(answer: unknown): answer is Availability {
+  if (typeof answer !== 'object' || answer === null) return false;
+  const { state, checkedAt, parts } = answer as Partial<Record<'state' | 'checkedAt' | 'parts', unknown>>;
+  return (
+    typeof state === 'string' && AVAILABILITY_STATES.includes(state) && typeof checkedAt === 'string' && Array.isArray(parts)
+  );
+}
+
+export const AVAILABILITY_TIMEOUT_MS = 5_000;
+
+async function answerOfAvailability(fetchFn: FetchFn, signal: AbortSignal): Promise<AvailabilityReading> {
+  try {
+    const response = await fetchFn(COCKPIT_AVAILABILITY_PATH, {
+      headers: { accept: 'application/json' },
+      credentials: 'same-origin',
+      redirect: 'manual',
+      signal,
+    });
+    if (response.type === 'opaqueredirect' || response.status === 401) return { kind: 'sign-in' };
+    if (!response.ok) return { kind: 'silent' };
+    const answer: unknown = await response.json();
+    return isAvailability(answer) ? { kind: 'answer', availability: answer } : { kind: 'silent' };
+  } catch {
+    return { kind: 'silent' };
+  }
+}
+
+export async function readAvailability(fetchFn: FetchFn): Promise<AvailabilityReading> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<AvailabilityReading>((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve({ kind: 'silent' });
+    }, AVAILABILITY_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([answerOfAvailability(fetchFn, controller.signal), expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export interface WriteAnswer {
   seq: number;
 }

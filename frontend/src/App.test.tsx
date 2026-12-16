@@ -152,6 +152,41 @@ test('App opens one event stream, and keeps it when App renders again and the bo
   ]);
 });
 
+const AVAILABILITY_FLAG = 'undercurrent.cockpit-availability';
+const AVAILABILITY_ROUTE = '/api/cockpit/availability';
+
+function asksFor(calls: { readonly url: string }[], url: string): number {
+  return calls.filter((call) => call.url === url).length;
+}
+
+async function passTime(ms: number): Promise<void> {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
+
+test('App never asks the availability route while the availability flag is off', async () => {
+  const { calls } = fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: true, [AVAILABILITY_FLAG]: false }));
+  render(<App />);
+  await settle();
+  expect(asksFor(calls, AVAILABILITY_ROUTE)).toBe(0);
+});
+
+test('App asks the availability route at once and again every 30 seconds, while the availability flag is on', async () => {
+  vi.useFakeTimers();
+  try {
+    const { calls } = fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: true, [AVAILABILITY_FLAG]: true }));
+    render(<App />);
+    await passTime(0);
+    await passTime(0);
+    expect(asksFor(calls, AVAILABILITY_ROUTE)).toBe(1);
+    await passTime(30_000);
+    expect(asksFor(calls, AVAILABILITY_ROUTE)).toBe(2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test('App places the ribbon above the board', () => {
   const markup = renderToStaticMarkup(<App />);
   expect(markup.indexOf('class="ribbon"')).toBeGreaterThanOrEqual(0);

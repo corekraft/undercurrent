@@ -3,16 +3,18 @@ import { Age } from './Age';
 import { isPageGrey } from './freshness';
 import { Card } from './Card';
 import { cardAnchor } from './card-anchor';
-import { SummaryBar } from './SummaryBar';
+import { SummaryBar, type AvailabilityShown } from './SummaryBar';
 
 export function CardList({
   snapshot,
   source,
   now,
+  availability = null,
 }: {
   readonly snapshot: Snapshot;
   readonly source: SnapshotSource;
   readonly now: Date;
+  readonly availability?: AvailabilityShown | null;
 }) {
   const stale = isPageGrey(snapshot.observedAt, now);
   return (
@@ -24,7 +26,7 @@ export function CardList({
           Page <Age asOf={snapshot.generatedAt} now={now} />
         </p>
       </header>
-      <SummaryBar snapshot={snapshot} now={now} />
+      <SummaryBar snapshot={snapshot} now={now} availability={availability} />
       <div className="cockpit-grid">
         {rankServices(snapshot, now).map((service, index) => (
           <div key={index} id={cardAnchor(service.name)} className="cockpit-slot">

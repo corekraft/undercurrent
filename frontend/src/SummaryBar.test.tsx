@@ -1,6 +1,8 @@
-import { cleanup, render } from '@testing-library/react';
-import { afterEach, expect, test } from 'vitest';
-import { SummaryBar } from './SummaryBar';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { act, cleanup, render } from '@testing-library/react';
+import { afterEach, expect, test, vi } from 'vitest';
+import { SummaryBar, type AvailabilityShown } from './SummaryBar';
 import { ALL_WELL, PROD_DOWN } from './fixture-snapshots';
 import { readVerdict, type Idea, type Plan, type Service, type Snapshot, type Uptime } from './verdict';
 
@@ -47,7 +49,7 @@ function notMeasuredAt(service: Service, environment: string): Service {
 }
 
 function renderBar(snapshot: Snapshot): HTMLElement {
-  const { container } = render(<SummaryBar snapshot={snapshot} now={NOW} />);
+  const { container } = render(<SummaryBar snapshot={snapshot} now={NOW} availability={null} />);
   return container;
 }
 
@@ -250,4 +252,207 @@ test('the verdict in the data stays No data while its current step shows as the 
   const container = renderBar(snapshot);
   expect(container.querySelector('section.summary-bar')?.getAttribute('data-verdict')).toBe('no-data');
   expect(readVerdict(snapshot, NOW).verdict).toBe('No data');
+});
+
+const NOT_ANSWERING = 'Not answering';
+
+function answerOf(state: 'up' | 'down' | 'cannot-tell'): AvailabilityShown {
+  return {
+    kind: 'answer',
+    availability: {
+      state,
+      parts: [{ name: 'undercurrent-bff', availableReplicas: state === 'down' ? 0 : 1, specReplicas: 1 }],
+      checkedAt: NOW_ISO,
+    },
+  };
+}
+
+function renderWith(snapshot: Snapshot, availability: AvailabilityShown | null): HTMLElement {
+  const { container } = render(<SummaryBar snapshot={snapshot} now={NOW} availability={availability} />);
+  return container;
+}
+
+function bigTextOf(container: HTMLElement): HTMLElement | null {
+  return container.querySelector<HTMLElement>('.summary-availability');
+}
+
+function bigText(container: HTMLElement): string | null | undefined {
+  return bigTextOf(container)?.textContent;
+}
+
+test('an answer of up shows Up as the big text, with no verdict word beside it', () => {
+  const container = renderWith(ALL_WELL, answerOf('up'));
+  expect(bigText(container)).toBe('Up');
+  expect(bigTextOf(container)?.dataset.state).toBe('up');
+  expect(container.querySelector('.summary-verdict')).toBeNull();
+});
+
+test('an answer of down shows Down as the big text', () => {
+  expect(bigText(renderWith(ALL_WELL, answerOf('down')))).toBe('Down');
+});
+
+test('an answer of cannot-tell shows Cannot tell as the big text', () => {
+  expect(bigText(renderWith(ALL_WELL, answerOf('cannot-tell')))).toBe('Cannot tell');
+});
+
+test('a pending answer shows Checking as the big text, and never Up', () => {
+  const container = renderWith(ALL_WELL, { kind: 'pending' });
+  expect(bigText(container)).toBe('Checking');
+  expect(bigTextOf(container)?.dataset.state).toBe('pending');
+});
+
+test('an answer of down shows Down as the big text, and names the part with no available replica', () => {
+  const container = renderWith(ALL_WELL, answerOf('down'));
+  expect(bigText(container)).toBe('Down');
+  expect(bigTextOf(container)?.dataset.state).toBe('down');
+  expect(container.querySelector('.summary-down-parts')?.textContent).toBe('bff: 0 of 1 ready');
+});
+
+test('a down part whose spec count is null reads as bff: 0 ready, never as 0 of null', () => {
+  const noSpec: AvailabilityShown = {
+    kind: 'answer',
+    availability: {
+      state: 'down',
+      parts: [{ name: 'undercurrent-bff', availableReplicas: 0, specReplicas: null }],
+      checkedAt: NOW_ISO,
+    },
+  };
+  expect(renderWith(ALL_WELL, noSpec).querySelector('.summary-down-parts')?.textContent).toBe('bff: 0 ready');
+});
+
+test('a sign-in reading shows Cannot tell as the big text and the line Sign in again to check', () => {
+  const container = renderWith(ALL_WELL, { kind: 'sign-in' });
+  expect(bigText(container)).toBe('Cannot tell');
+  expect(bigTextOf(container)?.dataset.state).toBe('cannot-tell');
+  expect(container.querySelector('.summary-sign-in')?.textContent).toBe('Sign in again to check');
+  expect(container.querySelector('section.summary-bar')?.getAttribute('data-availability')).toBe('cannot-tell');
+});
+
+test('an answer that is not Down shows no down-parts line', () => {
+  expect(renderWith(ALL_WELL, answerOf('up')).querySelector('.summary-down-parts')).toBeNull();
+});
+
+test('the section names the availability state for its top edge colour, and an answer of up names up', () => {
+  const container = renderWith(ALL_WELL, answerOf('up'));
+  expect(container.querySelector('section.summary-bar')?.getAttribute('data-availability')).toBe('up');
+  cleanup();
+  expect(renderWith(ALL_WELL, { kind: 'silent' }).querySelector('section.summary-bar')?.getAttribute('data-availability')).toBe('silent');
+});
+
+const CSS = readFileSync(join(import.meta.dirname, 'cockpit.css'), 'utf8');
+
+function ruleOf(selector: string): string {
+  const start = CSS.indexOf(`${selector} {`);
+  return start < 0 ? '' : CSS.slice(start, CSS.indexOf('}', start));
+}
+
+function valueOf(block: string, name: string): string | undefined {
+  return new RegExp(`(?:^|[\\s{;])${name}: ([^;]+);`).exec(block)?.[1];
+}
+
+const LIGHT_THEME = ruleOf(':root:has(.cockpit-screen)');
+const DARK_THEME = CSS.slice(CSS.indexOf('@media (prefers-color-scheme: dark)'), CSS.indexOf('body:has(.cockpit-screen)'));
+
+test('each availability state takes its own colour: Up the live ok, Down and Not answering the live bad, Cannot tell the muted grey', () => {
+  expect(valueOf(ruleOf(".cockpit-screen .summary-bar[data-availability='up']"), '--c')).toBe('var(--live-ok)');
+  expect(valueOf(ruleOf(".cockpit-screen .summary-bar[data-availability='down']"), '--c')).toBe('var(--live-bad)');
+  expect(valueOf(ruleOf(".cockpit-screen .summary-bar[data-availability='silent']"), '--c')).toBe('var(--live-bad)');
+  expect(valueOf(ruleOf(".cockpit-screen .summary-bar[data-availability='cannot-tell']"), '--c')).toBe('var(--muted)');
+});
+
+test('the live colours take the ok and bad values of each theme, and the stale rule does not set them', () => {
+  for (const theme of [LIGHT_THEME, DARK_THEME]) {
+    expect(valueOf(theme, '--live-ok')).toBe(valueOf(theme, '--ok'));
+    expect(valueOf(theme, '--live-bad')).toBe(valueOf(theme, '--bad'));
+  }
+  expect(ruleOf(".cockpit-screen[data-stale='true']")).not.toContain('--live');
+});
+
+test('the availability word is on one line, so that its sign and its words stay together', () => {
+  expect(valueOf(ruleOf('.cockpit-screen .summary-availability'), 'white-space')).toBe('nowrap');
+});
+
+test('the current step line has 0.5 rem above it in availability mode', () => {
+  expect(valueOf(ruleOf('.cockpit-screen .summary-big ~ .summary-now'), 'margin')).toBe('0.5rem 0 0');
+});
+
+test('the STALE mark beside the step in availability mode is muted', () => {
+  expect(valueOf(ruleOf('.cockpit-screen .summary-big ~ .summary-now .summary-stale'), 'color')).toBe('var(--muted)');
+});
+
+test('with the availability off the section carries no availability state', () => {
+  expect(renderWith(ALL_WELL, null).querySelector('section.summary-bar')?.hasAttribute('data-availability')).toBe(false);
+});
+
+test('in availability mode the lines run in order: state, last check, current step, not-connected line', () => {
+  const container = renderWith(plannedSnapshot(), answerOf('up'));
+  const order = [...(container.querySelector('.summary-main')?.children ?? [])].map((child) => child.className);
+  expect(order).toStrictEqual(['summary-availability summary-big', 'summary-checked', 'summary-now', 'summary-not-connected']);
+});
+
+test('a BFF that does not answer shows that the application does not answer', () => {
+  expect(bigText(renderWith(ALL_WELL, { kind: 'silent' }))).toBe(NOT_ANSWERING);
+});
+
+test('the current plan step shows as the line under the availability big text', () => {
+  const container = renderWith(plannedSnapshot(), answerOf('up'));
+  expect(container.querySelector('.summary-availability ~ .summary-now .summary-now-text')?.textContent).toBe(`Now: ${CURRENT_STEP}`);
+});
+
+test('the availability word is the big text, and the current step line sits under it', () => {
+  const container = renderWith(plannedSnapshot(), answerOf('up'));
+  const big = container.querySelector<HTMLElement>('.summary-main > .summary-big');
+  expect(big?.textContent).toBe('Up');
+  const lines = [...(container.querySelector('.summary-main')?.children ?? [])];
+  expect(lines.findIndex((line) => line.classList.contains('summary-now'))).toBeGreaterThan(lines.indexOf(big as Element));
+  expect(container.querySelector('.summary-main > .summary-now .summary-now-text')?.textContent).toBe(`Now: ${CURRENT_STEP}`);
+});
+
+test('the last check reads as an age in seconds that counts up between reads', () => {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+  try {
+    vi.setSystemTime(NOW);
+    const container = renderWith(ALL_WELL, answerOf('up'));
+    expect(container.querySelector('.summary-checked')?.textContent).toBe('checked 0 s ago');
+    act(() => {
+      vi.advanceTimersByTime(20_000);
+    });
+    expect(container.querySelector('.summary-checked')?.textContent).toBe('checked 20 s ago');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('with the availability off the summary keeps the verdict word as the big text', () => {
+  const container = renderWith(ALL_WELL, null);
+  expect(verdictWord(container)).toBe('All well');
+  expect(bigTextOf(container)).toBeNull();
+});
+
+test('with ideas, features and uptime all missing the line under the big text names all three', () => {
+  expect(renderWith(plannedSnapshot(), answerOf('up')).querySelector('.summary-not-connected')?.textContent).toBe(
+    'Ideas, features and uptime history not connected yet',
+  );
+});
+
+test('with only uptime missing the line under the big text names only uptime', () => {
+  const noUptime: Snapshot = { ...ALL_WELL, services: [{ ...allWellService(), uptime: {} }] };
+  expect(renderWith(noUptime, answerOf('up')).querySelector('.summary-not-connected')?.textContent).toBe('Uptime history not connected yet');
+});
+
+test('a connected part that is stale is not named as not connected', () => {
+  const staleIdeas: Snapshot = {
+    ...ALL_WELL,
+    services: [{ ...allWellService(), ideas: allWellService().ideas.map((idea) => ({ ...idea, asOf: STALE_IDEA })) }],
+  };
+  expect(renderWith(staleIdeas, answerOf('up')).querySelector('.summary-not-connected')).toBeNull();
+});
+
+test('with every part connected the line under the big text is not shown', () => {
+  expect(renderWith(ALL_WELL, answerOf('up')).querySelector('.summary-not-connected')).toBeNull();
+});
+
+test('with a current step, look first drops the ideas-are-missing and features-are-missing items and keeps plan is stale', () => {
+  const container = renderWith(plannedSnapshot('2026-12-16T08:00:00Z'), answerOf('up'));
+  expect(lookFirstTexts(container)).toStrictEqual(['undercurrent: plan is stale']);
 });

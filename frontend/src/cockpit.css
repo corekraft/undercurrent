@@ -10,6 +10,8 @@
   --bad: #c4222c;
   --warn: #8f5900;
   --info: #0b5fc4;
+  --live-ok: #166a2e;
+  --live-bad: #c4222c;
   --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 }
 
@@ -25,6 +27,8 @@
     --bad: #ff7b72;
     --warn: #e3b341;
     --info: #58a6ff;
+    --live-ok: #3fb950;
+    --live-bad: #ff7b72;
   }
 }
 
@@ -193,7 +197,14 @@ body:has(.cockpit-screen) .cell {
 .cockpit-screen .summary-bar[data-verdict='needs-attention'] { --c: var(--bad); }
 .cockpit-screen .summary-bar[data-verdict='no-data'] { --c: var(--muted); }
 
+.cockpit-screen .summary-bar[data-availability='up'] { --c: var(--live-ok); }
+.cockpit-screen .summary-bar[data-availability='down'] { --c: var(--live-bad); }
+.cockpit-screen .summary-bar[data-availability='silent'] { --c: var(--live-bad); }
+.cockpit-screen .summary-bar[data-availability='cannot-tell'] { --c: var(--muted); }
+.cockpit-screen .summary-bar[data-availability='pending'] { --c: var(--muted); }
+
 .cockpit-screen .summary-verdict,
+.cockpit-screen .summary-big,
 .cockpit-screen .summary-now {
   display: flex;
   flex-wrap: wrap;
@@ -210,6 +221,56 @@ body:has(.cockpit-screen) .cell {
 .cockpit-screen .summary-now {
   color: var(--text);
   font-size: clamp(1.8rem, 4.2vw, 3rem);
+}
+
+.cockpit-screen .summary-big ~ .summary-now {
+  margin: 0.5rem 0 0;
+  color: var(--text);
+  font-size: 1.1rem;
+  font-weight: 400;
+}
+
+.cockpit-screen .summary-big ~ .summary-now .summary-stale {
+  color: var(--muted);
+  border-color: var(--muted);
+}
+
+.cockpit-screen .summary-availability {
+  white-space: nowrap;
+}
+
+.cockpit-screen .summary-availability::before {
+  font-size: 0.7em;
+}
+
+.cockpit-screen .summary-availability[data-state='up']::before { content: '✓'; }
+.cockpit-screen .summary-availability[data-state='down']::before { content: '✕'; }
+.cockpit-screen .summary-availability[data-state='silent']::before { content: '✕'; }
+.cockpit-screen .summary-availability[data-state='cannot-tell']::before { content: '?'; }
+.cockpit-screen .summary-availability[data-state='pending']::before { content: '…'; }
+
+.cockpit-screen .summary-checked {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.cockpit-screen .summary-down-parts {
+  margin: 0.5rem 0 0;
+  color: var(--live-bad);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.cockpit-screen .summary-sign-in {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.cockpit-screen .summary-down-parts::before {
+  content: '✕ ';
 }
 
 .cockpit-screen .summary-stale {
