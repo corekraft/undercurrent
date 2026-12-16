@@ -19,6 +19,7 @@ import dev.kore.bff.startApp
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
+import java.io.File
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -34,6 +35,8 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.MvcResult
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
+import tools.jackson.databind.json.JsonMapper
+import tools.jackson.databind.node.ObjectNode
 
 private val publisherKey: RSAKey = RSAKeyGenerator(2048).keyID("publisher-test").generate()
 private val otherKey: RSAKey = RSAKeyGenerator(2048).keyID("other-test").generate()
@@ -78,13 +81,36 @@ private fun localCheck(): PublisherCredentialCheck =
         }
     )
 
-private fun mockMvcFor(stateFile: String): MockMvc =
-    MockMvcBuilders.standaloneSetup(CockpitIngestController(localCheck(), FlagStates { stateFile }))
+private val ALL_WELL: String = File("../schema/fixtures/all-well.json").readText()
+
+// A snapshot as text, with the named edits made to the all-well fixture.
+private fun snapshotText(edit: ObjectNode.() -> Unit = {}): String =
+    (JsonMapper.builder().build().readTree(ALL_WELL) as ObjectNode).apply(edit).toString()
+
+private class PostRecorder : RecordAppender {
+    val posts = mutableListOf<SnapshotPost>()
+
+    override fun append(post: SnapshotPost): AppendResult {
+        posts += post
+        return AppendResult.Appended
+    }
+}
+
+private fun mockMvcFor(
+    stateFile: String,
+    route: IngestRoute? = IngestRoute(PostRecorder()),
+): MockMvc =
+    MockMvcBuilders.standaloneSetup(
+            CockpitIngestController(localCheck(), FlagStates { stateFile }, route)
+        )
         .build()
 
-private fun MockMvc.postSnapshot(authorization: String?): MvcResult {
+private fun MockMvc.postSnapshot(
+    authorization: String?,
+    body: String = ALL_WELL,
+): MvcResult {
     val request =
-        post("/api/cockpit/snapshots").contentType(MediaType.APPLICATION_JSON).content("{}")
+        post("/api/cockpit/snapshots").contentType(MediaType.APPLICATION_JSON).content(body)
     if (authorization != null) request.header(HttpHeaders.AUTHORIZATION, authorization)
     return perform(request).andReturn()
 }
@@ -164,11 +190,83 @@ class CredentialCheckTest :
             }
 
             it(
-                "passes a post whose publisher token matches every claim on to the handler, which answers 202"
+                "hands a valid snapshot, posted with a valid publisher token, to the appender and answers 202"
+            ) {
+                val token = signed(publisherKey, Claims().toJwt())
+                val recorder = PostRecorder()
+
+                val result =
+                    mockMvcFor(INGEST_ON, IngestRoute(recorder)).postSnapshot("Bearer $token")
+
+                result.response.status shouldBe 202
+                recorder.posts.size shouldBe 1
+            }
+
+            it("refuses a schema-invalid post with 422 and does not hand it to the appender") {
+                val token = signed(publisherKey, Claims().toJwt())
+                val recorder = PostRecorder()
+
+                val result =
+                    mockMvcFor(INGEST_ON, IngestRoute(recorder))
+                        .postSnapshot("Bearer $token", snapshotText { put("colour", "red") })
+
+                result.response.status shouldBe 422
+                recorder.posts.isEmpty() shouldBe true
+            }
+
+            it("refuses a redacted post with 422 and does not hand it to the appender") {
+                val token = signed(publisherKey, Claims().toJwt())
+                val recorder = PostRecorder()
+                val leaksPath = snapshotText {
+                    (get("services").get(0) as ObjectNode).put("name", "/home/agent/plan.md")
+                }
+
+                val result =
+                    mockMvcFor(INGEST_ON, IngestRoute(recorder))
+                        .postSnapshot("Bearer $token", leaksPath)
+
+                result.response.status shouldBe 422
+                recorder.posts.isEmpty() shouldBe true
+            }
+
+            it(
+                "answers 413 to a body over 64 KiB before it is parsed, and does not hand it to the appender"
+            ) {
+                val token = signed(publisherKey, Claims().toJwt())
+                val recorder = PostRecorder()
+                // Not JSON: a parse first would answer 400, so 413 proves the size check comes
+                // first.
+                val oversized = "{" + "a".repeat(64 * 1024)
+
+                val result =
+                    mockMvcFor(INGEST_ON, IngestRoute(recorder))
+                        .postSnapshot("Bearer $token", oversized)
+
+                result.response.status shouldBe 413
+                recorder.posts.isEmpty() shouldBe true
+            }
+
+            it("answers 400 to a body that is not JSON, and does not hand it to the appender") {
+                val token = signed(publisherKey, Claims().toJwt())
+                val recorder = PostRecorder()
+
+                val result =
+                    mockMvcFor(INGEST_ON, IngestRoute(recorder))
+                        .postSnapshot("Bearer $token", "not json")
+
+                result.response.status shouldBe 400
+                recorder.posts.isEmpty() shouldBe true
+            }
+
+            it(
+                "answers 503 to a valid post when no records database is configured, and stores nothing"
             ) {
                 val token = signed(publisherKey, Claims().toJwt())
 
-                mockMvcFor(INGEST_ON).postSnapshot("Bearer $token").response.status shouldBe 202
+                mockMvcFor(INGEST_ON, route = null)
+                    .postSnapshot("Bearer $token")
+                    .response
+                    .status shouldBe 503
             }
 
             it("never echoes the token or a claim in a response body or header") {
