@@ -402,6 +402,34 @@ for (const testsResult of ['failure', 'cancelled', 'skipped']) {
   });
 }
 
+test('the tests job checks out kore at the commit the images workflow pins, into platform, with no credentials', () => {
+  const steps = loadFullWorkflow().jobs.tests.steps;
+  const kore = steps.find((step) => step.with?.repository === 'corekraft/kore');
+  assert.ok(kore, 'no step checks out corekraft/kore');
+  assert.equal(kore.uses, pinnedCheckout);
+  assert.equal(kore.with.ref, imagesKorePin.split('@')[1], 'the kore checkout is not at the images pin');
+  assert.equal(kore.with.path, 'platform');
+  assert.equal(kore.with['persist-credentials'], false);
+});
+
+test('the tests job gives full.sh the kore checkout, so the rule tests run with a built kore', () => {
+  const run = loadFullWorkflow().jobs.tests.steps.find((step) => step.run === 'scripts/full.sh');
+  assert.deepEqual(run.env, { KORE_DIR: '${{ github.workspace }}/platform' });
+});
+
+test('full.sh builds the kore CLI with npm ci --ignore-scripts before it runs the tests, when KORE_DIR is set', (t) => {
+  const dir = scratchDir(t);
+  const bin = fakeNpmDir(t);
+  const log = join(bin, 'npm.log');
+  const env = { ...process.env, PATH: `${bin}/bin:${process.env.PATH}`, NPM_LOG: log, KORE_DIR: '/kore/checkout' };
+  const result = spawnSync(fullScriptPath, [], { cwd: dir, env, encoding: 'utf8' });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+  assert.equal(
+    readFileSync(log, 'utf8'),
+    'npm --prefix /kore/checkout/tools/kore ci --ignore-scripts\nnpm --prefix /kore/checkout/tools/kore run build\n',
+  );
+});
+
 test('full.sh prints no tests yet and exits 0 in a directory with no tests/, bff/ or frontend/', (t) => {
   const result = runScript(fullScriptPath, scratchDir(t));
   assert.equal(result.status, 0, result.stderr);

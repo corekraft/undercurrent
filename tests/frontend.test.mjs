@@ -415,14 +415,23 @@ test('the runtime stage is the nginx image, and it serves the Vite build and no 
 });
 
 test('the repository holds no Kubernetes manifest', () => {
-  const yamlFiles = filesUnder(repoDir).filter((path) => /\.ya?ml$/.test(path));
-  for (const path of yamlFiles) {
-    const text = read(path);
-    assert.ok(
-      !(/^apiVersion:/m.test(text) && /^kind:/m.test(text)),
-      `${basename(path)} is a Kubernetes manifest`,
-    );
-  }
+  const manifests = kubernetesManifests(repoDir).map((path) => relative(repoDir, path));
+  assert.deepEqual(manifests, [], 'the repository holds a Kubernetes manifest');
+});
+
+test('the Kubernetes manifest scan finds a manifest in a folder of the repository', (t) => {
+  const dir = scratchRepo(t, { 'deploy/app.yaml': 'apiVersion: v1\nkind: Pod\n', 'flags.yaml': 'service: app\n' });
+  assert.deepEqual(kubernetesManifests(dir).map((path) => relative(dir, path)), ['deploy/app.yaml']);
+});
+
+test('the Kubernetes manifest scan skips the platform checkout at the root, which is another repository', (t) => {
+  const dir = scratchRepo(t, { 'platform/resources.yaml': 'apiVersion: v1\nkind: Pod\n', 'flags.yaml': 'service: app\n' });
+  assert.deepEqual(kubernetesManifests(dir), []);
+});
+
+test('the Kubernetes manifest scan still finds a manifest in a folder named platform below the root', (t) => {
+  const dir = scratchRepo(t, { 'services/platform/resources.yaml': 'apiVersion: v1\nkind: Pod\n' });
+  assert.deepEqual(kubernetesManifests(dir).map((path) => relative(dir, path)), ['services/platform/resources.yaml']);
 });
 
 test('the frontend files carry no comment, in any of their formats', () => {
