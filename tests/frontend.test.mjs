@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, delimiter, join, relative } from 'node:path';
+import { basename, delimiter, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repoDir = fileURLToPath(new URL('..', import.meta.url));
@@ -26,6 +26,31 @@ function filesUnder(dir, skipped = skippedDirs) {
     if (entry.isDirectory()) return skipped.has(entry.name) ? [] : filesUnder(path, skipped);
     return [path];
   });
+}
+
+// CI checks kore out at platform/, another repository inside this one's folder. Its manifests are
+// kore's, so the scan skips that one checkout at the root and no other folder.
+const platformCheckout = 'platform';
+
+function isKubernetesManifest(text) {
+  return /^apiVersion:/m.test(text) && /^kind:/m.test(text);
+}
+
+function kubernetesManifests(root) {
+  const checkout = join(root, platformCheckout) + sep;
+  return filesUnder(root)
+    .filter((path) => !path.startsWith(checkout))
+    .filter((path) => /\.ya?ml$/.test(path) && isKubernetesManifest(read(path)));
+}
+
+function scratchRepo(t, files) {
+  const dir = mkdtempSync(join(tmpdir(), 'repo-scan-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const [name, body] of Object.entries(files)) {
+    mkdirSync(join(dir, name, '..'), { recursive: true });
+    writeFileSync(join(dir, name), body);
+  }
+  return dir;
 }
 
 const localPage = '<script type="module" src="/assets/index.js"></script>';

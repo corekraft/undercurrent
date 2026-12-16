@@ -1,6 +1,12 @@
 #!/bin/sh
 set -eu
 
+# CI sets KORE_DIR to the kore checkout at the pinned commit. The rule tests run the kore CLI built here.
+if [ -n "${KORE_DIR:-}" ]; then
+  npm --prefix "$KORE_DIR/tools/kore" ci --ignore-scripts || exit 1
+  npm --prefix "$KORE_DIR/tools/kore" run build || exit 1
+fi
+
 if [ -d tests ]; then
   node --test tests/*.test.mjs || exit 1
 fi

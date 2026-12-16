@@ -19,6 +19,15 @@
           }
         },
         {
+          "uses": "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+          "with": {
+            "repository": "corekraft/kore",
+            "ref": "230ed42ce8b417f70d8d05d2c4c294bf8e070ffd",
+            "path": "platform",
+            "persist-credentials": false
+          }
+        },
+        {
           "uses": "actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020",
           "with": {
             "node-version": "24.23.0"
@@ -33,6 +42,9 @@
           }
         },
         {
+          "env": {
+            "KORE_DIR": "${{ github.workspace }}/platform"
+          },
           "run": "scripts/full.sh"
         }
       ]
