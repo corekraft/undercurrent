@@ -301,6 +301,63 @@ test('documents each fixture by name, and says which are refused', () => {
   assert.match(readme, /refused/);
 });
 
+const PLAN_FIXTURES = ['plan-undercurrent.json', 'plan-delivery-probe.json'];
+
+test('has a plan fixture for undercurrent and one for delivery-probe', () => {
+  const present = fixtureNames();
+  for (const name of PLAN_FIXTURES) {
+    assert.ok(present.includes(name), `schema/fixtures/${name} does not exist`);
+  }
+});
+
+test('accepts the plan fixtures of undercurrent and delivery-probe', () => {
+  for (const name of PLAN_FIXTURES) {
+    assert.deepEqual(checkSnapshot(schema, readFixture(name)), [], `${name} was refused`);
+  }
+});
+
+test('shows the undercurrent plan with eleven steps, step 0 now, step 1 next and the rest later', () => {
+  const [plan] = fixtureSnapshot('plan-undercurrent.json').plans;
+  assert.equal(plan.service, 'undercurrent');
+  assert.equal(plan.steps.length, 11);
+  assert.equal(plan.steps[0].state, 'now');
+  assert.equal(plan.steps[1].state, 'next');
+  for (const step of plan.steps.slice(2)) {
+    assert.equal(step.state, 'later', `step ${step.alias} is ${step.state}, not later`);
+  }
+});
+
+test('shows the delivery-probe plan with the probe added, the probe run now and the proof on prod next', () => {
+  const [plan] = fixtureSnapshot('plan-delivery-probe.json').plans;
+  assert.deepEqual(plan.steps.map((step) => [step.title, step.state]), [
+    ['Add the probe', 'done'],
+    ['Run the probe', 'now'],
+    ['Prove it on prod', 'next'],
+  ]);
+});
+
+test('gives each plan step a subject key of its service, the planstep kind and its step number', () => {
+  for (const name of PLAN_FIXTURES) {
+    const [plan] = fixtureSnapshot(name).plans;
+    plan.steps.forEach((step, index) => {
+      const number = String(index).padStart(2, '0');
+      assert.equal(step.subjectKey, `${plan.service}:planstep:01HZZZZZZZZZZZZZZZZZZZZZ${number}`);
+    });
+  }
+});
+
+test('keeps lastChange null on every plan step, and blockedCause null on every step that is not blocked', () => {
+  for (const name of PLAN_FIXTURES) {
+    const [plan] = fixtureSnapshot(name).plans;
+    for (const step of plan.steps) {
+      assert.equal(step.lastChange, null, `${step.alias} has a lastChange`);
+      if (step.state !== 'blocked') {
+        assert.equal(step.blockedCause, null, `${step.alias} has a blockedCause but is not blocked`);
+      }
+    }
+  }
+});
+
 function examplePlan() {
   return {
     service: 'undercurrent',
@@ -403,10 +460,12 @@ test('gives every fixture schemaVersion 1 and an observedAt equal to its generat
   }
 });
 
-test('leaves plans and changes empty in every fixture', () => {
+test('leaves plans empty in every fixture except the two plan fixtures, and changes empty in every fixture', () => {
   for (const name of fixtureNames()) {
     const snapshot = fixtureSnapshot(name);
-    assert.deepEqual(snapshot.plans, [], `${name} has plans`);
+    if (!PLAN_FIXTURES.includes(name)) {
+      assert.deepEqual(snapshot.plans, [], `${name} has plans`);
+    }
     assert.deepEqual(snapshot.changes, [], `${name} has changes`);
   }
 });

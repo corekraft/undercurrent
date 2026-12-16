@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-12-15T00:00:00Z",
+  "generatedAt": "2026-12-15T00:00:00Z",
+  "services": [
+    {
+      "name": "undercurrent",
+      "ideas": [],
+      "features": [],
+      "uptime": {}
+    }
+  ],
+  "plans": [
+    {
+      "service": "undercurrent",
+      "purpose": "Build the cockpit of progress, activation and uptime per service",
+      "source": {
+        "file": "infra/plans/24-undercurrent-cockpit.md",
+        "version": "0000000"
+      },
+      "steps": [
+        {
+          "alias": "step-0",
+          "title": "Research and decisions",
+          "state": "now",
+          "blockedCause": null,
+          "replaces": null,
+          "subjectKey": "undercurrent:planstep:01HZZZZZZZZZZZZZZZZZZZZZ00",
+          "lastChange": null,
+          "link": null,
+          "proofLink": null
+        },
+        {
+          "alias": "step-1",
+          "title": "Snapshot contract",
+          "state": "next",
+          "blockedCause": null,
+          "replaces": null,
+          "subjectKey": "undercurrent:planstep:01HZZZZZZZZZZZZZZZZZZZZZ01",
+          "lastChange": null,
+          "link": null,
+          "proofLink": null
+        },
+        {
+          "alias": "step-2",
+          "title": "Plan reader and plan view",
+          "state": "later",
+          "blockedCause": null,
+          "replaces": null,
+          "subjectKey": "undercurrent:planstep:01HZZZZZZZZZZZZZZZZZZZZZ02",
+          "lastChange": null,
+          "link": null,
+          "proofLink": null
+        },
+        {
+          "alias": "step-3",
+          "title": "Use it",
+          "state": "later",
+          "blockedCause": null,
+          "replaces": null,
+          "subjectKey": "undercurrent:planstep:01HZZZZZZZZZZZZZZZZZZZZZ03",
+          "lastChange": null,
+          "link": null,
+          "proofLink": null
+        },
+        {
+          "alias": "step-4",
+          "title": "Records and ingest",
+          "state": "later",
+          "blockedCause": null,
+          "replaces": null,
+          "subjectKey": "undercurrent:planstep:01HZZZZZZZZZZZZZZZZZZZZZ04",
+          "lastChange": null,
+          "link": null,
+          "proofLink": null
+        },
+        {
+          "alias": "step-5",
+          "title": "Change marks and history",
+          "state": "later",
+          "blockedCause": null,
+          "replaces": null,
+          "subjectKey": "undercurrent:planstep:01HZZZZZZZZZZZZZZZZZZZZZ05",
+          "lastChange": null,
+          "link": null,
+          "proofLink": null
+        },
+        {
+          "alias": "step-6",
+          "title": "Other views and publishers",
+          "state": "later",
+          "blockedCause": null,
+          "replaces": null,
+          "subjectKey": "undercurrent:planstep:01HZZZZZZZZZZZZZZZZZZZZZ06",
+          "lastChange": null,
+          "link": null,
+          "proofLink": null
+        },
+        {
+          "alias": "step-7",
+          "title": "Backup before sole proof",
+          "state": "later",
+          "blockedCause": null,
+          "replaces": null,
+          "subjectKey": "undercurrent:planstep:01HZZZZZZZZZZZZZZZZZZZZZ07",
+          "lastChange": null,
+          "link": null,
+          "proofLink": null
+        },
+        {
+          "alias": "step-8",
+          "title": "Uptime",
+          "state": "later",
+          "blockedCause": null,
+          "replaces": null,
+          "subjectKey": "undercurrent:planstep:01HZZZZZZZZZZZZZZZZZZZZZ08",
+          "lastChange": null,
+          "link": null,
+          "proofLink": null
+        },
+        {
+          "alias": "step-9",
+          "title": "Deploy proof",
+          "state": "later",
+          "blockedCause": null,
+          "replaces": null,
+          "subjectKey": "undercurrent:planstep:01HZZZZZZZZZZZZZZZZZZZZZ09",
+          "lastChange": null,
+          "link": null,
+          "proofLink": null
+        },
+        {
+          "alias": "step-10",
+          "title": "Lanes view",
+          "state": "later",
+          "blockedCause": null,
+          "replaces": null,
+          "subjectKey": "undercurrent:planstep:01HZZZZZZZZZZZZZZZZZZZZZ10",
+          "lastChange": null,
+          "link": null,
+          "proofLink": null
+        }
+      ]
+    }
+  ],
+  "changes": []
+}
