@@ -37,6 +37,12 @@
       "format": "date-time",
       "maxLength": 80
     },
+    "nullableUtcDateTime": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "maxLength": 80,
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z$"
+    },
     "nullableDateTime": {
       "type": ["string", "null"],
       "format": "date-time",
@@ -70,7 +76,7 @@
     "idea": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["title", "flag", "stage", "state", "blocked", "moneyAsk", "asOf"],
+      "required": ["title", "flag", "stage", "state", "blocked", "moneyAsk", "asOf", "subjectKey", "lastChange", "goal", "aliases", "fileGone", "replaces"],
       "properties": {
         "title": { "$ref": "#/$defs/text" },
         "flag": { "$ref": "#/$defs/nullableText" },
@@ -84,8 +90,34 @@
         },
         "blocked": { "$ref": "#/$defs/blocked" },
         "moneyAsk": { "type": "boolean" },
-        "asOf": { "$ref": "#/$defs/dateTime" }
+        "asOf": { "$ref": "#/$defs/dateTime" },
+        "subjectKey": { "$ref": "#/$defs/text" },
+        "lastChange": { "$ref": "#/$defs/nullableUtcDateTime" },
+        "goal": { "$ref": "#/$defs/text" },
+        "aliases": { "$ref": "#/$defs/aliasList" },
+        "fileGone": { "type": "boolean" },
+        "replaces": { "$ref": "#/$defs/nullableAliasList" }
       }
+    },
+    "alias": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "name"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["ideafile", "planfile", "flagname", "ticket", "title"]
+        },
+        "name": { "$ref": "#/$defs/text" }
+      }
+    },
+    "aliasList": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/alias" }
+    },
+    "nullableAliasList": {
+      "type": ["array", "null"],
+      "items": { "$ref": "#/$defs/alias" }
     },
     "blocked": {
       "type": ["object", "null"],
@@ -99,7 +131,7 @@
     "feature": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "group", "cells", "asOf"],
+      "required": ["name", "group", "cells", "asOf", "subjectKey", "lastChange", "aliases"],
       "properties": {
         "name": { "$ref": "#/$defs/text" },
         "group": { "$ref": "#/$defs/nullableText" },
@@ -108,7 +140,10 @@
           "propertyNames": { "$ref": "#/$defs/envName" },
           "additionalProperties": { "$ref": "#/$defs/cell" }
         },
-        "asOf": { "$ref": "#/$defs/dateTime" }
+        "asOf": { "$ref": "#/$defs/dateTime" },
+        "subjectKey": { "$ref": "#/$defs/text" },
+        "lastChange": { "$ref": "#/$defs/nullableUtcDateTime" },
+        "aliases": { "$ref": "#/$defs/aliasList" }
       }
     },
     "cell": {

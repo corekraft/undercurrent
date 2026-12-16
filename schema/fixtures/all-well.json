@@ -11,7 +11,16 @@
           "state": "worked",
           "blocked": null,
           "moneyAsk": false,
-          "asOf": "2026-12-16T08:55:00Z"
+          "asOf": "2026-12-16T08:55:00Z",
+          "subjectKey": "undercurrent:idea:01JZ8Q3K5M7N9P2R4T6V8W0X1Y",
+          "lastChange": "2026-12-16T08:40:00Z",
+          "goal": "Define the snapshot layout and its fixtures",
+          "aliases": [
+            { "kind": "ideafile", "name": "0250" },
+            { "kind": "ticket", "name": "corekraft/kore#5738" }
+          ],
+          "fileGone": false,
+          "replaces": null
         },
         {
           "title": "Show the cockpit card shell",
@@ -20,7 +29,15 @@
           "state": "building",
           "blocked": null,
           "moneyAsk": false,
-          "asOf": "2026-12-16T08:55:00Z"
+          "asOf": "2026-12-16T08:55:00Z",
+          "subjectKey": "undercurrent:idea:01JZ8Q3K5M7N9P2R4T6V8W0X2A",
+          "lastChange": null,
+          "goal": "Show one card for each registered service",
+          "aliases": [
+            { "kind": "ideafile", "name": "0251" }
+          ],
+          "fileGone": false,
+          "replaces": null
         }
       ],
       "features": [
@@ -31,7 +48,12 @@
             "kore-nonprod": { "cell": "active", "since": "2026-12-14", "reason": null },
             "kore-prod": { "cell": "ready", "since": null, "reason": null }
           },
-          "asOf": "2026-12-16T08:55:00Z"
+          "asOf": "2026-12-16T08:55:00Z",
+          "subjectKey": "undercurrent:flag:01JZ8Q3K5M7N9P2R4T6V8W0X3B",
+          "lastChange": "2026-12-14T09:30:00Z",
+          "aliases": [
+            { "kind": "flagname", "name": "undercurrent-cockpit-screen" }
+          ]
         },
         {
           "name": "undercurrent-cockpit-plan",
@@ -40,7 +62,12 @@
             "kore-nonprod": { "cell": "blank", "since": null, "reason": null },
             "kore-prod": { "cell": "off", "since": null, "reason": null }
           },
-          "asOf": "2026-12-16T08:55:00Z"
+          "asOf": "2026-12-16T08:55:00Z",
+          "subjectKey": "undercurrent:flag:01JZ8Q3K5M7N9P2R4T6V8W0X4C",
+          "lastChange": null,
+          "aliases": [
+            { "kind": "flagname", "name": "undercurrent-cockpit-plan" }
+          ]
         }
       ],
       "uptime": {
