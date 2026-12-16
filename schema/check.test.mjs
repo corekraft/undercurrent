@@ -232,6 +232,63 @@ test('uses only the keywords that the checker reads', () => {
   assert.deepEqual(unsupportedKeywords(schema), []);
 });
 
+const STATE_FIXTURES = ['prod-down.json', 'stale-source.json', 'missing-data.json', 'not-measured.json'];
+const PROMISED_MINUTES = { idea: 15, uptime: 3 };
+
+function fixtureSnapshot(name) {
+  return JSON.parse(readFixture(name));
+}
+
+function minutesBetween(later, earlier) {
+  return (Date.parse(later) - Date.parse(earlier)) / 60_000;
+}
+
+test('has a fixture for prod down, a stale source, missing data and not measured', () => {
+  const present = fixtureNames();
+  for (const name of STATE_FIXTURES) {
+    assert.ok(present.includes(name), `schema/fixtures/${name} does not exist`);
+  }
+});
+
+test('accepts the prod-down, stale-source, missing-data and not-measured fixtures', () => {
+  for (const name of STATE_FIXTURES) {
+    assert.deepEqual(checkSnapshot(schema, readFixture(name)), [], `${name} was refused`);
+  }
+});
+
+test('shows prod down now in the prod-down fixture, with a last record inside the uptime promise', () => {
+  const snapshot = fixtureSnapshot('prod-down.json');
+  const prod = snapshot.services[0].uptime['kore-prod'];
+  assert.equal(prod.state, 'down');
+  assert.notEqual(prod.lastRecord, null, 'prod is down with no last record, so the screen cannot say how fresh the reading is');
+  assert.ok(
+    minutesBetween(snapshot.generatedAt, prod.lastRecord) <= PROMISED_MINUTES.uptime,
+    `the last record of prod is older than the ${PROMISED_MINUTES.uptime}-minute uptime promise`,
+  );
+});
+
+test('shows a stale source in the stale-source fixture, with an idea asOf older than twice its promise', () => {
+  const snapshot = fixtureSnapshot('stale-source.json');
+  const ageMinutes = minutesBetween(snapshot.generatedAt, firstIdea(snapshot).asOf);
+  assert.ok(
+    ageMinutes > 2 * PROMISED_MINUTES.idea,
+    `the idea asOf is ${ageMinutes} minutes old, which is not over twice the ${PROMISED_MINUTES.idea}-minute promise`,
+  );
+});
+
+test('shows missing data as a null last record and an unknown state in the missing-data fixture', () => {
+  const prod = fixtureSnapshot('missing-data.json').services[0].uptime['kore-prod'];
+  assert.equal(prod.state, 'unknown');
+  assert.equal(prod.lastRecord, null);
+});
+
+test('shows not measured with no last record and no strip in the not-measured fixture', () => {
+  const nonprod = fixtureSnapshot('not-measured.json').services[0].uptime['kore-nonprod'];
+  assert.equal(nonprod.state, 'not-measured');
+  assert.equal(nonprod.lastRecord, null);
+  assert.deepEqual(nonprod.strip, []);
+});
+
 test('documents each fixture by name, and says which are refused', () => {
   const readme = readFileSync(readmePath, 'utf8');
   for (const name of fixtureNames()) {
