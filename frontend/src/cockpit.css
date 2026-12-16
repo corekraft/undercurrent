@@ -1,0 +1,707 @@
+:root:has(.cockpit-screen) {
+  color-scheme: light dark;
+  --bg: #e9edf2;
+  --panel: #ffffff;
+  --inset: #f1f4f8;
+  --line: #c5cdd7;
+  --text: #1b2128;
+  --muted: #55606c;
+  --ok: #166a2e;
+  --bad: #c4222c;
+  --warn: #8f5900;
+  --info: #0b5fc4;
+  --mono: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:has(.cockpit-screen) {
+    --bg: #090d12;
+    --panel: #121820;
+    --inset: #0b1017;
+    --line: #2a3542;
+    --text: #e8eef4;
+    --muted: #9aa7b5;
+    --ok: #3fb950;
+    --bad: #ff7b72;
+    --warn: #e3b341;
+    --info: #58a6ff;
+  }
+}
+
+body:has(.cockpit-screen) {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+}
+
+body:has(.cockpit-screen) > h1 {
+  margin: 0;
+  padding: 0.9rem 1.5rem 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+body:has(.cockpit-screen) #root {
+  display: flex;
+  flex-direction: column;
+  padding: 0 1.5rem 3rem;
+}
+
+body:has(.cockpit-screen) #root > :not(.cockpit-screen) {
+  order: 2;
+}
+
+body:has(.cockpit-screen) .ribbon {
+  flex-wrap: wrap;
+  margin: 2.5rem 0 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font: 0.8rem var(--mono);
+}
+
+body:has(.cockpit-screen) #board {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+body:has(.cockpit-screen) .cell {
+  background: var(--inset);
+  border-color: var(--line);
+}
+
+.cockpit-screen {
+  --c: var(--ok);
+  font-size: 1rem;
+  line-height: 1.4;
+}
+
+.cockpit-screen[data-stale='true'] {
+  --ok: var(--muted);
+  --bad: var(--muted);
+  --warn: var(--muted);
+  --info: var(--muted);
+}
+
+.cockpit-screen :focus-visible {
+  outline: 3px solid var(--info);
+  outline-offset: 2px;
+}
+
+.cockpit-screen [data-kind='ok'] { --c: var(--ok); }
+.cockpit-screen [data-kind='outage'],
+.cockpit-screen [data-kind='not-proven'] { --c: var(--bad); }
+.cockpit-screen [data-kind='blocked'] { --c: var(--warn); }
+.cockpit-screen [data-kind='money-ask'] { --c: var(--info); }
+.cockpit-screen [data-kind='stale'] { --c: var(--muted); }
+
+.cockpit-screen .cockpit-header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 0.5rem 0 0.9rem;
+}
+
+.cockpit-screen .cockpit-header h1 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.cockpit-screen .cockpit-header p {
+  margin: 0 0 0 auto;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.cockpit-screen .cockpit-stale {
+  border: 1px solid var(--muted);
+  border-radius: 999px;
+  padding: 0 0.55rem;
+  color: var(--muted);
+  font: 700 0.7rem var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.cockpit-screen .age {
+  position: relative;
+  cursor: help;
+  border-bottom: 1px dotted var(--muted);
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.cockpit-screen .exact {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.cockpit-screen .age:hover .exact,
+.cockpit-screen .age:focus .exact {
+  right: 0;
+  bottom: calc(100% + 0.4rem);
+  z-index: 5;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.35rem;
+  background: var(--text);
+  color: var(--panel);
+  font: 0.75rem var(--mono);
+}
+
+.cockpit-screen .summary-bar {
+  --c: var(--ok);
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 1.5rem 2.5rem;
+  padding: 1.5rem 2rem;
+  border: 1px solid var(--line);
+  border-top: 6px solid var(--c);
+  border-radius: 0.75rem;
+  background: var(--panel);
+}
+
+.cockpit-screen .summary-bar[data-verdict='needs-you'] { --c: var(--info); }
+.cockpit-screen .summary-bar[data-verdict='needs-attention'] { --c: var(--bad); }
+.cockpit-screen .summary-bar[data-verdict='no-data'] { --c: var(--muted); }
+
+.cockpit-screen .summary-verdict {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  margin: 0;
+  color: var(--c);
+  font-size: clamp(2.4rem, 6.2vw, 4.5rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.cockpit-screen .summary-verdict::before {
+  content: '✓';
+  font-size: 0.7em;
+}
+
+.cockpit-screen [data-verdict='needs-you'] .summary-verdict::before { content: '◆'; }
+.cockpit-screen [data-verdict='needs-attention'] .summary-verdict::before { content: '▲'; }
+.cockpit-screen [data-verdict='no-data'] .summary-verdict::before { content: '?'; }
+
+.cockpit-screen .summary-look-first + .summary-services-label { margin-top: 1.1rem; }
+
+.cockpit-screen .summary-services {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cockpit-screen .summary-services a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.7rem;
+  border: 1px solid var(--c);
+  border-radius: 999px;
+  color: var(--c);
+  font: 600 0.85rem var(--mono);
+  text-decoration: none;
+}
+
+.cockpit-screen .summary-services a::before { content: '●'; }
+.cockpit-screen .summary-services a[data-kind='outage']::before { content: '▼'; }
+.cockpit-screen .summary-services a[data-kind='not-proven']::before { content: '✕'; }
+.cockpit-screen .summary-services a[data-kind='blocked']::before { content: '■'; }
+.cockpit-screen .summary-services a[data-kind='money-ask']::before { content: '◆'; }
+.cockpit-screen .summary-services a[data-kind='stale']::before { content: '◌'; }
+
+.cockpit-screen .summary-not-measured {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.cockpit-screen .summary-label,
+.cockpit-screen .summary-services-label {
+  margin: 0 0 0.6rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.cockpit-screen .summary-look-first {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cockpit-screen .summary-look-first li {
+  padding: 0.7rem 0.9rem;
+  border-left: 4px solid var(--c);
+  border-radius: 0.4rem;
+  background: var(--inset);
+}
+
+.cockpit-screen .summary-look-first a {
+  display: flex;
+  gap: 0.6rem;
+  color: var(--text);
+  font-size: 1rem;
+  text-decoration: none;
+}
+
+.cockpit-screen .summary-look-first a:hover { text-decoration: underline; }
+
+.cockpit-screen .summary-look-first a::before {
+  flex: none;
+  color: var(--c);
+  content: '●';
+}
+
+.cockpit-screen .summary-look-first [data-kind='outage'] a::before { content: '▼'; }
+.cockpit-screen .summary-look-first [data-kind='not-proven'] a::before { content: '✕'; }
+.cockpit-screen .summary-look-first [data-kind='blocked'] a::before { content: '■'; }
+.cockpit-screen .summary-look-first [data-kind='money-ask'] a::before { content: '◆'; }
+.cockpit-screen .summary-look-first [data-kind='stale'] a::before { content: '◌'; }
+
+.cockpit-screen .cockpit-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 34rem), 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.cockpit-screen .cockpit-slot { scroll-margin-top: 1rem; }
+.cockpit-screen .cockpit-slot:first-child { grid-column: 1 / -1; }
+.cockpit-screen .cockpit-slot:target .cockpit-card { outline: 2px solid var(--c); }
+
+.cockpit-screen .cockpit-card {
+  position: relative;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 1rem 1.25rem 1.25rem 1.5rem;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--panel);
+}
+
+.cockpit-screen .cockpit-card::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 6px;
+  border-radius: 0.75rem 0 0 0.75rem;
+  background: var(--c);
+  content: '';
+}
+
+.cockpit-screen .card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.cockpit-screen .card-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  font: 700 1.25rem var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.cockpit-screen .led {
+  flex: none;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  background: var(--c);
+}
+
+.cockpit-screen [data-kind='ok'] .led { box-shadow: 0 0 0.6rem var(--c); }
+.cockpit-screen [data-kind='outage'] .led { border-radius: 0; clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.cockpit-screen [data-kind='not-proven'] .led,
+.cockpit-screen [data-kind='money-ask'] .led { border-radius: 0; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.cockpit-screen [data-kind='blocked'] .led { border-radius: 0.1rem; }
+.cockpit-screen [data-kind='stale'] .led { box-sizing: border-box; border: 2px solid var(--c); background: transparent; }
+
+.cockpit-screen .card-state,
+.cockpit-screen .source {
+  padding: 0 0.55rem;
+  border: 1px solid var(--c);
+  border-radius: 999px;
+  color: var(--c);
+  font: 700 0.7rem var(--mono);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.cockpit-screen .source {
+  --c: var(--muted);
+  border-color: var(--line);
+  border-radius: 0.25rem;
+}
+
+.cockpit-screen .snapshot-stamp {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0 auto;
+}
+
+.cockpit-screen .plan { margin-top: 1rem; }
+.cockpit-screen .plan-slot:empty { display: none; }
+
+.cockpit-screen .plan-purpose {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.cockpit-screen .plan-now-next {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.cockpit-screen .plan-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  list-style: none;
+}
+
+.cockpit-screen .plan-steps > li {
+  --c: var(--muted);
+  position: relative;
+}
+
+.cockpit-screen .plan-steps > li[data-state='done'] { --c: var(--ok); }
+.cockpit-screen .plan-steps > li[data-state='now'] { --c: var(--info); }
+.cockpit-screen .plan-steps > li[data-state='blocked'] { --c: var(--warn); }
+.cockpit-screen .plan-steps > li[data-state='next'] { --c: var(--text); }
+.cockpit-screen .plan[data-fresh='false'] .plan-steps > li { --c: var(--muted); }
+
+.cockpit-screen .plan-steps > li::before {
+  position: absolute;
+  top: calc(1.625rem + 1px);
+  left: -50%;
+  width: 100%;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--muted) 0 6px, transparent 6px 12px);
+  content: '';
+}
+
+.cockpit-screen .plan-steps > li:first-child::before { display: none; }
+
+.cockpit-screen .plan-steps > li[data-state='done']::before,
+.cockpit-screen .plan-steps > li[data-state='now']::before { background: var(--ok); }
+.cockpit-screen .plan-steps > li[data-state='blocked']::before { background: var(--warn); }
+.cockpit-screen .plan[data-fresh='false'] .plan-steps > li::before { background: var(--muted); }
+
+.cockpit-screen .plan-step {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.5rem 0.4rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.cockpit-screen .plan-step:hover { background: var(--inset); }
+.cockpit-screen .plan-step[aria-pressed='true'] { border-color: var(--c); }
+
+.cockpit-screen .plan-step[data-state='now'] {
+  border-color: var(--c);
+  background: color-mix(in srgb, var(--c) 12%, transparent);
+}
+
+.cockpit-screen .plan-step-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  box-sizing: border-box;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-block: 0.375rem;
+  border: 2px solid var(--c);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--c);
+  font-size: 0.85rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.cockpit-screen .plan-step[data-state='done'] .plan-step-mark { background: var(--c); color: var(--panel); }
+.cockpit-screen .plan-step[data-state='done'] .plan-step-mark::before { content: '✓'; }
+.cockpit-screen .plan-step[data-state='next'] .plan-step-mark::before { content: '›'; }
+.cockpit-screen .plan-step[data-state='later'] .plan-step-mark { border-style: dashed; }
+
+.cockpit-screen .plan-step[data-state='now'] .plan-step-mark {
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-block: 0;
+  border-width: 3px;
+  background: radial-gradient(circle, var(--c) 0 38%, var(--panel) 42%);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--c) 22%, transparent);
+}
+
+.cockpit-screen .plan-step[data-state='blocked'] .plan-step-mark {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-block: 0.5rem;
+  border-radius: 0.2rem;
+  background: var(--c);
+  color: var(--panel);
+  transform: rotate(45deg);
+}
+
+.cockpit-screen .plan-step[data-state='blocked'] .plan-step-mark::before {
+  display: block;
+  content: '!';
+  transform: rotate(-45deg);
+}
+
+.cockpit-screen .plan-step-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.cockpit-screen .plan-step[data-state='now'] .plan-step-title { font-weight: 800; }
+
+.cockpit-screen .plan-step-state {
+  color: var(--c);
+  font: 700 0.68rem var(--mono);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.cockpit-screen .plan-step-cause {
+  padding: 0 0.35rem;
+  border: 1px solid var(--warn);
+  border-radius: 0.25rem;
+  color: var(--warn);
+  font-size: 0.72rem;
+  overflow-wrap: anywhere;
+}
+
+.cockpit-screen .plan-detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin-top: 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--inset);
+  font: 0.85rem var(--mono);
+}
+
+.cockpit-screen .plan-detail a { color: var(--info); }
+.cockpit-screen .plan-link::before { color: var(--muted); content: 'link '; }
+.cockpit-screen .plan-proof::before { color: var(--muted); content: 'proof '; }
+.cockpit-screen span.plan-link,
+.cockpit-screen span.plan-proof { color: var(--muted); }
+
+.cockpit-screen .readouts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 1.25rem 2rem;
+  margin-top: 1.1rem;
+  padding-top: 1.1rem;
+  border-top: 1px solid var(--line);
+}
+
+.cockpit-screen .readout h3 {
+  margin: 0 0 0.6rem;
+  color: var(--muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.cockpit-screen .readout ul,
+.cockpit-screen .readout ol {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cockpit-screen .readout li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.5rem;
+}
+
+.cockpit-screen .readout li .age { margin-left: auto; }
+
+.cockpit-screen .env,
+.cockpit-screen .feature-name {
+  font: 600 0.85rem var(--mono);
+}
+
+.cockpit-screen .env-prefix { color: var(--muted); font-weight: 400; }
+.cockpit-screen .feature-name,
+.cockpit-screen .idea-title { flex-basis: 100%; overflow-wrap: anywhere; }
+.cockpit-screen .idea-title { font-size: 0.95rem; }
+.cockpit-screen .cells { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+
+.cockpit-screen .chip {
+  --c: var(--muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0 0.55rem;
+  border: 1px solid var(--c);
+  border-radius: 999px;
+  color: var(--c);
+  font: 600 0.75rem var(--mono);
+  white-space: nowrap;
+}
+
+.cockpit-screen .chip[data-state='up'],
+.cockpit-screen .chip[data-cell='active'],
+.cockpit-screen .chip[data-idea-state='worked'] { --c: var(--ok); }
+.cockpit-screen .chip[data-state='down'],
+.cockpit-screen .chip[data-cell='not-proven'],
+.cockpit-screen .chip[data-idea-state='did-not-work'] { --c: var(--bad); }
+.cockpit-screen .chip[data-cell='ready'],
+.cockpit-screen .chip[data-idea-state='building'],
+.cockpit-screen .chip[data-flag='money'] { --c: var(--info); }
+.cockpit-screen .chip[data-idea-state='unclear'],
+.cockpit-screen .chip[data-idea-state='merged-unproven'],
+.cockpit-screen .chip[data-flag='blocked'] { --c: var(--warn); }
+
+.cockpit-screen .chip[data-state='up']::before { content: '▲'; }
+.cockpit-screen .chip[data-state='down']::before { content: '▼'; }
+.cockpit-screen .chip[data-state='unknown']::before { content: '?'; }
+.cockpit-screen .chip[data-state='not-measured']::before { content: '–'; }
+.cockpit-screen .chip[data-cell='active']::before { content: '●'; }
+.cockpit-screen .chip[data-cell='ready']::before { content: '◐'; }
+.cockpit-screen .chip[data-cell='off']::before { content: '○'; }
+.cockpit-screen .chip[data-cell='blank']::before { content: '·'; }
+.cockpit-screen .chip[data-cell='not-proven']::before { content: '✕'; }
+.cockpit-screen .chip[data-cell='missing']::before { content: '–'; }
+.cockpit-screen .chip[data-idea-state='worked']::before { content: '✓'; }
+.cockpit-screen .chip[data-idea-state='did-not-work']::before { content: '✕'; }
+.cockpit-screen .chip[data-idea-state='unclear']::before { content: '?'; }
+.cockpit-screen .chip[data-idea-state='merged-unproven']::before { content: '◐'; }
+.cockpit-screen .chip[data-idea-state='building']::before { content: '▸'; }
+.cockpit-screen .chip[data-idea-state='queued']::before { content: '○'; }
+.cockpit-screen .chip[data-flag='blocked']::before { content: '■'; }
+.cockpit-screen .chip[data-flag='money']::before { content: '◆'; }
+.cockpit-screen .chip[data-stage],
+.cockpit-screen .chip.meta { border-color: var(--line); font-weight: 400; }
+
+.cockpit-screen li[data-fresh='false'] .chip,
+.cockpit-screen li[data-fresh='false'] .env { --c: var(--muted); }
+
+.cockpit-screen .strip {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 1.1rem;
+}
+
+.cockpit-screen .strip span {
+  width: 0.4rem;
+  height: 65%;
+  border-radius: 2px;
+  background: var(--ok);
+}
+
+.cockpit-screen .strip [data-day='down'] {
+  height: 100%;
+  background: repeating-linear-gradient(45deg, var(--bad) 0 2px, var(--panel) 2px 4px);
+  box-shadow: inset 0 0 0 1px var(--bad);
+}
+
+.cockpit-screen .strip [data-day='none'] {
+  height: 30%;
+  border: 1px dashed var(--muted);
+  background: transparent;
+}
+
+.cockpit-screen li[data-fresh='false'] .strip span { background: var(--muted); opacity: 0.55; }
+.cockpit-screen li[data-fresh='false'] .strip [data-day='down'] { background: var(--muted); box-shadow: none; }
+.cockpit-screen li[data-fresh='false'] .strip [data-day='none'] { background: transparent; }
+
+.cockpit-screen .quiet {
+  margin: 1rem 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
+@media (max-width: 760px) {
+  body:has(.cockpit-screen) > h1 { padding: 0.75rem 1rem 0; }
+  body:has(.cockpit-screen) #root { padding: 0 1rem 2rem; }
+  .cockpit-screen .summary-bar { grid-template-columns: minmax(0, 1fr); padding: 1.1rem 1.25rem; }
+  .cockpit-screen .cockpit-card { padding: 0.9rem 1rem 1rem 1.25rem; }
+  .cockpit-screen .snapshot-stamp { margin-left: 0; }
+  .cockpit-screen .plan-steps { grid-template-columns: minmax(0, 1fr); }
+  .cockpit-screen .plan-steps > li::before {
+    top: 0;
+    bottom: 0;
+    left: 1.625rem;
+    width: 2px;
+    height: auto;
+    background: repeating-linear-gradient(180deg, var(--muted) 0 6px, transparent 6px 12px);
+  }
+  .cockpit-screen .plan-steps > li:first-child::before { display: block; top: 1.625rem; }
+  .cockpit-screen .plan-steps > li:last-child::before { bottom: auto; height: 1.625rem; }
+  .cockpit-screen .plan-steps > li:only-child::before { display: none; }
+  .cockpit-screen .plan-steps > li[data-state='done']::before,
+  .cockpit-screen .plan-steps > li[data-state='now']::before { background: var(--ok); }
+  .cockpit-screen .plan-steps > li[data-state='blocked']::before { background: var(--warn); }
+  .cockpit-screen .plan[data-fresh='false'] .plan-steps > li::before { background: var(--muted); }
+  .cockpit-screen .plan-step {
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.1rem 0.75rem;
+    padding: 0.5rem;
+    text-align: left;
+  }
+  .cockpit-screen .plan-step-mark { grid-row: 1 / span 2; justify-self: center; }
+  .cockpit-screen .plan-step-title { grid-column: 2; }
+  .cockpit-screen .plan-step-state { grid-column: 3; }
+  .cockpit-screen .plan-step-cause { grid-column: 2 / -1; justify-self: start; }
+}
