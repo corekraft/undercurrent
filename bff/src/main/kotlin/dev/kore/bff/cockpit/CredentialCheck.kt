@@ -1,8 +1,15 @@
 package dev.kore.bff.cockpit
 
+import com.zaxxer.hikari.HikariConfig
+import com.zaxxer.hikari.HikariDataSource
+import dev.kore.bff.events.EventDatabaseCondition
 import dev.kore.bff.flags.FlagStates
+import dev.kore.bff.session.SessionStoreSettings
+import jakarta.servlet.http.HttpServletRequest
 import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Conditional
 import org.springframework.context.annotation.Configuration
+import org.springframework.core.env.Environment
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -17,6 +24,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RestController
+import tools.jackson.databind.json.JsonMapper
 
 internal const val INGEST_FLAG = "undercurrent.cockpit-ingest"
 internal const val INGEST_PATH = "/api/cockpit/snapshots"
@@ -62,16 +70,43 @@ class CockpitIngestConfiguration {
     @Bean
     fun publisherCredentialCheck(): PublisherCredentialCheck =
         PublisherCredentialCheck(publisherJwtDecoder())
+
+    // The records live in the database that spring.datasource.url names, as the event store does.
+    // Without that URL there is no bean, and a valid post with the ingest flag on answers 503.
+    @Bean
+    @Conditional(EventDatabaseCondition::class)
+    fun ingestRoute(
+        environment: Environment,
+        hikariSettings: HikariConfig,
+        states: FlagStates,
+    ): IngestRoute {
+        val settings = SessionStoreSettings.from { environment.getProperty(it) }
+        val pool =
+            HikariDataSource().apply {
+                hikariSettings.copyStateTo(this)
+                poolName = "cockpit-ingest"
+                jdbcUrl = settings.url
+                username = settings.username
+                password = settings.password()
+            }
+        return IngestRoute(SnapshotRecordAppender(pool, states))
+    }
 }
+
+// A body larger than this answers 413 before anything parses it.
+private const val MAX_BODY_BYTES = 64 * 1024
+private val MAPPER = JsonMapper.builder().build()
 
 @RestController
 class CockpitIngestController(
     private val credential: PublisherCredentialCheck,
     private val states: FlagStates,
+    private val route: IngestRoute?,
 ) {
     @PostMapping(INGEST_PATH)
     fun post(
-        @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?
+        @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
+        request: HttpServletRequest,
     ): ResponseEntity<Unit> =
         when {
             INGEST_FLAG !in states.onNames() -> {
@@ -83,9 +118,31 @@ class CockpitIngestController(
             }
 
             else -> {
-                handlePost()
+                handlePost(request)
             }
         }
 
-    private fun handlePost(): ResponseEntity<Unit> = ResponseEntity.accepted().build()
+    // Reads at most one byte past the limit, so an oversized body is never held in full.
+    private fun handlePost(request: HttpServletRequest): ResponseEntity<Unit> {
+        val body = request.inputStream.readNBytes(MAX_BODY_BYTES + 1)
+        return when {
+            body.size > MAX_BODY_BYTES -> {
+                ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).build()
+            }
+
+            else -> {
+                answerFor(body)
+            }
+        }
+    }
+
+    // The answer carries no body, so no schema error or value is echoed to the publisher.
+    private fun answerFor(body: ByteArray): ResponseEntity<Unit> {
+        val json = runCatching { MAPPER.readTree(body) }.getOrNull()
+        return when {
+            json == null -> ResponseEntity.badRequest().build()
+            route == null -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()
+            else -> ResponseEntity.status(route.post(json).httpStatus).build()
+        }
+    }
 }
