@@ -1,1 +1,17 @@
-{"service": "undercurrent", "flags": []}
+{
+  "service": "undercurrent",
+  "flags": [
+    {
+      "name": "undercurrent.cockpit-screen",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows the cockpit card list"],
+        "soakHours": 24
+      }
+    }
+  ]
+}
