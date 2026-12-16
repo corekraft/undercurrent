@@ -51,6 +51,24 @@ test('the list shows the page as-of stamp once, from generatedAt, in the page he
   expect(stamps).toStrictEqual(['as of 2026-12-16T09:00:00Z']);
 });
 
+function observedMinutesBefore(minutes: number): string {
+  return new Date(NOW.getTime() - minutes * 60_000).toISOString();
+}
+
+test('an old snapshot turns the page grey', () => {
+  const container = renderList({ ...ALL_WELL, observedAt: observedMinutesBefore(31) });
+  const cards = [...container.querySelectorAll<HTMLElement>('article.cockpit-card')];
+  expect(cards.length).toBeGreaterThan(0);
+  for (const card of cards) expect(card.style.color).not.toBe('');
+});
+
+test('a snapshot observed within thirty minutes leaves the page in colour', () => {
+  const container = renderList({ ...ALL_WELL, observedAt: observedMinutesBefore(30) });
+  const cards = [...container.querySelectorAll<HTMLElement>('article.cockpit-card')];
+  expect(cards.length).toBeGreaterThan(0);
+  for (const card of cards) expect(card.style.color).toBe('');
+});
+
 test('the list shows the summary bar above the first card', () => {
   const container = renderList(ALL_WELL);
   const bar = container.querySelector('section.summary-bar');
