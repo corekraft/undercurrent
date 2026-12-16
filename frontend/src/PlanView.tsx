@@ -11,13 +11,7 @@ function StepDetail({ step }: { readonly step: PlanStep }) {
   return (
     <div className="plan-detail">
       {step.link === null ? <span className="plan-link">no link yet</span> : <a className="plan-link" href={step.link}>{step.link}</a>}{' '}
-      {step.proofLink === null ? (
-        <span className="plan-proof">{NO_PROOF}</span>
-      ) : (
-        <a className="plan-proof" href={step.proofLink}>
-          {step.proofLink}
-        </a>
-      )}
+      {step.proofLink === null ? <span className="plan-proof">{NO_PROOF}</span> : <a className="plan-proof" href={step.proofLink}>{step.proofLink}</a>}
     </div>
   );
 }
@@ -38,9 +32,7 @@ export function PlanView({ plan }: { readonly plan: Plan }) {
               className="plan-step"
               data-state={step.state}
               aria-pressed={openIndex === index}
-              onClick={() => {
-                setOpenIndex(openIndex === index ? null : index);
-              }}
+              onClick={() => { setOpenIndex(openIndex === index ? null : index); }}
             >
               <span className="plan-step-title">{step.title}</span> <span className="plan-step-state">{step.state}</span>
               {step.blockedCause === null ? null : <span className="plan-step-cause"> {step.blockedCause}</span>}
