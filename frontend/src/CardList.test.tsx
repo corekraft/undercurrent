@@ -16,10 +16,26 @@ function first(services: Snapshot['services']): Service {
   return service;
 }
 
-function renderList(snapshot: Snapshot): HTMLElement {
-  const { container } = render(<CardList snapshot={snapshot} now={NOW} />);
+function renderList(snapshot: Snapshot, now: Date = NOW): HTMLElement {
+  const { container } = render(<CardList snapshot={snapshot} source="file" now={now} />);
   return container;
 }
+
+function minutesAfter(observedAt: string, minutes: number): Date {
+  return new Date(Date.parse(observedAt) + minutes * 60_000);
+}
+
+test('the list greys the cockpit when the snapshot is more than 30 minutes old', () => {
+  const snapshot = { ...ALL_WELL, observedAt: '2026-12-16T08:55:00Z' };
+  const section = renderList(snapshot, minutesAfter(snapshot.observedAt, 31)).querySelector('section.cockpit');
+  expect(section?.getAttribute('data-stale')).toBe('true');
+});
+
+test('the list keeps its colour when the snapshot is 30 minutes old or less', () => {
+  const snapshot = { ...ALL_WELL, observedAt: '2026-12-16T08:55:00Z' };
+  const section = renderList(snapshot, minutesAfter(snapshot.observedAt, 30)).querySelector('section.cockpit');
+  expect(section?.getAttribute('data-stale')).toBe('false');
+});
 
 test('the list renders one card for each service, in the order of the rank function', () => {
   const allWell: Service = { ...first(ALL_WELL.services), name: 'billing' };

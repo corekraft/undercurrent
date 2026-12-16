@@ -178,9 +178,11 @@ function dynamicImportFailures(files) {
 const callsFetch = /\bfetch\s*(?:\?\.\s*)?\(/;
 const callsFetchFn = /\bfetchFn\s*(?:\?\.\s*)?\(/;
 
+const STATIC_FILE_PATHS = { COCKPIT_FILE_PATH: "'/cockpit-snapshot.json'" };
+
 function pathFailures(name, code) {
   return [...code.matchAll(/\bconst\s+(\w+_PATH)\b[^=]*=\s*([^;\n]*)/g)]
-    .filter(([, , value]) => !/^(['"])\/api\/[^'"]*\1$/.test(value))
+    .filter(([, constant, value]) => STATIC_FILE_PATHS[constant] !== value && !/^(['"])\/api\/[^'"]*\1$/.test(value))
     .map(([, constant]) => `${name} declares a path outside /api/: ${constant}`);
 }
 
@@ -347,6 +349,13 @@ test('the fetch check names a fetch call, a fetchFn call outside api.ts and a pa
     "api.ts calls fetchFn with no path constant: TILES_PATH + '/..'",
     'use-board.ts calls fetchFn, and only api.ts may',
     'stream.ts calls fetch',
+  ]);
+});
+
+test('the fetch check allows the static cockpit file path, and no other path outside /api/', () => {
+  assert.deepEqual(pathFailures('api.ts', "export const COCKPIT_FILE_PATH = '/cockpit-snapshot.json';"), []);
+  assert.deepEqual(pathFailures('api.ts', "export const OTHER_PATH = '/cockpit-snapshot.json';"), [
+    'api.ts declares a path outside /api/: OTHER_PATH',
   ]);
 });
 

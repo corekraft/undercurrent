@@ -1,17 +1,30 @@
-import type { Plan, Service } from './verdict';
+import type { Plan, Service, SnapshotSource } from './verdict';
 import { PlanView } from './PlanView';
 
 function Stamp({ asOf }: { readonly asOf: string }) {
   return <time dateTime={asOf}>as of {asOf}</time>;
 }
 
-export function Card({ service, plan }: { readonly service: Service; readonly plan?: Plan }) {
+export function Card({
+  service,
+  plan,
+  source,
+  asOf,
+}: {
+  readonly service: Service;
+  readonly plan?: Plan;
+  readonly source: SnapshotSource;
+  readonly asOf: string;
+}) {
   const readings = Object.entries(service.uptime).flatMap(([environment, reading]) =>
     reading === undefined ? [] : [{ environment, reading }],
   );
   return (
     <article className="cockpit-card" data-service={service.name}>
       <h2>{service.name}</h2>
+      <p className="snapshot-stamp">
+        <span className="source">{source}</span> <Stamp asOf={asOf} />
+      </p>
       <div className="plan-slot" data-slot="plan">{plan === undefined ? null : <PlanView plan={plan} />}</div>
       <h3>Ideas</h3>
       <ol className="ideas">

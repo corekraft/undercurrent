@@ -1,6 +1,6 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, test } from 'vitest';
-import type { Plan, Service } from './verdict';
+import type { Plan, Service, SnapshotSource } from './verdict';
 import { Card } from './Card';
 import { ALL_WELL, PROD_DOWN } from './fixture-snapshots';
 
@@ -15,10 +15,27 @@ function must<T>(value: T | null | undefined, missing: string): T {
   return value;
 }
 
-function renderCard(service: Service, plan?: Plan): HTMLElement {
-  render(<Card service={service} plan={plan} />);
+const OBSERVED_AT = '2026-12-16T08:59:30Z';
+
+function renderCard(service: Service, plan?: Plan, source: SnapshotSource = 'file'): HTMLElement {
+  render(<Card service={service} plan={plan} source={source} asOf={OBSERVED_AT} />);
   return must(document.querySelector<HTMLElement>('article.cockpit-card'), 'article');
 }
+
+test('a card says file for a snapshot read from the snapshot file', () => {
+  const card = renderCard(allWellService());
+  expect(must(card.querySelector('.source'), 'source word').textContent).toBe('file');
+});
+
+test('a card says live for a snapshot read from the snapshot route', () => {
+  const card = renderCard(allWellService(), undefined, 'live');
+  expect(must(card.querySelector('.source'), 'source word').textContent).toBe('live');
+});
+
+test('a card shows the observedAt stamp of its snapshot', () => {
+  const card = renderCard(allWellService());
+  expect(must(card.querySelector('.snapshot-stamp'), 'snapshot stamp').textContent).toContain(`as of ${OBSERVED_AT}`);
+});
 
 function allWellService(): Service {
   return must(ALL_WELL.services[0], 'service in the all-well fixture');

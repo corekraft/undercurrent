@@ -1,9 +1,20 @@
-import { planOf, rankServices, type Snapshot } from './verdict';
+import { planOf, rankServices, type Snapshot, type SnapshotSource } from './verdict';
 import { Card } from './Card';
 
-export function CardList({ snapshot, now }: { readonly snapshot: Snapshot; readonly now: Date }) {
+const GREY_AFTER_MS = 30 * 60_000;
+
+export function CardList({
+  snapshot,
+  source,
+  now,
+}: {
+  readonly snapshot: Snapshot;
+  readonly source: SnapshotSource;
+  readonly now: Date;
+}) {
+  const stale = now.getTime() - Date.parse(snapshot.observedAt) > GREY_AFTER_MS;
   return (
-    <section className="cockpit" aria-label="Cockpit">
+    <section className="cockpit" aria-label="Cockpit" data-stale={String(stale)}>
       <header>
         <h1>Cockpit</h1>
         <p>
@@ -11,7 +22,13 @@ export function CardList({ snapshot, now }: { readonly snapshot: Snapshot; reado
         </p>
       </header>
       {rankServices(snapshot, now).map((service, index) => (
-        <Card key={index} service={service} plan={planOf(snapshot, service)} />
+        <Card
+          key={index}
+          service={service}
+          plan={planOf(snapshot, service)}
+          source={source}
+          asOf={snapshot.observedAt}
+        />
       ))}
     </section>
   );
