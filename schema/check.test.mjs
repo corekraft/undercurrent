@@ -481,9 +481,14 @@ test('refuses a plan step link that is not a GitHub issue or pull URL, in link a
   }
 });
 
-test('refuses a plan step link longer than 80 characters', () => {
+test('refuses a plan step link or proofLink longer than 80 characters', () => {
   const long = `https://github.com/corekraft/kore/issues/${'1'.repeat(70)}`;
   assert.ok(long.length > 80);
-  const errors = checkSnapshot(schema, withStepLinks(long, null));
-  assert.equal(errorsAt(errors, '.steps[0].link').filter((error) => /over the 80-character limit/.test(error.message)).length, 1);
+  for (const field of ['link', 'proofLink']) {
+    const errors = checkSnapshot(schema, withPlansAndChanges((snapshot) => {
+      snapshot.plans[0].steps[0][field] = long;
+    }));
+    const overLimit = errorsAt(errors, `.steps[0].${field}`).filter((error) => /over the 80-character limit/.test(error.message));
+    assert.equal(overLimit.length, 1, `a ${field} of ${long.length} characters was accepted`);
+  }
 });
