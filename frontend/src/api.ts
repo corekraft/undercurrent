@@ -1,6 +1,7 @@
 import type { Snapshot, Tile } from './board-state';
 
 export const TILES_PATH = '/api/tiles';
+export const FLAGS_PATH = '/api/flags';
 export const WHOAMI_PATH = '/api/whoami';
 export const SIGN_IN_ADDRESS = '/oauth2/authorization/golden-path';
 export const SIGN_IN_TRIED_KEY = 'undercurrent.sign-in-tried';
@@ -14,6 +15,26 @@ export type FetchFn = typeof fetch;
 async function expectOk(response: Response): Promise<Response> {
   if (!response.ok) throw new Error(`HTTP ${String(response.status)}`);
   return Promise.resolve(response);
+}
+
+function onNamesOf(answer: unknown): string[] {
+  if (typeof answer !== 'object' || answer === null || Array.isArray(answer)) return [];
+  return Object.entries(answer)
+    .filter(([, state]) => state === true)
+    .map(([name]) => name);
+}
+
+export async function readOnFlags(fetchFn: FetchFn): Promise<string[]> {
+  try {
+    const response = await fetchFn(FLAGS_PATH, {
+      headers: { accept: 'application/json' },
+      credentials: 'same-origin',
+    });
+    if (!response.ok) return [];
+    return onNamesOf(await response.json());
+  } catch {
+    return [];
+  }
 }
 
 export async function fetchSnapshot(fetchFn: FetchFn): Promise<Snapshot> {
