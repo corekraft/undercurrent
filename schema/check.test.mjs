@@ -94,6 +94,13 @@ test('refuses a document over 64 KiB and accepts one of exactly 64 KiB', () => {
   assert.ok(checkSnapshot(schema, padded(cap + 1)).some((error) => /over the 65536-byte cap/.test(error.message)));
 });
 
+test('refuses a date that the calendar does not have, such as the thirtieth of February', () => {
+  const errors = checkSnapshot(schema, changed((snapshot) => {
+    firstCell(snapshot).since = '2026-02-30';
+  }));
+  assert.equal(errorsAt(errors, '.since').length, 1);
+});
+
 test('refuses a stage outside refine, approved, building, merged and outcome', () => {
   const errors = checkSnapshot(schema, changed((snapshot) => {
     firstIdea(snapshot).stage = 'done';

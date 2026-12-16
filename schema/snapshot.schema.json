@@ -1,0 +1,179 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Undercurrent cockpit snapshot",
+  "description": "One redacted snapshot that a publisher sends to Undercurrent for each registered service. Text fields hold at most 80 characters. A document is at most 64 KiB. Unknown fields are refused.",
+  "x-maxFileBytes": 65536,
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["generatedAt", "services"],
+  "properties": {
+    "generatedAt": { "$ref": "#/$defs/dateTime" },
+    "services": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/service" }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "nullableText": {
+      "type": ["string", "null"],
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "nullableDate": {
+      "type": ["string", "null"],
+      "format": "date"
+    },
+    "dateTime": {
+      "type": "string",
+      "format": "date-time",
+      "maxLength": 80
+    },
+    "nullableDateTime": {
+      "type": ["string", "null"],
+      "format": "date-time",
+      "maxLength": 80
+    },
+    "envName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+    },
+    "service": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "ideas", "features", "uptime"],
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "ideas": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/idea" }
+        },
+        "features": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/feature" }
+        },
+        "uptime": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/envName" },
+          "additionalProperties": { "$ref": "#/$defs/uptime" }
+        }
+      }
+    },
+    "idea": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "flag", "stage", "state", "blocked", "moneyAsk", "asOf"],
+      "properties": {
+        "title": { "$ref": "#/$defs/text" },
+        "flag": { "$ref": "#/$defs/nullableText" },
+        "stage": {
+          "type": "string",
+          "enum": ["refine", "approved", "building", "merged", "outcome"]
+        },
+        "state": {
+          "type": "string",
+          "enum": ["queued", "building", "merged-unproven", "worked", "did-not-work", "unclear"]
+        },
+        "blocked": { "$ref": "#/$defs/blocked" },
+        "moneyAsk": { "type": "boolean" },
+        "asOf": { "$ref": "#/$defs/dateTime" }
+      }
+    },
+    "blocked": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["cause", "sinceHours"],
+      "properties": {
+        "cause": { "$ref": "#/$defs/text" },
+        "sinceHours": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "feature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "group", "cells", "asOf"],
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "group": { "$ref": "#/$defs/nullableText" },
+        "cells": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/envName" },
+          "additionalProperties": { "$ref": "#/$defs/cell" }
+        },
+        "asOf": { "$ref": "#/$defs/dateTime" }
+      }
+    },
+    "cell": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cell", "since", "reason"],
+      "properties": {
+        "cell": {
+          "type": "string",
+          "enum": ["blank", "off", "ready", "active", "not-proven"]
+        },
+        "since": { "$ref": "#/$defs/nullableDate" },
+        "reason": {
+          "type": ["string", "null"],
+          "enum": ["test failed", "test unclear", null]
+        }
+      }
+    },
+    "uptime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "lastRecord", "strip", "worstDay", "deploys", "asOf"],
+      "properties": {
+        "state": {
+          "type": "string",
+          "enum": ["up", "down", "unknown", "not-measured"]
+        },
+        "lastRecord": { "$ref": "#/$defs/nullableDateTime" },
+        "strip": {
+          "type": "array",
+          "maxItems": 14,
+          "items": { "$ref": "#/$defs/stripDay" }
+        },
+        "worstDay": { "$ref": "#/$defs/worstDay" },
+        "deploys": { "$ref": "#/$defs/deploys" },
+        "asOf": { "$ref": "#/$defs/dateTime" }
+      }
+    },
+    "stripDay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["date", "upMinutes", "downMinutes"],
+      "properties": {
+        "date": { "$ref": "#/$defs/date" },
+        "upMinutes": { "type": "integer", "minimum": 0, "maximum": 1440 },
+        "downMinutes": { "type": "integer", "minimum": 0, "maximum": 1440 }
+      }
+    },
+    "worstDay": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["date", "downMinutes"],
+      "properties": {
+        "date": { "$ref": "#/$defs/date" },
+        "downMinutes": { "type": "integer", "minimum": 0, "maximum": 1440 }
+      }
+    },
+    "deploys": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["count", "downNear"],
+      "properties": {
+        "count": { "type": "integer", "minimum": 0 },
+        "downNear": { "type": "integer", "minimum": 0 }
+      }
+    }
+  }
+}
