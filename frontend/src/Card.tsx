@@ -27,22 +27,33 @@ function Environment({ name }: { readonly name: string }) {
   );
 }
 
+function isUnmeasuredDay(day: StripDay): boolean {
+  return day.upMinutes === null && day.downMinutes === null;
+}
+
 function dayKind(day: StripDay): 'up' | 'down' | 'none' {
-  if (day.downMinutes > 0) return 'down';
-  return day.upMinutes > 0 ? 'up' : 'none';
+  if (day.downMinutes !== null && day.downMinutes > 0) return 'down';
+  return day.upMinutes !== null && day.upMinutes > 0 ? 'up' : 'none';
 }
 
 function dayTitle(day: StripDay): string {
   const kind = dayKind(day);
   if (kind === 'down') return `${day.date}: ${String(day.downMinutes)} min down`;
+  if (isUnmeasuredDay(day)) return `${day.date}: not measured`;
   return `${day.date}: ${kind === 'up' ? 'up all day' : 'no record'}`;
 }
 
+function daysWord(count: number): string {
+  return count === 1 ? 'day' : 'days';
+}
+
 function stripLabel(strip: StripDay[]): string {
-  const downDays = strip.filter((day) => day.downMinutes > 0).length;
+  const downDays = strip.filter((day) => dayKind(day) === 'down').length;
+  const unmeasured = strip.filter(isUnmeasuredDay).length;
   const days = `Last ${String(strip.length)} days`;
-  if (downDays === 0) return `${days}: no downtime`;
-  return `${days}: ${String(downDays)} ${downDays === 1 ? 'day' : 'days'} with downtime`;
+  const downWords = downDays === 0 ? 'no downtime' : `${String(downDays)} ${daysWord(downDays)} with downtime`;
+  if (unmeasured === 0) return `${days}: ${downWords}`;
+  return `${days}: ${downWords}, ${String(unmeasured)} ${daysWord(unmeasured)} not measured`;
 }
 
 function rowFreshness(kind: FieldKind, asOf: string | null | undefined, now: Date, pageGrey: boolean): { freshness: Freshness; fresh: string } {

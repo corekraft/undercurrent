@@ -266,8 +266,8 @@
       "required": ["date", "upMinutes", "downMinutes"],
       "properties": {
         "date": { "$ref": "#/$defs/date" },
-        "upMinutes": { "type": "integer", "minimum": 0, "maximum": 1440 },
-        "downMinutes": { "type": "integer", "minimum": 0, "maximum": 1440 }
+        "upMinutes": { "type": ["integer", "null"], "minimum": 0, "maximum": 1440 },
+        "downMinutes": { "type": ["integer", "null"], "minimum": 0, "maximum": 1440 }
       }
     },
     "worstDay": {
