@@ -37,64 +37,60 @@ class ServiceActivationSource(
 
     fun stages(flags: List<String>): List<FlagStage> {
         if (ACTIVATION_SOURCE_FLAG !in states.onNames()) return emptyList()
-        val baseUrl = setting(FLAG_SERVICE_BASE_URL_VARIABLE)
-        val apiKey = setting(FLAG_SERVICE_APP_KEY_VARIABLE)
-        if (baseUrl == null || apiKey == null) {
-            val missing =
-                listOfNotNull(
-                    FLAG_SERVICE_BASE_URL_VARIABLE.takeIf { baseUrl == null },
-                    FLAG_SERVICE_APP_KEY_VARIABLE.takeIf { apiKey == null },
-                )
-            log(
-                "Unset or blank: ${missing.joinToString(", ")}. The activation source lists no " +
-                    "stages and makes no call until each one is set."
-            )
-            return emptyList()
-        }
-        return try {
-            flags.map { stageOf(baseUrl, apiKey, it) }
-        } catch (refused: ReadRefused) {
-            log(refused.reason)
-            emptyList()
+        return when (val outcome = readAll(flags)) {
+            is Outcome.Read -> {
+                outcome.stages
+            }
+
+            is Outcome.Refused -> {
+                log(outcome.reason)
+                emptyList()
+            }
         }
     }
 
+    private fun readAll(flags: List<String>): Outcome {
+        val baseUrl = setting(FLAG_SERVICE_BASE_URL_VARIABLE)
+        val apiKey = setting(FLAG_SERVICE_APP_KEY_VARIABLE)
+        return if (baseUrl == null || apiKey == null) {
+            Outcome.Refused(missingMessage(baseUrl, apiKey))
+        } else {
+            readEach(baseUrl, apiKey, flags)
+        }
+    }
+
+    private fun readEach(
+        baseUrl: String,
+        apiKey: String,
+        flags: List<String>,
+    ): Outcome =
+        try {
+            Outcome.Read(flags.map { stageOf(baseUrl, apiKey, it) })
+        } catch (refused: ReadRefused) {
+            Outcome.Refused(refused.reason)
+        }
+
     private fun setting(name: String): String? = env(name)?.takeIf { it.isNotBlank() }
+
+    private fun missingMessage(
+        baseUrl: String?,
+        apiKey: String?,
+    ): String {
+        val names =
+            listOfNotNull(
+                FLAG_SERVICE_BASE_URL_VARIABLE.takeIf { baseUrl == null },
+                FLAG_SERVICE_APP_KEY_VARIABLE.takeIf { apiKey == null },
+            )
+        return "Unset or blank: ${names.joinToString(", ")}. The activation source lists no " +
+            "stages and makes no call until each one is set."
+    }
 
     private fun stageOf(
         baseUrl: String,
         apiKey: String,
         flag: String,
     ): FlagStage {
-        val request =
-            try {
-                HttpRequest.newBuilder(
-                        URI.create(baseUrl.trimEnd('/') + "/api/v1/apps/$APP/flags/$flag")
-                    )
-                    .header("Authorization", "Bearer $apiKey")
-                    .timeout(TIMEOUT)
-                    .GET()
-                    .build()
-            } catch (invalid: IllegalArgumentException) {
-                throw ReadRefused(
-                    "$FLAG_SERVICE_BASE_URL_VARIABLE is not a valid http address, so the activation " +
-                        "source lists no stages for $flag."
-                )
-            }
-        val response =
-            try {
-                http.send(request, HttpResponse.BodyHandlers.ofString())
-            } catch (failed: IOException) {
-                throw ReadRefused(
-                    "The flag service could not be reached for the read of $flag " +
-                        "(${failed.javaClass.simpleName}), so the activation source lists no stages."
-                )
-            } catch (interrupted: InterruptedException) {
-                Thread.currentThread().interrupt()
-                throw ReadRefused(
-                    "The read of $flag was interrupted, so the activation source lists no stages."
-                )
-            }
+        val response = send(requestFor(baseUrl, apiKey, flag), flag)
         if (response.statusCode() != HTTP_OK) {
             throw ReadRefused(
                 "The flag service refused the read of $flag with status ${response.statusCode()}, " +
@@ -112,5 +108,55 @@ class ServiceActivationSource(
         return FlagStage(flag, stage.intValue())
     }
 
-    private class ReadRefused(val reason: String) : RuntimeException(reason)
+    private fun requestFor(
+        baseUrl: String,
+        apiKey: String,
+        flag: String,
+    ): HttpRequest =
+        try {
+            HttpRequest.newBuilder(
+                    URI.create(baseUrl.trimEnd('/') + "/api/v1/apps/$APP/flags/$flag")
+                )
+                .header("Authorization", "Bearer $apiKey")
+                .timeout(TIMEOUT)
+                .GET()
+                .build()
+        } catch (invalid: IllegalArgumentException) {
+            throw ReadRefused(
+                "$FLAG_SERVICE_BASE_URL_VARIABLE is not a valid http address, so the activation " +
+                    "source lists no stages for $flag.",
+                invalid,
+            )
+        }
+
+    private fun send(
+        request: HttpRequest,
+        flag: String,
+    ): HttpResponse<String> =
+        try {
+            http.send(request, HttpResponse.BodyHandlers.ofString())
+        } catch (failed: IOException) {
+            throw ReadRefused(
+                "The flag service could not be reached for the read of $flag " +
+                    "(${failed.javaClass.simpleName}), so the activation source lists no stages.",
+                failed,
+            )
+        } catch (interrupted: InterruptedException) {
+            Thread.currentThread().interrupt()
+            throw ReadRefused(
+                "The read of $flag was interrupted, so the activation source lists no stages.",
+                interrupted,
+            )
+        }
+
+    private sealed interface Outcome {
+        data class Read(val stages: List<FlagStage>) : Outcome
+
+        data class Refused(val reason: String) : Outcome
+    }
+
+    private class ReadRefused(
+        val reason: String,
+        cause: Throwable? = null,
+    ) : RuntimeException(reason, cause)
 }
