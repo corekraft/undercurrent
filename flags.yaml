@@ -72,6 +72,18 @@
         "criteria": ["a live run on kore-nonprod shows the ideas and plans of the snapshot to a signed-in browser"],
         "soakHours": 24
       }
+    },
+    {
+      "name": "undercurrent.cockpit-activation-source",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod lists the stage of each flag of the undercurrent service from the flag service read call"],
+        "soakHours": 24
+      }
     }
   ]
 }

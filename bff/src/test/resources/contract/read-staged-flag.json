@@ -1,0 +1,14 @@
+{
+  "app" : "undercurrent",
+  "flag" : "cockpit-look-first-title",
+  "kind" : "staged",
+  "source" : "service",
+  "stage" : 1,
+  "revision" : 3,
+  "digest" : "sha256:aaa",
+  "owner" : "undercurrent-lead",
+  "safety_pattern" : "dark-launch",
+  "expires_on" : "2099-01-01",
+  "clock_starts_at" : "2027-01-01T00:00:00Z",
+  "read_lag_seconds" : 30
+}
