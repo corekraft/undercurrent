@@ -90,6 +90,9 @@ class ServiceActivationSource(
         apiKey: String,
         flag: String,
     ): FlagStage {
+        // Capability request: https://github.com/corekraft/kore/issues/6222.
+        // The flag service read API is not yet a listed public contract.
+        // The flag stays off until that issue closes.
         val response = send(requestFor(baseUrl, apiKey, flag), flag)
         if (response.statusCode() != HTTP_OK) {
             throw ReadRefused(
