@@ -12,6 +12,14 @@ internal fun startApp(vararg properties: String): ConfigurableApplicationContext
         .properties("spring.jmx.enabled=false", *properties)
         .run("--server.port=0")
 
+internal fun startAppWith(
+    beans: Class<*>,
+    vararg properties: String,
+): ConfigurableApplicationContext =
+    SpringApplicationBuilder(Application::class.java, beans)
+        .properties("spring.jmx.enabled=false", *properties)
+        .run("--server.port=0")
+
 internal fun ConfigurableApplicationContext.port(): Int =
     environment.getProperty("local.server.port")!!.toInt()
 
