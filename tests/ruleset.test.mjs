@@ -51,9 +51,12 @@ test('the pull_request rule allows squash as the only merge method', () => {
   assert.deepEqual(parameters.allowed_merge_methods, ['squash']);
 });
 
-test('the required_status_checks rule requires only the check context, from GitHub Actions', () => {
+test('the required_status_checks rule requires the check and app-check / check contexts, from GitHub Actions', () => {
   const checks = ruleOfType(loadRuleset(), 'required_status_checks').parameters.required_status_checks;
-  assert.deepEqual(checks, [{ context: 'check', integration_id: actionsIntegrationId }]);
+  assert.deepEqual(checks, [
+    { context: 'check', integration_id: actionsIntegrationId },
+    { context: 'app-check / check', integration_id: actionsIntegrationId },
+  ]);
 });
 
 test('the required_status_checks rule does not require a branch to be up to date before merge', () => {
