@@ -1,4 +1,4 @@
-import { QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { BoardView } from './BoardView';
 import { CardList } from './CardList';
@@ -6,6 +6,8 @@ import { readAvailability, readCockpitSnapshot, readOnFlags, type CockpitReading
 import { COCKPIT_SCREEN_FLAG, FLAGS_KEY } from './flags';
 import { Ribbon } from './Ribbon';
 import { createQueryClient } from './query-client';
+import { HEARTBEAT_FLAG } from './heartbeat';
+import { useHeartbeat } from './use-heartbeat';
 
 const COCKPIT_KEY = ['cockpit-snapshot'] as const;
 const AVAILABILITY_KEY = ['cockpit-availability'] as const;
@@ -13,16 +15,24 @@ const AVAILABILITY_FLAG = 'undercurrent.cockpit-availability';
 const AVAILABILITY_EVERY_MS = 30_000;
 const PENDING_AVAILABILITY = { kind: 'pending' } as const;
 
+const currentFetch = (): typeof fetch => globalThis.fetch;
+
 function useCockpit() {
+  const client = useQueryClient();
   const { data: onFlags = [] } = useQuery({
     queryKey: FLAGS_KEY,
     queryFn: () => readOnFlags(globalThis.fetch),
   });
   const cockpitOn = onFlags.includes(COCKPIT_SCREEN_FLAG);
   const availabilityOn = onFlags.includes(AVAILABILITY_FLAG);
+  const heartbeat = useHeartbeat(cockpitOn && availabilityOn && onFlags.includes(HEARTBEAT_FLAG), currentFetch);
   const { data: reading } = useQuery({
     queryKey: COCKPIT_KEY,
-    queryFn: () => readCockpitSnapshot(globalThis.fetch),
+    queryFn: async () => {
+      const next = await readCockpitSnapshot(globalThis.fetch);
+      if (next.kind === 'refused' && client.getQueryData<CockpitReading>(COCKPIT_KEY)?.kind === 'shown') throw new Error(next.message);
+      return next;
+    },
     enabled: cockpitOn,
   });
   const { data: availability } = useQuery({
@@ -31,18 +41,18 @@ function useCockpit() {
     enabled: availabilityOn,
     refetchInterval: AVAILABILITY_EVERY_MS,
   });
-  return { cockpitOn, reading, availability: availabilityOn ? (availability ?? PENDING_AVAILABILITY) : null };
+  return { cockpitOn, reading, heartbeat, availability: availabilityOn ? (availability ?? PENDING_AVAILABILITY) : null };
 }
 
-function Refusal({ reading }: { readonly reading: CockpitReading | null | undefined }) {
+function Refusal({ reading }: { readonly reading: CockpitReading | undefined }) {
   if (reading?.kind !== 'refused') return null;
   return <p role="alert">The cockpit snapshot was refused: {reading.message}</p>;
 }
 
 function Page() {
-  const { cockpitOn, reading, availability } = useCockpit();
+  const { cockpitOn, reading, availability, heartbeat } = useCockpit();
   if (cockpitOn && reading?.kind === 'shown') {
-    return <CardList snapshot={reading.snapshot} source={reading.source} now={new Date()} availability={availability} />;
+    return <CardList snapshot={reading.snapshot} source={reading.source} now={new Date()} availability={availability} heartbeat={heartbeat} />;
   }
   return (
     <>

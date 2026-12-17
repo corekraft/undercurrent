@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { SummaryBar, type AvailabilityShown } from './SummaryBar';
+import type { HeartbeatView } from './heartbeat';
 import { ALL_WELL, PROD_DOWN } from './fixture-snapshots';
 import { readVerdict, type Idea, type Plan, type Service, type Snapshot, type Uptime } from './verdict';
 
@@ -15,6 +16,7 @@ const PROD = 'kore-prod';
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
 });
 
 function must<T>(value: T | undefined, missing: string): T {
@@ -487,4 +489,44 @@ test('with state Up, Cannot tell, a sign-in reading or a pending reading Look fi
 test('with the flag off Look first names no availability item', () => {
   const texts = lookFirstTexts(renderWith(prodDownWithStaleIdeas(), null));
   expect(texts.join(' ')).not.toContain('the application');
+});
+
+const GOOD_CHECK = '2026-12-16T08:59:45Z';
+
+function renderBeating(reading: AvailabilityShown, heartbeat: HeartbeatView | null): HTMLElement {
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+  vi.setSystemTime(NOW);
+  const { container } = render(<SummaryBar snapshot={ALL_WELL} now={NOW} availability={reading} heartbeat={heartbeat} />);
+  return container;
+}
+
+function beatLines(container: HTMLElement): (string | null)[] {
+  return [...container.querySelectorAll('.summary-beat')].map((line) => line.textContent);
+}
+
+test('a good application check shows the parts running and how long ago the application answered', () => {
+  const container = renderBeating(answerOf('up'), { kind: 'good', lastGoodAt: GOOD_CHECK });
+  expect(beatLines(container)).toStrictEqual(['Parts running: 1 of 1', 'Application answers, checked 15 seconds ago']);
+  expect(container.querySelector('.summary-checked')).toBeNull();
+});
+
+test('one failed check keeps the big word and changes only the small line', () => {
+  const container = renderBeating(answerOf('up'), { kind: 'failing', lastGoodAt: GOOD_CHECK });
+  expect(bigText(container)).toBe('Up');
+  expect(beatLines(container)[1]).toBe('Application did not answer, last good check 15 seconds ago');
+});
+
+test.each([
+  ['two failed checks show Down with the time of the last good check', 'down', { kind: 'down', lastGoodAt: GOOD_CHECK }, 'Down', 'Application does not answer, last good check at 08:59:45 UTC'],
+  ['pods that are down with no check yet show Down with the reason', 'down', { kind: 'none', lastGoodAt: null }, 'Down', 'No application check yet'],
+  ['no check yet shows Cannot tell with the reason', 'cannot-tell', { kind: 'none', lastGoodAt: null }, 'Cannot tell', 'No application check yet'],
+  ['an offline browser shows Cannot tell with the reason, not Down', 'cannot-tell', { kind: 'offline', lastGoodAt: GOOD_CHECK }, 'Cannot tell', 'This browser is offline, so the application cannot be checked'],
+] as const)('%s', (_name, state, view, word, line) => {
+  const container = renderBeating(answerOf(state), view);
+  expect(bigText(container)).toBe(word);
+  expect(beatLines(container)[1]).toBe(line);
+});
+
+test('pods that give no count show the parts running as not known', () => {
+  expect(beatLines(renderBeating({ kind: 'sign-in' }, { kind: 'good', lastGoodAt: GOOD_CHECK }))[0]).toBe('Parts running: not known');
 });

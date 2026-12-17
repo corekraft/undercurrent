@@ -21,17 +21,17 @@ test('a flag the answer sets to anything but JSON true, or leaves out, is off', 
   expect(await readOnFlags(fetchFn)).toStrictEqual([]);
 });
 
-test('an unreachable flags endpoint reads every flag as off', async () => {
+test('an unreachable flags endpoint is a failed read, so the caller can keep its last good answer', async () => {
   const fetchFn = () => Promise.reject(new TypeError('network down'));
-  expect(await readOnFlags(fetchFn)).toStrictEqual([]);
+  await expect(readOnFlags(fetchFn)).rejects.toThrow('network down');
 });
 
-test('a status outside 2xx reads every flag as off, even when the body says true', async () => {
+test('a status outside 2xx is a failed read, even when the body says true', async () => {
   const { fetchFn } = fakeFetch(() => reply(404, { [COCKPIT_SCREEN_FLAG]: true }));
-  expect(await readOnFlags(fetchFn)).toStrictEqual([]);
+  await expect(readOnFlags(fetchFn)).rejects.toThrow('HTTP 404');
 });
 
-test('an answer that is not a JSON object reads every flag as off', async () => {
+test('an answer that is not a JSON object is a failed read', async () => {
   const { fetchFn } = fakeFetch(() => reply(200, [COCKPIT_SCREEN_FLAG]));
-  expect(await readOnFlags(fetchFn)).toStrictEqual([]);
+  await expect(readOnFlags(fetchFn)).rejects.toThrow('not a JSON object');
 });

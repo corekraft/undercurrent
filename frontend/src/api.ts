@@ -22,23 +22,17 @@ async function expectOk(response: Response): Promise<Response> {
 }
 
 function onNamesOf(answer: unknown): string[] {
-  if (typeof answer !== 'object' || answer === null || Array.isArray(answer)) return [];
+  if (typeof answer !== 'object' || answer === null || Array.isArray(answer)) throw new Error('The flags answer is not a JSON object');
   return Object.entries(answer)
     .filter(([, state]) => state === true)
     .map(([name]) => name);
 }
 
 export async function readOnFlags(fetchFn: FetchFn): Promise<string[]> {
-  try {
-    const response = await fetchFn(FLAGS_PATH, {
-      headers: { accept: 'application/json' },
-      credentials: 'same-origin',
-    });
-    if (!response.ok) return [];
-    return onNamesOf(await response.json());
-  } catch {
-    return [];
-  }
+  const response = await expectOk(
+    await fetchFn(FLAGS_PATH, { headers: { accept: 'application/json' }, credentials: 'same-origin' }),
+  );
+  return onNamesOf(await response.json());
 }
 
 export async function fetchSnapshot(fetchFn: FetchFn): Promise<Snapshot> {
@@ -60,19 +54,11 @@ function readingOf(text: string, source: SnapshotSource): CockpitReading {
   return { kind: 'shown', snapshot: JSON.parse(text) as CockpitSnapshot, source };
 }
 
-export async function readCockpitSnapshot(fetchFn: FetchFn): Promise<CockpitReading | null> {
-  try {
-    const live = await fetchFn(COCKPIT_SNAPSHOT_PATH, {
-      headers: { accept: 'application/json' },
-      credentials: 'same-origin',
-    });
-    const fromFile = live.status === 404;
-    const response = fromFile ? await fetchFn(COCKPIT_FILE_PATH) : live;
-    if (!response.ok) return null;
-    return readingOf(await response.text(), fromFile ? 'file' : 'live');
-  } catch {
-    return null;
-  }
+export async function readCockpitSnapshot(fetchFn: FetchFn): Promise<CockpitReading> {
+  const live = await fetchFn(COCKPIT_SNAPSHOT_PATH, { headers: { accept: 'application/json' }, credentials: 'same-origin' });
+  const fromFile = live.status === 404;
+  const response = await expectOk(fromFile ? await fetchFn(COCKPIT_FILE_PATH) : live);
+  return readingOf(await response.text(), fromFile ? 'file' : 'live');
 }
 
 export const COCKPIT_AVAILABILITY_PATH = '/api/cockpit/availability';
@@ -133,6 +119,41 @@ export async function readAvailability(fetchFn: FetchFn): Promise<AvailabilityRe
   });
   try {
     return await Promise.race([answerOfAvailability(fetchFn, controller.signal), expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export const HEARTBEAT_TIMEOUT_MS = 5_000;
+
+function hasSeq(body: unknown): boolean {
+  return typeof body === 'object' && body !== null && typeof (body as { seq?: unknown }).seq === 'number';
+}
+
+async function answered(fetchFn: FetchFn, signal: AbortSignal): Promise<boolean> {
+  try {
+    const response = await fetchFn(TILES_PATH, {
+      headers: { accept: 'application/json' },
+      credentials: 'same-origin',
+      signal,
+    });
+    return response.status === 200 && hasSeq(await response.json());
+  } catch {
+    return false;
+  }
+}
+
+export async function checkApplication(fetchFn: FetchFn): Promise<boolean> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve(false);
+    }, HEARTBEAT_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([answered(fetchFn, controller.signal), expired]);
   } finally {
     clearTimeout(timer);
   }

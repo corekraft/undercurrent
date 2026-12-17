@@ -184,19 +184,19 @@ test('a snapshot file that holds a token is refused, and the refusal names the t
     .mockResolvedValueOnce(statusReply(404))
     .mockResolvedValueOnce(cockpitFile(REFUSED_COCKPIT_TEXT));
   const reading = await readCockpitSnapshot(fetchFn);
-  if (reading?.kind !== 'refused') throw new Error('the file was not refused');
+  if (reading.kind !== 'refused') throw new Error('the file was not refused');
   expect(reading.message).toContain('holds a token or a private path');
 });
 
-test('a status other than 404 from the cockpit snapshot route reads as no snapshot, and loads no file', async () => {
+test('a status other than 404 from the cockpit snapshot route is a failed read, and loads no file', async () => {
   const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(statusReply(500)));
-  expect(await readCockpitSnapshot(fetchFn)).toBeNull();
+  await expect(readCockpitSnapshot(fetchFn)).rejects.toThrow('HTTP 500');
   expect(requestedPaths(fetchFn)).toEqual([COCKPIT_SNAPSHOT_PATH]);
 });
 
-test('an unreachable cockpit snapshot route reads as no snapshot', async () => {
+test('an unreachable cockpit snapshot route is a failed read', async () => {
   const fetchFn = vi.fn<FetchFn>(() => Promise.reject(new TypeError('network down')));
-  expect(await readCockpitSnapshot(fetchFn)).toBeNull();
+  await expect(readCockpitSnapshot(fetchFn)).rejects.toThrow('network down');
 });
 
 const AVAILABILITY_ANSWER = {
