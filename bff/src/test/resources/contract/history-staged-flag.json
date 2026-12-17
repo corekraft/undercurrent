@@ -1,0 +1,32 @@
+[ {
+  "kind" : "declare",
+  "at" : "2027-01-01T00:00:00Z",
+  "actor" : "platform-agent-test",
+  "role" : "platform-agent",
+  "reason" : "declare the flag from the release manifest",
+  "proof" : null,
+  "from_stage" : null,
+  "to_stage" : 0
+}, {
+  "kind" : "audience",
+  "at" : "2027-01-01T00:00:00Z",
+  "actor" : "platform-agent-test",
+  "role" : "platform-agent",
+  "reason" : "name the user of the first proof",
+  "proof" : null,
+  "from_stage" : 0,
+  "to_stage" : 0
+}, {
+  "kind" : "advance",
+  "at" : "2027-01-01T00:00:00Z",
+  "actor" : "platform-agent-test",
+  "role" : "platform-agent",
+  "reason" : "stage 1 proof is green",
+  "proof" : {
+    "source" : "live-run",
+    "reference" : "run-0001",
+    "digest" : "sha256:aaa"
+  },
+  "from_stage" : 0,
+  "to_stage" : 1
+} ]
