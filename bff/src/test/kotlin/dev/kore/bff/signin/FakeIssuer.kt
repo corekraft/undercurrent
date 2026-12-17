@@ -20,6 +20,7 @@ internal object FakeIssuer {
     const val SUBJECT = "probe-subject"
     const val ACCESS_TOKEN = "test-only-access-token"
     const val REFRESH_TOKEN = "test-only-refresh-token"
+    const val PROBER_AUDIENCE = "undercurrent"
     private const val LIFETIME_SECONDS = 300L
 
     private val key: RSAKey = RSAKeyGenerator(2048).keyID("fake-issuer").generate()
@@ -51,6 +52,22 @@ internal object FakeIssuer {
     private fun tokens(nonce: String): String =
         """{"access_token":"$ACCESS_TOKEN","refresh_token":"$REFRESH_TOKEN",""" +
             """"token_type":"Bearer","expires_in":$LIFETIME_SECONDS,"id_token":"${idToken(nonce)}"}"""
+
+    fun signedToken(
+        issuer: String = uri,
+        audience: String = PROBER_AUDIENCE,
+        expiresAt: Instant = Instant.now().plusSeconds(LIFETIME_SECONDS),
+    ): String {
+        val claims =
+            JWTClaimsSet.Builder()
+                .issuer(issuer)
+                .subject("undercurrent-prober")
+                .audience(audience)
+                .expirationTime(Date.from(expiresAt))
+                .build()
+        val header = JWSHeader.Builder(JWSAlgorithm.RS256).keyID(key.keyID).build()
+        return SignedJWT(header, claims).apply { sign(RSASSASigner(key)) }.serialize()
+    }
 
     private fun idToken(nonce: String): String {
         val now = Instant.now()
