@@ -1,5 +1,6 @@
 package dev.kore.bff.cockpit
 
+import dev.kore.bff.Application
 import dev.kore.bff.PostgresForTests
 import dev.kore.bff.flags.FlagStates
 import dev.kore.bff.get
@@ -11,31 +12,45 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
 import java.sql.DriverManager
 import java.time.Instant
+import java.util.function.Supplier
+import org.springframework.beans.factory.config.BeanDefinitionCustomizer
+import org.springframework.boot.builder.SpringApplicationBuilder
+import org.springframework.context.ApplicationContextInitializer
 import org.springframework.context.ConfigurableApplicationContext
+import org.springframework.context.support.GenericApplicationContext
 import org.springframework.test.web.servlet.MvcResult
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ObjectNode
 
 private const val ROUTE = "/api/cockpit/snapshot"
 private const val FLAG_ON = """{"undercurrent.cockpit-snapshot":true}"""
 private const val OBSERVED = "2026-12-16T10:00:00Z"
 private const val LATER = "2026-12-16T12:00:00Z"
+private const val POSTED = "2026-12-16T12:05:00Z"
+private const val STEP_TWO = "undercurrent:planstep:01JZ8Q3K5M7N9P2R4T6V8W0X2E"
+private const val STEP_GONE = "undercurrent:planstep:01JZ8Q3K5M7N9P2R4T6V8W0X2F"
 private const val IDEA = "undercurrent:idea:01JZ8Q3K5M7N9P2R4T6V8W0X2A"
 private const val OTHER_IDEA = "delivery-probe:idea:01JZ8Q3K5M7N9P2R4T6V8W0X2D"
 private const val PLAN = "undercurrent:plan:01JZ8Q3K5M7N9P2R4T6V8W0X2B"
 private const val STEP = "undercurrent:planstep:01JZ8Q3K5M7N9P2R4T6V8W0X2C"
 private const val IDEA_BODY =
     """{"title":"Ship the read route","flag":null,"stage":"building","state":"building","blocked":null,"moneyAsk":false}"""
+private const val FULL_IDEA =
+    """{"title":"Ship the read route","flag":null,"stage":"building","state":"building","blocked":null,"moneyAsk":false,"subjectKey":"$IDEA","lastChange":null,"goal":"g","aliases":[],"fileGone":false,"replaces":null}"""
 private val MAPPER = ObjectMapper()
 
-private class FakeLatestView(private val records: List<LatestRecord>) : LatestView {
+private class FakeLatestView(
+    private val records: List<LatestRecord>,
+    private val lastPostAt: Instant? = Instant.parse(POSTED),
+) : LatestView {
     var reads = 0
 
-    override fun all(): List<LatestRecord> {
+    override fun read(): Latest {
         reads += 1
-        return records
+        return Latest(records, lastPostAt)
     }
 }
 
@@ -48,7 +63,26 @@ private fun latest(
 ) = LatestRecord(id, subjectKey, kind, MAPPER.readTree(body), Instant.parse(at))
 
 private val PLAN_RECORD =
-    latest(4, PLAN, "plan", """{"service":"undercurrent","purpose":"ship","source":"kore"}""")
+    latest(
+        4,
+        PLAN,
+        "plan",
+        """{"service":"undercurrent","purpose":"ship","source":{"file":"plan.md","version":"1"},""" +
+            """"stepKeys":["$STEP"]}""",
+    )
+
+private fun stepRecord(
+    id: Long,
+    key: String,
+    alias: String,
+) =
+    latest(
+        id,
+        key,
+        "planstep",
+        """{"planKey":"$PLAN","alias":"$alias","title":"t","state":"now","blockedCause":null,""" +
+            """"replaces":null,"link":null,"proofLink":null}""",
+    )
 
 private fun perform(
     view: LatestView?,
@@ -69,6 +103,7 @@ class SnapshotRouteTest :
                 val view =
                     FakeLatestView(
                         listOf(
+                            PLAN_RECORD,
                             latest(2, IDEA, "idea", IDEA_BODY, LATER),
                             latest(3, OTHER_IDEA, "idea", IDEA_BODY),
                         )
@@ -77,25 +112,16 @@ class SnapshotRouteTest :
                 val answer = MAPPER.readTree(perform(view).response.contentAsString)
 
                 answer.get("generatedAt").asString() shouldBe LATER
-                answer.service("undercurrent").get("ideas").single() shouldBe
-                    MAPPER.readTree(IDEA_BODY)
+                val idea = answer.service("undercurrent").get("ideas").single() as ObjectNode
+                idea.get("asOf").asString() shouldBe POSTED
+                idea.deepCopy().apply { remove("asOf") } shouldBe MAPPER.readTree(IDEA_BODY)
                 answer.service("undercurrent").get("features").size() shouldBe 0
                 answer.service("undercurrent").get("uptime").size() shouldBe 0
                 answer.service("delivery-probe").get("ideas").size() shouldBe 1
             }
 
             it("answers each plan with its steps, and a step's lastChange as null") {
-                val step =
-                    latest(
-                        5,
-                        STEP,
-                        "planstep",
-                        """
-                        {"planKey":"$PLAN","alias":"read-route","title":"Read route",
-                         "state":"building","blockedCause":null,"replaces":null}
-                        """
-                            .trimIndent(),
-                    )
+                val step = stepRecord(5, STEP, "read-route")
 
                 val answer =
                     MAPPER.readTree(
@@ -109,14 +135,66 @@ class SnapshotRouteTest :
                 answered.get("alias").asString() shouldBe "read-route"
                 answered.get("subjectKey").asString() shouldBe STEP
                 answered.get("lastChange").isNull shouldBe true
+                answered.get("link").isNull shouldBe true
+                answered.get("proofLink").isNull shouldBe true
                 answered.has("planKey") shouldBe false
             }
 
-            it("answers the no-data body when the latest view holds no record") {
-                val answer =
-                    MAPPER.readTree(perform(FakeLatestView(emptyList())).response.contentAsString)
+            it("answers the steps in the order the plan names them, and not a step it dropped") {
+                val plan =
+                    latest(
+                        4,
+                        PLAN,
+                        "plan",
+                        """{"service":"undercurrent","purpose":"ship","source":{"file":"p.md","version":"1"},""" +
+                            """"stepKeys":["$STEP_TWO","$STEP"]}""",
+                    )
+                val records =
+                    listOf(
+                        plan,
+                        stepRecord(5, STEP, "one"),
+                        stepRecord(6, STEP_TWO, "two"),
+                        stepRecord(7, STEP_GONE, "gone"),
+                    )
 
-                answer shouldBe MAPPER.readTree("""{"generatedAt":null,"services":[],"plans":[]}""")
+                val answer =
+                    MAPPER.readTree(perform(FakeLatestView(records)).response.contentAsString)
+
+                answer.get("plans").single().get("steps").toList().map {
+                    it.get("alias").asString()
+                } shouldBe listOf("two", "one")
+            }
+
+            it(
+                "answers observedAt as the time of the last post, and every field the schema requires"
+            ) {
+                val records =
+                    listOf(
+                        PLAN_RECORD,
+                        stepRecord(5, STEP, "read-route"),
+                        latest(2, IDEA, "idea", FULL_IDEA, LATER),
+                    )
+
+                val answer =
+                    MAPPER.readTree(perform(FakeLatestView(records)).response.contentAsString)
+
+                answer.get("observedAt").asString() shouldBe POSTED
+                SchemaCheck.check(answer) shouldBe emptyList()
+            }
+
+            it(
+                "answers 404 when the latest view holds no plan record, so the page keeps the file"
+            ) {
+                perform(FakeLatestView(listOf(latest(2, IDEA, "idea", IDEA_BODY))))
+                    .response
+                    .status shouldBe 404
+                perform(FakeLatestView(emptyList())).response.status shouldBe 404
+            }
+
+            it("answers 404 when a plan is stored and no post time is known") {
+                perform(FakeLatestView(listOf(PLAN_RECORD), lastPostAt = null))
+                    .response
+                    .status shouldBe 404
             }
 
             it("copies no token and no private path from a plan step into the answer") {
@@ -126,7 +204,7 @@ class SnapshotRouteTest :
                         STEP,
                         "planstep",
                         """
-                        {"planKey":"$PLAN","alias":"a","title":"t","state":"queued",
+                        {"planKey":"$PLAN","alias":"a","title":"t","state":"now",
                          "blockedCause":null,"replaces":null,
                          "token":"ghp_example","path":"/home/agent/secret"}
                         """
@@ -156,6 +234,52 @@ class SnapshotRouteTest :
 
             it("answers 503 while no database is configured for the records") {
                 perform(view = null).response.status shouldBe 503
+            }
+        }
+    })
+
+private val SIGNED_OUT_VIEW = FakeLatestView(listOf(PLAN_RECORD, stepRecord(5, STEP, "read-route")))
+
+private val FLAG_ON_AND_COUNTING_VIEW =
+    ApplicationContextInitializer<GenericApplicationContext> { context ->
+        context.registerBean(
+            "snapshotFlagOn",
+            FlagStates::class.java,
+            Supplier { FlagStates { FLAG_ON } },
+            BeanDefinitionCustomizer {
+                it.isPrimary = true
+            },
+        )
+        context.registerBean("countingView", LatestView::class.java, Supplier { SIGNED_OUT_VIEW })
+    }
+
+class SnapshotRouteSignedOutTest :
+    DescribeSpec({
+        lateinit var context: ConfigurableApplicationContext
+
+        beforeSpec {
+            context =
+                SpringApplicationBuilder(Application::class.java)
+                    .initializers(FLAG_ON_AND_COUNTING_VIEW)
+                    .properties(
+                        "spring.jmx.enabled=false",
+                        "GOLDEN_PATH_SIGNIN=true",
+                        "OIDC_ISSUER_URI=${FakeIssuer.uri}",
+                        "OIDC_CLIENT_ID=golden-path",
+                        "OIDC_CLIENT_SECRET=test-only-secret-value",
+                    )
+                    .run("--server.port=0")
+        }
+        afterSpec { context.close() }
+
+        describe("GET /api/cockpit/snapshot with the snapshot flag on and sign-in on") {
+            it("sends a signed-out request to sign-in and reads and answers no record") {
+                val response = context.get(ROUTE)
+
+                response.statusCode() shouldBe 302
+                response.headers().firstValue("Location").orElse("") shouldNotContain ROUTE
+                response.body() shouldNotContain "read-route"
+                SIGNED_OUT_VIEW.reads shouldBe 0
             }
         }
     })
@@ -204,11 +328,26 @@ class JdbcLatestViewTest :
                     }
 
                 withPool(database) { pool ->
-                    val records = JdbcLatestView(pool).all()
+                    val records = JdbcLatestView(pool).read().records
 
                     records.size shouldBe 1
                     records.single().body.get("title").asString() shouldBe "new"
                     records.single().observedAt shouldBe Instant.parse(LATER)
+                }
+            }
+
+            it("returns the time of the last post from the heartbeat, and null before any post") {
+                val database = PostgresForTests.migratedDatabase()
+                withPool(database) { pool -> JdbcLatestView(pool).read().lastPostAt shouldBe null }
+                DriverManager.getConnection(database.url, database.username, database.password)
+                    .use { connection ->
+                        connection.createStatement().use {
+                            it.execute("INSERT INTO heartbeat VALUES ('cockpit', '$POSTED')")
+                        }
+                    }
+
+                withPool(database) { pool ->
+                    JdbcLatestView(pool).read().lastPostAt shouldBe Instant.parse(POSTED)
                 }
             }
         }

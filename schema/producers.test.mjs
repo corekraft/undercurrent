@@ -31,7 +31,8 @@ const readerFixtures = new Set([
   'bff/src/main/kotlin/dev/kore/bff/cockpit/SnapshotRecordAppender.kt',
   // Builds the snapshot body from the latest view for a signed-in reader and never posts it.
   'bff/src/main/kotlin/dev/kore/bff/cockpit/SnapshotRoute.kt',
-  'bff/src/test/kotlin/dev/kore/bff/cockpit/SnapshotRouteTest.kt',
+  // Posts an accepted fixture to the in-memory route and reads it back. It never posts it anywhere.
+  'bff/src/test/kotlin/dev/kore/bff/cockpit/PlanStoreEndToEndTest.kt',
 ]);
 
 function walk(directory, found) {
