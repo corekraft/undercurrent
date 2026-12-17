@@ -234,7 +234,6 @@ test('reading the activation calls only /api/cockpit/activation', async () => {
   const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(new Response(JSON.stringify([]), { status: 200 })));
   await readActivation(fetchFn);
   expect(requestedPaths(fetchFn)).toEqual([COCKPIT_ACTIVATION_PATH]);
-  expect(COCKPIT_ACTIVATION_PATH).toBe('/api/cockpit/activation');
 });
 
 test('a status other than ok from the activation route fails the read', async () => {

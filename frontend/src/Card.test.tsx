@@ -325,13 +325,9 @@ test('a card shows no text field longer than 80 characters', () => {
   }
 });
 
-function flagRows(card: HTMLElement): HTMLElement[] {
-  return [...card.querySelectorAll<HTMLElement>('.activation li')];
-}
-
 test('a card shows the stage and the proof of each flag from the activation answer, in the order of the answer', () => {
   const card = renderCard(allWellService(), undefined, 'file', 'ok', false, ACTIVATION);
-  const rows = flagRows(card);
+  const rows = [...card.querySelectorAll<HTMLElement>('.activation li')];
   expect(rows).toHaveLength(ACTIVATION.length);
   const screen = must(rows[0], 'first flag row');
   expect(screen.querySelector('.flag-name')?.textContent).toBe('cockpit-screen');
@@ -350,7 +346,9 @@ test('a card says no proof for a flag whose stage holds no proof in the answer',
     },
   ];
   const card = renderCard(allWellService(), undefined, 'file', 'ok', false, answer);
-  expect(must(flagRows(card)[0], 'flag row').querySelector('.proof')?.textContent).toBe('no proof for stage 2');
+  expect(must(card.querySelector('.activation li'), 'flag row').querySelector('.proof')?.textContent).toBe(
+    'no proof for stage 2',
+  );
 });
 
 test('a card with an empty activation answer shows no flags section, as it does with the activation source flag off', () => {

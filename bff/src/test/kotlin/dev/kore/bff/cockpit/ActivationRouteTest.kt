@@ -40,9 +40,6 @@ private fun recorded(name: String): String =
         it.readBytes().decodeToString()
     }
 
-// A stub of the flag service. It answers the recorded read answer to each read call and the
-// recorded
-// history answer to each history call. It records each request path.
 private class RecordedFlagService(private val refuse: Boolean = false) : AutoCloseable {
     private val server =
         HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
@@ -69,14 +66,14 @@ private class RecordedFlagService(private val refuse: Boolean = false) : AutoClo
     override fun close() = server.stop(0)
 }
 
-private fun mockMvcFor(
+private fun answer(
     state: String,
-    env: Map<String, String>,
+    service: RecordedFlagService,
     logged: MutableList<String>,
 ): MockMvc =
     MockMvcBuilders.standaloneSetup(
             ActivationRoute(
-                source = sourceFor(state, env, logged),
+                source = sourceFor(state, envOf(service.url, APP_KEY), logged),
                 states = FlagStates { state },
                 manifest = MANIFEST,
             )
@@ -92,10 +89,7 @@ class ActivationRouteTest :
                 val logged = mutableListOf<String>()
                 RecordedFlagService().use { service ->
                     val response =
-                        mockMvcFor(FLAG_ON, envOf(service.url, APP_KEY), logged)
-                            .perform(get(ROUTE))
-                            .andReturn()
-                            .response
+                        answer(FLAG_ON, service, logged).perform(get(ROUTE)).andReturn().response
 
                     response.status shouldBe 200
                     json(response.contentAsString) shouldBe
@@ -129,10 +123,7 @@ class ActivationRouteTest :
                 val logged = mutableListOf<String>()
                 RecordedFlagService().use { service ->
                     val response =
-                        mockMvcFor("{}", envOf(service.url, APP_KEY), logged)
-                            .perform(get(ROUTE))
-                            .andReturn()
-                            .response
+                        answer("{}", service, logged).perform(get(ROUTE)).andReturn().response
 
                     response.status shouldBe 200
                     response.contentAsString shouldBe "[]"
@@ -147,10 +138,7 @@ class ActivationRouteTest :
                 val logged = mutableListOf<String>()
                 RecordedFlagService(refuse = true).use { service ->
                     val response =
-                        mockMvcFor(FLAG_ON, envOf(service.url, APP_KEY), logged)
-                            .perform(get(ROUTE))
-                            .andReturn()
-                            .response
+                        answer(FLAG_ON, service, logged).perform(get(ROUTE)).andReturn().response
 
                     response.status shouldBe 200
                     json(response.contentAsString) shouldBe

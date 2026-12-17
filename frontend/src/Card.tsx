@@ -139,9 +139,7 @@ function FlagRow({ flag }: { readonly flag: ActivationStage }) {
   return (
     <li>
       <span className="flag-name">{flag.flag}</span>
-      <span className="chip" data-stage={flag.stage}>
-        {`stage ${String(flag.stage)}`}
-      </span>
+      <span className="chip" data-stage={flag.stage}>{`stage ${String(flag.stage)}`}</span>
       <span className="proof">{proofLine(flag.stage, flag.proofs)}</span>
     </li>
   );
