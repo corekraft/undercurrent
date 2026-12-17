@@ -236,12 +236,12 @@ const HEARTBEAT_FLAG = 'undercurrent.cockpit-heartbeat';
 const BOARD_LOADS_BEFORE_FLAGS = 1;
 const PODS_UP = { state: 'up', parts: [{ name: 'undercurrent-bff', availableReplicas: 1, specReplicas: 1 }], checkedAt: '2026-12-16T09:00:00Z' };
 
-function beating(flags: Record<string, boolean>, tilesReply: () => Response, unreachable: () => boolean = () => false) {
+function beating(flags: Record<string, boolean>, tilesReply: () => Response, unreachable: () => boolean = () => false, fileText: () => string = () => COCKPIT_FILE_TEXT) {
   const { fetchFn, calls } = fakeFetch((call) => {
     if (unreachable()) return Promise.reject(new TypeError('network down'));
     if (call.url === FLAGS_PATH) return reply(200, flags);
     if (call.url === COCKPIT_SNAPSHOT_PATH) return reply(404, {});
-    if (call.url === COCKPIT_FILE_PATH) return new Response(COCKPIT_FILE_TEXT, { status: 200 });
+    if (call.url === COCKPIT_FILE_PATH) return new Response(fileText(), { status: 200 });
     if (call.url === AVAILABILITY_ROUTE) return reply(200, PODS_UP);
     return tilesReply();
   });
@@ -324,4 +324,18 @@ test('App keeps the cockpit and shows Down when the app stops, the tab gets focu
   expect(document.querySelector('section.cockpit')).not.toBeNull();
   expect(document.getElementById('board')).toBeNull();
   expect(bigWord()).toBe('Down');
+});
+
+test('App keeps the cockpit when a later snapshot is refused, since only a good answer changes it', async () => {
+  let text = COCKPIT_FILE_TEXT;
+  beating(ALL_FLAGS, () => reply(200, TILES_ANSWER), () => false, () => text);
+  await openCockpit();
+  text = REFUSED_COCKPIT_TEXT;
+  await act(async () => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(document.querySelector('section.cockpit')).not.toBeNull();
+  expect(document.querySelector('[role=alert]')).toBeNull();
 });

@@ -1,4 +1,4 @@
-import { QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { BoardView } from './BoardView';
 import { CardList } from './CardList';
@@ -18,6 +18,7 @@ const PENDING_AVAILABILITY = { kind: 'pending' } as const;
 const currentFetch = (): typeof fetch => globalThis.fetch;
 
 function useCockpit() {
+  const client = useQueryClient();
   const { data: onFlags = [] } = useQuery({
     queryKey: FLAGS_KEY,
     queryFn: () => readOnFlags(globalThis.fetch),
@@ -27,7 +28,11 @@ function useCockpit() {
   const heartbeat = useHeartbeat(cockpitOn && availabilityOn && onFlags.includes(HEARTBEAT_FLAG), currentFetch);
   const { data: reading } = useQuery({
     queryKey: COCKPIT_KEY,
-    queryFn: () => readCockpitSnapshot(globalThis.fetch),
+    queryFn: async () => {
+      const next = await readCockpitSnapshot(globalThis.fetch);
+      if (next.kind === 'refused' && client.getQueryData<CockpitReading>(COCKPIT_KEY)?.kind === 'shown') throw new Error(next.message);
+      return next;
+    },
     enabled: cockpitOn,
   });
   const { data: availability } = useQuery({
