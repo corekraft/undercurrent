@@ -18,13 +18,19 @@ private const val FLAG_ON = """{"undercurrent.cockpit-activation-source":true}""
 // The read answer is a byte-for-byte copy of kore's recorded contract, read at kore commit
 // 0ba5aed2f: apps/flag-service/src/test/resources/contract/read-staged-flag.json.
 private fun recordedReadAnswer(): String =
-    ServiceActivationSourceTest::class.java.getResourceAsStream("/contract/read-staged-flag.json")!!.use {
-        it.readBytes().decodeToString()
-    }
+    ServiceActivationSourceTest::class
+        .java
+        .getResourceAsStream("/contract/read-staged-flag.json")!!
+        .use {
+            it.readBytes().decodeToString()
+        }
 
 // A stub HTTP server that plays the flag service. It records each request path and answers each
 // request with the given status and body.
-private class StubFlagService(private val status: Int, private val body: String) : AutoCloseable {
+private class StubFlagService(
+    private val status: Int,
+    private val body: String,
+) : AutoCloseable {
     private val server =
         HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
     private val paths = CopyOnWriteArrayList<String>()
@@ -54,7 +60,10 @@ private class StubFlagService(private val status: Int, private val body: String)
     }
 }
 
-private fun sourceFor(service: StubFlagService, state: String): ServiceActivationSource =
+private fun sourceFor(
+    service: StubFlagService,
+    state: String,
+): ServiceActivationSource =
     ServiceActivationSource(
         states = FlagStates { state },
         baseUrl = service.url,

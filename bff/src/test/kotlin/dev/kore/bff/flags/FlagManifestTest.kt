@@ -41,17 +41,17 @@ class FlagManifestTest :
                     )
             }
 
-            it("ships the activation source flag off, as feature-flagged with an owner and an expiry") {
+            it(
+                "ships the activation source flag off, as feature-flagged with an owner and an expiry"
+            ) {
                 val text =
                     javaClass.getResourceAsStream("/flags.yaml")!!.use {
                         it.readBytes().decodeToString()
                     }
                 val flag =
-                    JsonMapper.builder()
-                        .build()
-                        .readTree(text)
-                        .get("flags")
-                        .first { it.get("name").asString() == "undercurrent.cockpit-activation-source" }
+                    JsonMapper.builder().build().readTree(text).get("flags").first {
+                        it.get("name").asString() == "undercurrent.cockpit-activation-source"
+                    }
 
                 flag.get("default").booleanValue() shouldBe false
                 flag.get("owner").asString() shouldBe "undercurrent-lead"
