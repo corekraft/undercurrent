@@ -76,6 +76,9 @@ test.each([
   ['pods up with a first check failed and no good check ever show Cannot tell', pods('up', 1), [false], true, 'cannot-tell'],
   ['pods up in an offline browser show Cannot tell, not Down', pods('up', 1), [true, false, false], false, 'cannot-tell'],
   ['pods that are down stay Down with a good check', pods('down', 0), [true], true, 'down'],
+  ['pods that are down show Down with no check yet, since a known bad state outranks a missing one', pods('down', 0), [], true, 'down'],
+  ['pods that are down show Down with a first check that failed', pods('down', 0), [false], true, 'down'],
+  ['pods that are down in an offline browser show Cannot tell, not Down', pods('down', 0), [], false, 'cannot-tell'],
   ['pods that cannot be read never become Up with a good check', { kind: 'sign-in' }, [true], true, 'sign-in'],
 ] as const)('%s', (_name, reading, goods, online, state) => {
   expect(stateOf(withHeartbeat(reading, viewOf(afterChecks(...goods), online)))).toBe(state);

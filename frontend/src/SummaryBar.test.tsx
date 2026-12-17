@@ -518,6 +518,7 @@ test('one failed check keeps the big word and changes only the small line', () =
 
 test.each([
   ['two failed checks show Down with the time of the last good check', 'down', { kind: 'down', lastGoodAt: GOOD_CHECK }, 'Down', 'Application does not answer, last good check at 08:59:45 UTC'],
+  ['pods that are down with no check yet show Down with the reason', 'down', { kind: 'none', lastGoodAt: null }, 'Down', 'No application check yet'],
   ['no check yet shows Cannot tell with the reason', 'cannot-tell', { kind: 'none', lastGoodAt: null }, 'Cannot tell', 'No application check yet'],
   ['an offline browser shows Cannot tell with the reason, not Down', 'cannot-tell', { kind: 'offline', lastGoodAt: GOOD_CHECK }, 'Cannot tell', 'This browser is offline, so the application cannot be checked'],
 ] as const)('%s', (_name, state, view, word, line) => {

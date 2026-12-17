@@ -35,8 +35,12 @@ function stated(state: 'down' | 'cannot-tell', pods: AvailabilityShown): Availab
   return { kind: 'answer', availability: { ...pods.availability, state } };
 }
 
+function isDown(pods: AvailabilityShown): boolean {
+  return pods.kind === 'answer' && pods.availability.state === 'down';
+}
+
 export function withHeartbeat(pods: AvailabilityShown, view: HeartbeatView): AvailabilityShown {
-  if (view.kind === 'down') return stated('down', pods);
-  const unproven = view.kind === 'none' || view.kind === 'offline' || view.lastGoodAt === null;
-  return unproven ? stated('cannot-tell', pods) : pods;
+  if (view.kind === 'offline') return stated('cannot-tell', pods);
+  if (view.kind === 'down' || isDown(pods)) return stated('down', pods);
+  return view.kind === 'none' || view.lastGoodAt === null ? stated('cannot-tell', pods) : pods;
 }
