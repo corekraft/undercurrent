@@ -140,6 +140,54 @@ class SnapshotRouteTest :
                 answered.has("planKey") shouldBe false
             }
 
+            it("answers a service that has only a plan, with no ideas, no features and no uptime") {
+                val records = listOf(PLAN_RECORD, stepRecord(5, STEP, "read-route"))
+
+                val answer =
+                    MAPPER.readTree(perform(FakeLatestView(records)).response.contentAsString)
+
+                answer.get("services") shouldBe
+                    MAPPER.readTree(
+                        """[{"name":"undercurrent","ideas":[],"features":[],"uptime":{}}]"""
+                    )
+            }
+
+            it("answers a service once, with its idea, when it has both an idea and a plan") {
+                val records =
+                    listOf(
+                        PLAN_RECORD,
+                        stepRecord(5, STEP, "read-route"),
+                        latest(2, IDEA, "idea", IDEA_BODY),
+                    )
+
+                val answer =
+                    MAPPER.readTree(perform(FakeLatestView(records)).response.contentAsString)
+
+                answer.get("services").toList().map { it.get("name").asString() } shouldBe
+                    listOf("undercurrent")
+                answer.service("undercurrent").get("ideas").size() shouldBe 1
+            }
+
+            it(
+                "answers the services of the ideas and of the plans by name, whatever the record order"
+            ) {
+                val otherPlan =
+                    latest(
+                        8,
+                        "billing:plan:b.md",
+                        "plan",
+                        """{"service":"billing","purpose":"p","source":{"file":"b.md","version":"1"},"stepKeys":[]}""",
+                    )
+                val records =
+                    listOf(PLAN_RECORD, otherPlan, latest(3, OTHER_IDEA, "idea", IDEA_BODY))
+
+                val answer =
+                    MAPPER.readTree(perform(FakeLatestView(records)).response.contentAsString)
+
+                answer.get("services").toList().map { it.get("name").asString() } shouldBe
+                    listOf("billing", "delivery-probe", "undercurrent")
+            }
+
             it("answers the steps in the order the plan names them, and not a step it dropped") {
                 val plan =
                     latest(

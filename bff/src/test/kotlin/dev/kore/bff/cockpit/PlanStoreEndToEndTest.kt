@@ -22,6 +22,8 @@ private const val DROPPED_STEP = 3
 private const val ALL_ON =
     """{"undercurrent.cockpit-ingest":true,"undercurrent.cockpit-records":true,"undercurrent.cockpit-snapshot":true}"""
 private val MAPPER = ObjectMapper()
+private val ANSWER_OF_FIRST_POST =
+    MAPPER.readTree(File("../frontend/src/fixtures/answer-plan-undercurrent.json"))
 
 private fun planPost(observedAt: String): ObjectNode =
     (MAPPER.readTree(File("../schema/fixtures/plan-undercurrent.json")) as ObjectNode).apply {
@@ -66,6 +68,8 @@ class PlanStoreEndToEndTest :
 
                     val firstAnswer = pool.readAnswer(flags)
                     firstAnswer.get("plans") shouldBe first.get("plans")
+                    firstAnswer.get("services") shouldBe first.get("services")
+                    firstAnswer shouldBe ANSWER_OF_FIRST_POST
                     firstAnswer.get("observedAt").asString() shouldBe FIRST_POST
                     SchemaCheck.check(firstAnswer) shouldBe emptyList()
                     val storedAfterFirst = pool.recordCount()
@@ -85,6 +89,7 @@ class PlanStoreEndToEndTest :
 
                     val thirdAnswer = pool.readAnswer(flags)
                     thirdAnswer.get("plans") shouldBe shortened.get("plans")
+                    thirdAnswer.get("services") shouldBe shortened.get("services")
                     val keys =
                         thirdAnswer.get("plans").get(0).get("steps").toList().map {
                             it.get("subjectKey").asString()

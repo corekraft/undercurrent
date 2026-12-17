@@ -106,35 +106,44 @@ object SnapshotBuilder {
             put("generatedAt", records.maxOf { it.observedAt }.toString())
             set(
                 "services",
-                services(records.filter { it.kind == SubjectKind.IDEA.wire }, lastPostAt),
+                services(records, lastPostAt),
             )
             set("plans", plans(records))
             putArray("changes")
         }
 
+    // A service is named once, by an idea or by a plan, in the order of its name. A service that
+    // has only a plan has no ideas, no features and no uptime, and the page still shows its card.
     private fun services(
-        ideas: List<LatestRecord>,
+        records: List<LatestRecord>,
         lastPostAt: Instant,
-    ): JsonNode =
-        MAPPER.createArrayNode().apply {
-            ideas
+    ): JsonNode {
+        val ideas =
+            records
+                .filter { it.kind == SubjectKind.IDEA.wire }
                 .groupBy { it.subjectKey.substringBefore(':') }
-                .forEach { (name, group) ->
-                    add(
-                        MAPPER.createObjectNode().apply {
-                            put("name", name)
-                            set(
-                                "ideas",
-                                MAPPER.createArrayNode().apply {
-                                    group.forEach { add(withAsOf(it.body, lastPostAt)) }
-                                },
-                            )
-                            putArray("features")
-                            putObject("uptime")
-                        }
-                    )
-                }
+        val planned =
+            records
+                .filter { it.kind == SubjectKind.PLAN.wire }
+                .map { it.body.path("service").asString() }
+        return MAPPER.createArrayNode().apply {
+            (ideas.keys + planned).toSortedSet().forEach { name ->
+                add(
+                    MAPPER.createObjectNode().apply {
+                        put("name", name)
+                        set(
+                            "ideas",
+                            MAPPER.createArrayNode().apply {
+                                ideas[name].orEmpty().forEach { add(withAsOf(it.body, lastPostAt)) }
+                            },
+                        )
+                        putArray("features")
+                        putObject("uptime")
+                    }
+                )
+            }
         }
+    }
 
     private fun withAsOf(
         idea: JsonNode,
