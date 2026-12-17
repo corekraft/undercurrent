@@ -36,16 +36,14 @@ private val JSON = JsonMapper.builder().build()
 private fun json(text: String): JsonNode = JSON.readTree(text)
 
 private fun recorded(name: String): String =
-    ActivationRouteTest::class
-        .java
-        .getResourceAsStream("/contract/$name")!!
-        .use { it.readBytes().decodeToString() }
+    ActivationRouteTest::class.java.getResourceAsStream("/contract/$name")!!.use {
+        it.readBytes().decodeToString()
+    }
 
-// A stub of the flag service. It answers the recorded read answer to each read call and the recorded
+// A stub of the flag service. It answers the recorded read answer to each read call and the
+// recorded
 // history answer to each history call. It records each request path.
-private class RecordedFlagService(
-    private val refuse: Boolean = false
-) : AutoCloseable {
+private class RecordedFlagService(private val refuse: Boolean = false) : AutoCloseable {
     private val server =
         HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
     val paths = CopyOnWriteArrayList<String>()
@@ -116,10 +114,10 @@ class ActivationRouteTest :
                         )
                     service.paths.sorted() shouldBe
                         listOf(
-                            "/api/v1/apps/undercurrent/flags/$SCREEN",
-                            "/api/v1/apps/undercurrent/flags/$SCREEN$HISTORY",
                             "/api/v1/apps/undercurrent/flags/$SOURCE",
                             "/api/v1/apps/undercurrent/flags/$SOURCE$HISTORY",
+                            "/api/v1/apps/undercurrent/flags/$SCREEN",
+                            "/api/v1/apps/undercurrent/flags/$SCREEN$HISTORY",
                         )
                 }
                 logged.shouldBeEmpty()
@@ -144,7 +142,7 @@ class ActivationRouteTest :
             }
 
             it(
-                "lists each flag off with no proof, and logs no line with the app key, when the flag service refuses the calls"
+                "lists each flag off with no proof and logs no app key when the flag service refuses it"
             ) {
                 val logged = mutableListOf<String>()
                 RecordedFlagService(refuse = true).use { service ->
