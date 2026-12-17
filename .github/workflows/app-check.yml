@@ -1,0 +1,18 @@
+{
+  "name": "app-check",
+  "on": {
+    "pull_request": {}
+  },
+  "permissions": {},
+  "jobs": {
+    "app-check": {
+      "permissions": {
+        "contents": "read"
+      },
+      "uses": "corekraft/kore/.github/workflows/app-check.yml@aa4268274f272ccf1ed9703bd005260bf23eb5fe",
+      "with": {
+        "platform_sha": "aa4268274f272ccf1ed9703bd005260bf23eb5fe"
+      }
+    }
+  }
+}
