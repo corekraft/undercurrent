@@ -24,7 +24,7 @@ private fun recordedReadAnswer(): String =
         .use { it.readBytes().decodeToString() }
 
 // A stub of the flag service. It records each request path and Authorization header.
-private class StubFlagService(
+internal class StubFlagService(
     status: Int = 200,
     body: String = recordedReadAnswer(),
 ) : AutoCloseable {
@@ -48,7 +48,7 @@ private class StubFlagService(
     override fun close() = server.stop(0)
 }
 
-private fun envOf(
+internal fun envOf(
     baseUrl: String?,
     key: String?,
 ): Map<String, String> =
@@ -58,7 +58,7 @@ private fun envOf(
         )
         .toMap()
 
-private fun sourceFor(
+internal fun sourceFor(
     state: String,
     env: Map<String, String>,
     logged: MutableList<String>,
