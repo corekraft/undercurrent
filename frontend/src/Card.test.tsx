@@ -1,13 +1,16 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, expect, test } from 'vitest';
 import type { Plan, Service, ServiceKind, SnapshotSource } from './verdict';
+import type { ActivationStage } from './api';
 import { Card } from './Card';
 import { ALL_WELL, PROD_DOWN } from './fixture-snapshots';
+import activationAnswer from './fixtures/activation-answer.json';
 
 const MAX_TEXT_CHARACTERS = 80;
 const OBSERVED_AT = '2026-12-16T08:58:30Z';
 const NOW = new Date('2026-12-16T09:00:00Z');
 const ABSENT_STAMP = null as unknown as string;
+const ACTIVATION = activationAnswer as ActivationStage[];
 
 afterEach(() => {
   cleanup();
@@ -24,8 +27,20 @@ function renderCard(
   source: SnapshotSource = 'file',
   kind: ServiceKind = 'ok',
   pageGrey = false,
+  activation?: ActivationStage[],
 ): HTMLElement {
-  render(<Card service={service} plan={plan} source={source} asOf={OBSERVED_AT} now={NOW} kind={kind} pageGrey={pageGrey} />);
+  render(
+    <Card
+      service={service}
+      plan={plan}
+      source={source}
+      asOf={OBSERVED_AT}
+      now={NOW}
+      kind={kind}
+      pageGrey={pageGrey}
+      activation={activation}
+    />,
+  );
   return must(document.querySelector<HTMLElement>('article.cockpit-card'), 'article');
 }
 
@@ -308,4 +323,36 @@ test('a card shows no text field longer than 80 characters', () => {
       expect(leaf.textContent.length).toBeLessThanOrEqual(MAX_TEXT_CHARACTERS);
     }
   }
+});
+
+test('a card shows the stage and the proof of each flag from the activation answer, in the order of the answer', () => {
+  const card = renderCard(allWellService(), undefined, 'file', 'ok', false, ACTIVATION);
+  const rows = [...card.querySelectorAll<HTMLElement>('.activation li')];
+  expect(rows).toHaveLength(ACTIVATION.length);
+  const screen = must(rows[0], 'first flag row');
+  expect(screen.querySelector('.flag-name')?.textContent).toBe('cockpit-screen');
+  expect(screen.querySelector('.chip')?.getAttribute('data-stage')).toBe('1');
+  expect(screen.querySelector('.chip')?.textContent).toBe('stage 1');
+  expect(screen.querySelector('.proof')?.textContent).toBe('live-run run-0001 sha256:aaa');
+  expect(must(card.querySelector('.activation h3'), 'flags heading').textContent).toBe('Flags');
+});
+
+test('a card says no proof for a flag whose stage holds no proof in the answer', () => {
+  const answer: ActivationStage[] = [
+    {
+      flag: 'cockpit-screen',
+      stage: 2,
+      proofs: [{ stage: 1, source: 'live-run', reference: 'run-0001', digest: 'sha256:aaa' }],
+    },
+  ];
+  const card = renderCard(allWellService(), undefined, 'file', 'ok', false, answer);
+  expect(must(card.querySelector('.activation li'), 'flag row').querySelector('.proof')?.textContent).toBe(
+    'no proof for stage 2',
+  );
+});
+
+test('a card with an empty activation answer shows no flags section, as it does with the activation source flag off', () => {
+  expect(renderCard(allWellService(), undefined, 'file', 'ok', false, []).querySelector('.activation')).toBeNull();
+  cleanup();
+  expect(renderCard(allWellService()).querySelector('.activation')).toBeNull();
 });

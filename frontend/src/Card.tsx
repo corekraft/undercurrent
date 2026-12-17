@@ -1,3 +1,4 @@
+import type { ActivationStage, StageProof } from './api';
 import type { Feature, Idea, Plan, Service, ServiceKind, SnapshotSource, StripDay, Uptime } from './verdict';
 import { freshnessOf, type FieldKind, type Freshness } from './freshness';
 import { Age } from './Age';
@@ -129,6 +130,37 @@ function IdeaRow({ idea, now, pageGrey }: { readonly idea: Idea; readonly now: D
   );
 }
 
+function proofLine(stage: number, proofs: StageProof[]): string {
+  const proof = proofs.filter((candidate) => candidate.stage === stage).at(-1);
+  return proof === undefined ? `no proof for stage ${String(stage)}` : `${proof.source} ${proof.reference} ${proof.digest}`;
+}
+
+function FlagRow({ flag }: { readonly flag: ActivationStage }) {
+  return (
+    <li>
+      <span className="flag-name">{flag.flag}</span>
+      <span className="chip" data-stage={flag.stage}>{`stage ${String(flag.stage)}`}</span>
+      <span className="proof">{proofLine(flag.stage, flag.proofs)}</span>
+    </li>
+  );
+}
+
+function FlagsReadout({ flags }: { readonly flags: ActivationStage[] }) {
+  if (flags.length === 0) return null;
+  return (
+    <div className="readouts">
+      <section className="readout activation">
+        <h3>Flags</h3>
+        <ul className="stages">
+          {flags.map((flag) => (
+            <FlagRow key={flag.flag} flag={flag} />
+          ))}
+        </ul>
+      </section>
+    </div>
+  );
+}
+
 function missingSentence(missing: string[]): string {
   const head = missing.slice(0, -1).join(', ');
   const tail = missing.at(-1) ?? '';
@@ -146,6 +178,7 @@ export function Card({
   pageGrey,
   availabilityWord = null,
   availabilityMark,
+  activation = [],
 }: {
   readonly service: Service;
   readonly plan?: Plan;
@@ -156,6 +189,7 @@ export function Card({
   readonly pageGrey: boolean;
   readonly availabilityWord?: string | null;
   readonly availabilityMark?: string;
+  readonly activation?: ActivationStage[];
 }) {
   const readings = Object.entries(service.uptime).flatMap(([environment, reading]) =>
     reading === undefined ? [] : [{ environment, reading }],
@@ -221,6 +255,7 @@ export function Card({
           )}
         </div>
       ) : null}
+      <FlagsReadout flags={activation} />
       {missing.length === 0 ? null : <p className="quiet">{missingSentence(missing)}</p>}
     </article>
   );

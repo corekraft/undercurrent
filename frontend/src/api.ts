@@ -124,6 +124,30 @@ export async function readAvailability(fetchFn: FetchFn): Promise<AvailabilityRe
   }
 }
 
+export const COCKPIT_ACTIVATION_PATH = '/api/cockpit/activation';
+
+export interface StageProof {
+  stage: number;
+  source: string;
+  reference: string;
+  digest: string;
+}
+
+export interface ActivationStage {
+  flag: string;
+  stage: number;
+  proofs: StageProof[];
+}
+
+export async function readActivation(fetchFn: FetchFn): Promise<ActivationStage[]> {
+  const response = await expectOk(
+    await fetchFn(COCKPIT_ACTIVATION_PATH, { headers: { accept: 'application/json' }, credentials: 'same-origin' }),
+  );
+  const answer: unknown = await response.json();
+  if (!Array.isArray(answer)) throw new Error('The activation answer is not a list');
+  return answer as ActivationStage[];
+}
+
 export const HEARTBEAT_TIMEOUT_MS = 5_000;
 
 function hasSeq(body: unknown): boolean {

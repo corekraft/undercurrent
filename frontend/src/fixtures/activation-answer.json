@@ -1,0 +1,9 @@
+[
+  {"flag":"cockpit-screen","stage":1,"proofs":[{"stage":1,"source":"live-run","reference":"run-0001","digest":"sha256:aaa"}]},
+  {"flag":"cockpit-ingest","stage":1,"proofs":[{"stage":1,"source":"live-run","reference":"run-0001","digest":"sha256:aaa"}]},
+  {"flag":"cockpit-availability","stage":1,"proofs":[{"stage":1,"source":"live-run","reference":"run-0001","digest":"sha256:aaa"}]},
+  {"flag":"cockpit-heartbeat","stage":1,"proofs":[{"stage":1,"source":"live-run","reference":"run-0001","digest":"sha256:aaa"}]},
+  {"flag":"cockpit-records","stage":1,"proofs":[{"stage":1,"source":"live-run","reference":"run-0001","digest":"sha256:aaa"}]},
+  {"flag":"cockpit-snapshot","stage":1,"proofs":[{"stage":1,"source":"live-run","reference":"run-0001","digest":"sha256:aaa"}]},
+  {"flag":"cockpit-activation-source","stage":1,"proofs":[{"stage":1,"source":"live-run","reference":"run-0001","digest":"sha256:aaa"}]}
+]

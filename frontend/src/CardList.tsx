@@ -5,6 +5,7 @@ import { Card } from './Card';
 import { cardAnchor } from './card-anchor';
 import { withHeartbeat, type HeartbeatView } from './heartbeat';
 import { APP_NAME, SummaryBar, availabilityWord, markOf, type AvailabilityShown } from './SummaryBar';
+import type { ActivationStage } from './api';
 
 export function CardList({
   snapshot,
@@ -12,12 +13,14 @@ export function CardList({
   now,
   availability = null,
   heartbeat = null,
+  activation = null,
 }: {
   readonly snapshot: Snapshot;
   readonly source: SnapshotSource;
   readonly now: Date;
   readonly availability?: AvailabilityShown | null;
   readonly heartbeat?: HeartbeatView | null;
+  readonly activation?: ActivationStage[] | null;
 }) {
   const shown = availability !== null && heartbeat !== null ? withHeartbeat(availability, heartbeat) : availability;
   const stale = isPageGrey(snapshot.observedAt, now);
@@ -44,6 +47,7 @@ export function CardList({
               pageGrey={stale}
               availabilityWord={shown !== null && service.name === APP_NAME ? availabilityWord(shown) : null}
               availabilityMark={service.name === APP_NAME ? markOf(shown) : undefined}
+              activation={service.name === APP_NAME ? (activation ?? undefined) : undefined}
             />
           </div>
         ))}

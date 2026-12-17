@@ -2,7 +2,7 @@ import { QueryClientProvider, useQuery, useQueryClient } from '@tanstack/react-q
 import { useState } from 'react';
 import { BoardView } from './BoardView';
 import { CardList } from './CardList';
-import { readAvailability, readCockpitSnapshot, readOnFlags, type CockpitReading } from './api';
+import { readActivation, readAvailability, readCockpitSnapshot, readOnFlags, type CockpitReading } from './api';
 import { COCKPIT_SCREEN_FLAG, FLAGS_KEY } from './flags';
 import { Ribbon } from './Ribbon';
 import { createQueryClient } from './query-client';
@@ -11,7 +11,9 @@ import { useHeartbeat } from './use-heartbeat';
 
 const COCKPIT_KEY = ['cockpit-snapshot'] as const;
 const AVAILABILITY_KEY = ['cockpit-availability'] as const;
+const ACTIVATION_KEY = ['cockpit-activation'] as const;
 const AVAILABILITY_FLAG = 'undercurrent.cockpit-availability';
+const ACTIVATION_FLAG = 'undercurrent.cockpit-activation-source';
 const AVAILABILITY_EVERY_MS = 30_000;
 const COCKPIT_EVERY_MS = 60_000;
 const PENDING_AVAILABILITY = { kind: 'pending' } as const;
@@ -43,7 +45,20 @@ function useCockpit() {
     enabled: availabilityOn,
     refetchInterval: AVAILABILITY_EVERY_MS,
   });
-  return { cockpitOn, reading, heartbeat, availability: availabilityOn ? (availability ?? PENDING_AVAILABILITY) : null };
+  const activationOn = onFlags.includes(ACTIVATION_FLAG);
+  const { data: activation } = useQuery({
+    queryKey: ACTIVATION_KEY,
+    queryFn: () => readActivation(globalThis.fetch),
+    enabled: cockpitOn && activationOn,
+    refetchInterval: COCKPIT_EVERY_MS,
+  });
+  return {
+    cockpitOn,
+    reading,
+    heartbeat,
+    availability: availabilityOn ? (availability ?? PENDING_AVAILABILITY) : null,
+    activation: cockpitOn && activationOn ? (activation ?? []) : null,
+  };
 }
 
 function Refusal({ reading }: { readonly reading: CockpitReading | undefined }) {
@@ -52,9 +67,18 @@ function Refusal({ reading }: { readonly reading: CockpitReading | undefined }) 
 }
 
 function Page() {
-  const { cockpitOn, reading, availability, heartbeat } = useCockpit();
+  const { cockpitOn, reading, availability, heartbeat, activation } = useCockpit();
   if (cockpitOn && reading?.kind === 'shown') {
-    return <CardList snapshot={reading.snapshot} source={reading.source} now={new Date()} availability={availability} heartbeat={heartbeat} />;
+    return (
+      <CardList
+        snapshot={reading.snapshot}
+        source={reading.source}
+        now={new Date()}
+        availability={availability}
+        heartbeat={heartbeat}
+        activation={activation}
+      />
+    );
   }
   return (
     <>

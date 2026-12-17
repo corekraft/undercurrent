@@ -705,13 +705,17 @@ body:has(.cockpit-screen) .cell {
 .cockpit-screen .readout li .age { margin-left: auto; }
 
 .cockpit-screen .env,
-.cockpit-screen .feature-name {
+.cockpit-screen .feature-name,
+.cockpit-screen .flag-name {
   font: 600 0.85rem var(--mono);
 }
 
 .cockpit-screen .env-prefix { color: var(--muted); font-weight: 400; }
 .cockpit-screen .feature-name,
+.cockpit-screen .flag-name,
+.cockpit-screen .proof,
 .cockpit-screen .idea-title { flex-basis: 100%; overflow-wrap: anywhere; }
+.cockpit-screen .proof { font: 0.8rem var(--mono); color: var(--muted); }
 .cockpit-screen .idea-title { font-size: 0.95rem; }
 .cockpit-screen .cells { display: flex; flex-wrap: wrap; gap: 0.35rem; }
 

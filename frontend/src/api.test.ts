@@ -2,18 +2,22 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { beforeEach, expect, test, vi } from 'vitest';
 import {
+  COCKPIT_ACTIVATION_PATH,
   COCKPIT_AVAILABILITY_PATH,
   COCKPIT_FILE_PATH,
   COCKPIT_SNAPSHOT_PATH,
   fetchSnapshot,
+  readActivation,
   readAvailability,
   needsSignIn,
   postTile,
   readCockpitSnapshot,
   SIGN_IN_TRIED_KEY,
   snapshotLoader,
+  type ActivationStage,
   type FetchFn,
 } from './api';
+import activationAnswer from './fixtures/activation-answer.json';
 
 const COCKPIT_FILE_TEXT = readFileSync(
   join(import.meta.dirname, '..', '..', 'schema', 'fixtures', 'plan-undercurrent.json'),
@@ -22,6 +26,7 @@ const COCKPIT_FILE_TEXT = readFileSync(
 const REFUSED_COCKPIT_TEXT = COCKPIT_FILE_TEXT.replace('Build the cockpit', 'Build ghp_ the cockpit');
 
 const tile = { x: 1, y: 2, color: 'red' };
+const ACTIVATION_ANSWER = activationAnswer as ActivationStage[];
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -218,6 +223,22 @@ test('reading the availability calls only /api/cockpit/availability', async () =
   await readAvailability(fetchFn);
   expect(requestedPaths(fetchFn)).toEqual([COCKPIT_AVAILABILITY_PATH]);
   expect(COCKPIT_AVAILABILITY_PATH).toBe('/api/cockpit/availability');
+});
+
+test('reading the activation returns the list of flags that the route gives', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(new Response(JSON.stringify(ACTIVATION_ANSWER), { status: 200 })));
+  expect(await readActivation(fetchFn)).toStrictEqual(ACTIVATION_ANSWER);
+});
+
+test('reading the activation calls only /api/cockpit/activation', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(new Response(JSON.stringify([]), { status: 200 })));
+  await readActivation(fetchFn);
+  expect(requestedPaths(fetchFn)).toEqual([COCKPIT_ACTIVATION_PATH]);
+});
+
+test('a status other than ok from the activation route fails the read', async () => {
+  const fetchFn = vi.fn<FetchFn>(() => Promise.resolve(statusReply(502)));
+  await expect(readActivation(fetchFn)).rejects.toThrow('HTTP 502');
 });
 
 test('a status other than ok from the availability route reads as silent', async () => {
