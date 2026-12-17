@@ -13,6 +13,7 @@ const COCKPIT_KEY = ['cockpit-snapshot'] as const;
 const AVAILABILITY_KEY = ['cockpit-availability'] as const;
 const AVAILABILITY_FLAG = 'undercurrent.cockpit-availability';
 const AVAILABILITY_EVERY_MS = 30_000;
+const COCKPIT_EVERY_MS = 60_000;
 const PENDING_AVAILABILITY = { kind: 'pending' } as const;
 
 const currentFetch = (): typeof fetch => globalThis.fetch;
@@ -34,6 +35,7 @@ function useCockpit() {
       return next;
     },
     enabled: cockpitOn,
+    refetchInterval: COCKPIT_EVERY_MS,
   });
   const { data: availability } = useQuery({
     queryKey: AVAILABILITY_KEY,

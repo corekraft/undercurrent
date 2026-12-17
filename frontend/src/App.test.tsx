@@ -339,3 +339,53 @@ test('App keeps the cockpit when a later snapshot is refused, since only a good 
   expect(document.querySelector('section.cockpit')).not.toBeNull();
   expect(document.querySelector('[role=alert]')).toBeNull();
 });
+
+const SNAPSHOT_EVERY_MS = 60_000;
+
+function refreshing(flags: Record<string, boolean>, snapshotFile: () => Response = () => new Response(COCKPIT_FILE_TEXT, { status: 200 })) {
+  const { fetchFn, calls } = fakeFetch((call) => {
+    if (call.url === FLAGS_PATH) return reply(200, flags);
+    if (call.url === COCKPIT_SNAPSHOT_PATH) return reply(404, {});
+    if (call.url === COCKPIT_FILE_PATH) return snapshotFile();
+    return reply(200, TILES_ANSWER);
+  });
+  vi.stubGlobal('fetch', fetchFn);
+  vi.stubGlobal('EventSource', actedEventSource().EventSourceFn);
+  return calls;
+}
+
+test('App reads the cockpit snapshot a second time after 60 seconds, while the cockpit flag is on', async () => {
+  const calls = refreshing({ [COCKPIT_SCREEN_FLAG]: true });
+  await openCockpit();
+  expect(asksFor(calls, COCKPIT_SNAPSHOT_PATH)).toBe(1);
+  await passTime(SNAPSHOT_EVERY_MS);
+  expect(asksFor(calls, COCKPIT_SNAPSHOT_PATH)).toBe(2);
+});
+
+test('App reads the cockpit snapshot no second time before 60 seconds have passed', async () => {
+  const calls = refreshing({ [COCKPIT_SCREEN_FLAG]: true });
+  await openCockpit();
+  await passTime(SNAPSHOT_EVERY_MS - 1);
+  expect(asksFor(calls, COCKPIT_SNAPSHOT_PATH)).toBe(1);
+});
+
+test('App never reads the cockpit snapshot, at once or later, while the cockpit flag is off', async () => {
+  const calls = refreshing({ [COCKPIT_SCREEN_FLAG]: false });
+  await openCockpit();
+  await passTime(SNAPSHOT_EVERY_MS * 3);
+  expect(asksFor(calls, COCKPIT_SNAPSHOT_PATH)).toBe(0);
+});
+
+test('App keeps the last good snapshot on screen when the second read fails', async () => {
+  let failing = false;
+  const calls = refreshing({ [COCKPIT_SCREEN_FLAG]: true }, () => (failing ? reply(500, {}) : new Response(COCKPIT_FILE_TEXT, { status: 200 })));
+  await openCockpit();
+  const shownBefore = document.querySelector('section.cockpit')?.innerHTML;
+  expect(shownBefore).toBeDefined();
+  failing = true;
+  await passTime(SNAPSHOT_EVERY_MS);
+  expect(asksFor(calls, COCKPIT_SNAPSHOT_PATH)).toBe(2);
+  expect(document.querySelector('section.cockpit')?.innerHTML).toBe(shownBefore);
+  expect(document.querySelector('[role=alert]')).toBeNull();
+  expect(document.getElementById('board')).toBeNull();
+});
