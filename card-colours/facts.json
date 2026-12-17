@@ -1,0 +1,304 @@
+[
+  {
+    "name": "cannot-tell-1440-dark",
+    "size": 72,
+    "text": "Cannot tell",
+    "big": "Cannot tell",
+    "lookFirst": [
+      "undercurrent: the cluster gave no clear count of the running parts",
+      "undercurrent: plan is stale"
+    ],
+    "badge": "Cannot tell",
+    "badgeShape": "\"?\"",
+    "ringShape": "\"?\"",
+    "chipShape": "\"?\"",
+    "cardColour": "rgb(154, 167, 181)",
+    "chipColour": "rgb(154, 167, 181)",
+    "mark": "cannot-tell"
+  },
+  {
+    "name": "cannot-tell-1440-light",
+    "size": 72,
+    "text": "Cannot tell",
+    "big": "Cannot tell",
+    "lookFirst": [
+      "undercurrent: the cluster gave no clear count of the running parts",
+      "undercurrent: plan is stale"
+    ],
+    "badge": "Cannot tell",
+    "badgeShape": "\"?\"",
+    "ringShape": "\"?\"",
+    "chipShape": "\"?\"",
+    "cardColour": "rgb(85, 96, 108)",
+    "chipColour": "rgb(85, 96, 108)",
+    "mark": "cannot-tell"
+  },
+  {
+    "name": "cannot-tell-390-dark",
+    "size": 38.4,
+    "text": "Cannot tell",
+    "big": "Cannot tell",
+    "lookFirst": [
+      "undercurrent: the cluster gave no clear count of the running parts",
+      "undercurrent: plan is stale"
+    ],
+    "badge": "Cannot tell",
+    "badgeShape": "\"?\"",
+    "ringShape": "\"?\"",
+    "chipShape": "\"?\"",
+    "cardColour": "rgb(154, 167, 181)",
+    "chipColour": "rgb(154, 167, 181)",
+    "mark": "cannot-tell"
+  },
+  {
+    "name": "cannot-tell-390-light",
+    "size": 38.4,
+    "text": "Cannot tell",
+    "big": "Cannot tell",
+    "lookFirst": [
+      "undercurrent: the cluster gave no clear count of the running parts",
+      "undercurrent: plan is stale"
+    ],
+    "badge": "Cannot tell",
+    "badgeShape": "\"?\"",
+    "ringShape": "\"?\"",
+    "chipShape": "\"?\"",
+    "cardColour": "rgb(85, 96, 108)",
+    "chipColour": "rgb(85, 96, 108)",
+    "mark": "cannot-tell"
+  },
+  {
+    "name": "down-1440-dark",
+    "size": 72,
+    "text": "Down",
+    "big": "Down",
+    "lookFirst": [
+      "undercurrent: the application is down, no available replica: bff: 0 of 1 ready",
+      "undercurrent: plan is stale"
+    ],
+    "badge": "Down",
+    "badgeShape": "\"✕\"",
+    "ringShape": "\"✕\"",
+    "chipShape": "\"✕\"",
+    "cardColour": "rgb(255, 123, 114)",
+    "chipColour": "rgb(255, 123, 114)",
+    "mark": "down"
+  },
+  {
+    "name": "down-1440-light",
+    "size": 72,
+    "text": "Down",
+    "big": "Down",
+    "lookFirst": [
+      "undercurrent: the application is down, no available replica: bff: 0 of 1 ready",
+      "undercurrent: plan is stale"
+    ],
+    "badge": "Down",
+    "badgeShape": "\"✕\"",
+    "ringShape": "\"✕\"",
+    "chipShape": "\"✕\"",
+    "cardColour": "rgb(196, 34, 44)",
+    "chipColour": "rgb(196, 34, 44)",
+    "mark": "down"
+  },
+  {
+    "name": "down-390-dark",
+    "size": 38.4,
+    "text": "Down",
+    "big": "Down",
+    "lookFirst": [
+      "undercurrent: the application is down, no available replica: bff: 0 of 1 ready",
+      "undercurrent: plan is stale"
+    ],
+    "badge": "Down",
+    "badgeShape": "\"✕\"",
+    "ringShape": "\"✕\"",
+    "chipShape": "\"✕\"",
+    "cardColour": "rgb(255, 123, 114)",
+    "chipColour": "rgb(255, 123, 114)",
+    "mark": "down"
+  },
+  {
+    "name": "down-390-light",
+    "size": 38.4,
+    "text": "Down",
+    "big": "Down",
+    "lookFirst": [
+      "undercurrent: the application is down, no available replica: bff: 0 of 1 ready",
+      "undercurrent: plan is stale"
+    ],
+    "badge": "Down",
+    "badgeShape": "\"✕\"",
+    "ringShape": "\"✕\"",
+    "chipShape": "\"✕\"",
+    "cardColour": "rgb(196, 34, 44)",
+    "chipColour": "rgb(196, 34, 44)",
+    "mark": "down"
+  },
+  {
+    "name": "not-answering-1440-dark",
+    "size": 72,
+    "text": "Not answering",
+    "big": "Not answering",
+    "lookFirst": [
+      "undercurrent: the application does not answer",
+      "undercurrent: plan is stale"
+    ],
+    "badge": "Not answering",
+    "badgeShape": "\"✕\"",
+    "ringShape": "\"✕\"",
+    "chipShape": "\"✕\"",
+    "cardColour": "rgb(255, 123, 114)",
+    "chipColour": "rgb(255, 123, 114)",
+    "mark": "silent"
+  },
+  {
+    "name": "not-answering-1440-light",
+    "size": 72,
+    "text": "Not answering",
+    "big": "Not answering",
+    "lookFirst": [
+      "undercurrent: the application does not answer",
+      "undercurrent: plan is stale"
+    ],
+    "badge": "Not answering",
+    "badgeShape": "\"✕\"",
+    "ringShape": "\"✕\"",
+    "chipShape": "\"✕\"",
+    "cardColour": "rgb(196, 34, 44)",
+    "chipColour": "rgb(196, 34, 44)",
+    "mark": "silent"
+  },
+  {
+    "name": "not-answering-390-dark",
+    "size": 38.4,
+    "text": "Not answering",
+    "big": "Not answering",
+    "lookFirst": [
+      "undercurrent: the application does not answer",
+      "undercurrent: plan is stale"
+    ],
+    "badge": "Not answering",
+    "badgeShape": "\"✕\"",
+    "ringShape": "\"✕\"",
+    "chipShape": "\"✕\"",
+    "cardColour": "rgb(255, 123, 114)",
+    "chipColour": "rgb(255, 123, 114)",
+    "mark": "silent"
+  },
+  {
+    "name": "not-answering-390-light",
+    "size": 38.4,
+    "text": "Not answering",
+    "big": "Not answering",
+    "lookFirst": [
+      "undercurrent: the application does not answer",
+      "undercurrent: plan is stale"
+    ],
+    "badge": "Not answering",
+    "badgeShape": "\"✕\"",
+    "ringShape": "\"✕\"",
+    "chipShape": "\"✕\"",
+    "cardColour": "rgb(196, 34, 44)",
+    "chipColour": "rgb(196, 34, 44)",
+    "mark": "silent"
+  },
+  {
+    "name": "sign-in-1440-light",
+    "size": 72,
+    "text": "Cannot tell",
+    "big": "Cannot tell",
+    "lookFirst": [
+      "undercurrent: sign in again to check the application",
+      "undercurrent: plan is stale"
+    ],
+    "badge": "Cannot tell",
+    "badgeShape": "\"?\"",
+    "ringShape": "\"?\"",
+    "chipShape": "\"?\"",
+    "cardColour": "rgb(85, 96, 108)",
+    "chipColour": "rgb(85, 96, 108)",
+    "mark": "cannot-tell"
+  },
+  {
+    "name": "sign-in-390-light",
+    "size": 38.4,
+    "text": "Cannot tell",
+    "big": "Cannot tell",
+    "lookFirst": [
+      "undercurrent: sign in again to check the application",
+      "undercurrent: plan is stale"
+    ],
+    "badge": "Cannot tell",
+    "badgeShape": "\"?\"",
+    "ringShape": "\"?\"",
+    "chipShape": "\"?\"",
+    "cardColour": "rgb(85, 96, 108)",
+    "chipColour": "rgb(85, 96, 108)",
+    "mark": "cannot-tell"
+  },
+  {
+    "name": "up-1440-dark",
+    "size": 72,
+    "text": "Up",
+    "big": "Up",
+    "lookFirst": [
+      "undercurrent: plan is stale"
+    ],
+    "badge": "Up",
+    "badgeShape": "\"✓\"",
+    "ringShape": "\"✓\"",
+    "chipShape": "\"✓\"",
+    "cardColour": "rgb(63, 185, 80)",
+    "chipColour": "rgb(63, 185, 80)",
+    "mark": "up"
+  },
+  {
+    "name": "up-1440-light",
+    "size": 72,
+    "text": "Up",
+    "big": "Up",
+    "lookFirst": [
+      "undercurrent: plan is stale"
+    ],
+    "badge": "Up",
+    "badgeShape": "\"✓\"",
+    "ringShape": "\"✓\"",
+    "chipShape": "\"✓\"",
+    "cardColour": "rgb(22, 106, 46)",
+    "chipColour": "rgb(22, 106, 46)",
+    "mark": "up"
+  },
+  {
+    "name": "up-390-dark",
+    "size": 38.4,
+    "text": "Up",
+    "big": "Up",
+    "lookFirst": [
+      "undercurrent: plan is stale"
+    ],
+    "badge": "Up",
+    "badgeShape": "\"✓\"",
+    "ringShape": "\"✓\"",
+    "chipShape": "\"✓\"",
+    "cardColour": "rgb(63, 185, 80)",
+    "chipColour": "rgb(63, 185, 80)",
+    "mark": "up"
+  },
+  {
+    "name": "up-390-light",
+    "size": 38.4,
+    "text": "Up",
+    "big": "Up",
+    "lookFirst": [
+      "undercurrent: plan is stale"
+    ],
+    "badge": "Up",
+    "badgeShape": "\"✓\"",
+    "ringShape": "\"✓\"",
+    "chipShape": "\"✓\"",
+    "cardColour": "rgb(22, 106, 46)",
+    "chipColour": "rgb(22, 106, 46)",
+    "mark": "up"
+  }
+]
