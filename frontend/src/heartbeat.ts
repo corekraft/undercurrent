@@ -42,5 +42,6 @@ function isDown(pods: AvailabilityShown): boolean {
 export function withHeartbeat(pods: AvailabilityShown, view: HeartbeatView): AvailabilityShown {
   if (view.kind === 'offline') return stated('cannot-tell', pods);
   if (view.kind === 'down' || isDown(pods)) return stated('down', pods);
+  if (pods.kind === 'pending' && view.kind === 'none') return pods;
   return view.kind === 'none' || view.lastGoodAt === null ? stated('cannot-tell', pods) : pods;
 }

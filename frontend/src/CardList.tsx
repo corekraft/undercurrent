@@ -4,7 +4,7 @@ import { isPageGrey } from './freshness';
 import { Card } from './Card';
 import { cardAnchor } from './card-anchor';
 import { withHeartbeat, type HeartbeatView } from './heartbeat';
-import { APP_NAME, SummaryBar, availabilityWord, type AvailabilityShown } from './SummaryBar';
+import { APP_NAME, SummaryBar, availabilityWord, markOf, type AvailabilityShown } from './SummaryBar';
 
 export function CardList({
   snapshot,
@@ -30,7 +30,7 @@ export function CardList({
           Page <Age asOf={snapshot.generatedAt} now={now} />
         </p>
       </header>
-      <SummaryBar snapshot={snapshot} now={now} availability={shown} heartbeat={heartbeat} />
+      <SummaryBar snapshot={snapshot} now={now} availability={shown} pods={availability} heartbeat={heartbeat} />
       <div className="cockpit-grid">
         {rankServices(snapshot, now).map((service, index) => (
           <div key={index} id={cardAnchor(service.name)} className="cockpit-slot">
@@ -43,6 +43,7 @@ export function CardList({
               kind={serviceKind(service, snapshot, now)}
               pageGrey={stale}
               availabilityWord={shown !== null && service.name === APP_NAME ? availabilityWord(shown) : null}
+              availabilityMark={service.name === APP_NAME ? markOf(shown) : undefined}
             />
           </div>
         ))}

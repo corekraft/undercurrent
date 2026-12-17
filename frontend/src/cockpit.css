@@ -322,6 +322,15 @@ body:has(.cockpit-screen) .cell {
 .cockpit-screen .summary-services a[data-kind='money-ask']::before { content: '◆'; }
 .cockpit-screen .summary-services a[data-kind='stale']::before { content: '◌'; }
 
+.cockpit-screen .summary-services a[data-availability='up'] { --c: var(--live-ok); }
+.cockpit-screen .summary-services a[data-availability='up']::before { content: '✓'; }
+.cockpit-screen .summary-services a[data-availability='down'] { --c: var(--live-bad); }
+.cockpit-screen .summary-services a[data-availability='down']::before { content: '✕'; }
+.cockpit-screen .summary-services a[data-availability='silent'] { --c: var(--live-bad); }
+.cockpit-screen .summary-services a[data-availability='silent']::before { content: '✕'; }
+.cockpit-screen .summary-services a[data-availability='cannot-tell'] { --c: var(--muted); }
+.cockpit-screen .summary-services a[data-availability='cannot-tell']::before { content: '?'; }
+
 .cockpit-screen .summary-not-measured,
 .cockpit-screen .summary-not-connected {
   margin: 0.75rem 0 0;
@@ -447,6 +456,34 @@ body:has(.cockpit-screen) .cell {
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
+
+.cockpit-screen .cockpit-card[data-availability] .led {
+  display: inline-grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 1.3rem;
+  height: 1.3rem;
+  border: 2px solid var(--c);
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: none;
+  clip-path: none;
+  color: var(--c);
+  font: 700 0.8rem/1 var(--mono);
+}
+
+.cockpit-screen .cockpit-card[data-availability='up'] { --c: var(--live-ok); }
+.cockpit-screen .cockpit-card[data-availability='up'] .led::before { content: '✓'; }
+.cockpit-screen .cockpit-card[data-availability='up'] .card-state::before { content: '✓'; margin-right: 0.35em; }
+.cockpit-screen .cockpit-card[data-availability='down'] { --c: var(--live-bad); }
+.cockpit-screen .cockpit-card[data-availability='down'] .led::before { content: '✕'; }
+.cockpit-screen .cockpit-card[data-availability='down'] .card-state::before { content: '✕'; margin-right: 0.35em; }
+.cockpit-screen .cockpit-card[data-availability='silent'] { --c: var(--live-bad); }
+.cockpit-screen .cockpit-card[data-availability='silent'] .led::before { content: '✕'; }
+.cockpit-screen .cockpit-card[data-availability='silent'] .card-state::before { content: '✕'; margin-right: 0.35em; }
+.cockpit-screen .cockpit-card[data-availability='cannot-tell'] { --c: var(--muted); }
+.cockpit-screen .cockpit-card[data-availability='cannot-tell'] .led::before { content: '?'; }
+.cockpit-screen .cockpit-card[data-availability='cannot-tell'] .card-state::before { content: '?'; margin-right: 0.35em; }
 
 .cockpit-screen .source {
   --c: var(--muted);

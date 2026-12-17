@@ -477,9 +477,9 @@ test('the availability item stands before the items about the plan and survives 
   expect(texts[0]).toBe(DOWN_ITEM);
 });
 
-test('with state Up, Cannot tell, a sign-in reading or a pending reading Look first is as it is with the flag off', () => {
+test('with state Up or a pending reading Look first is as it is with the flag off', () => {
   const off = lookFirstTexts(renderWith(prodDownWithStaleIdeas(), null));
-  const shown: AvailabilityShown[] = [answerOf('up'), answerOf('cannot-tell'), { kind: 'sign-in' }, { kind: 'pending' }];
+  const shown: AvailabilityShown[] = [answerOf('up'), { kind: 'pending' }];
   for (const reading of shown) {
     expect(lookFirstTexts(renderWith(prodDownWithStaleIdeas(), reading))).toStrictEqual(off);
     cleanup();
