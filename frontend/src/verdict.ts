@@ -36,8 +36,8 @@ export interface Feature {
 
 export interface StripDay {
   date: string;
-  upMinutes: number;
-  downMinutes: number;
+  upMinutes: number | null;
+  downMinutes: number | null;
 }
 
 export interface Uptime {

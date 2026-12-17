@@ -168,6 +168,21 @@ test('the strip marks a day with downtime, says so to a screen reader, and keeps
   expect(row.querySelector('.strip')?.getAttribute('aria-label')).toBe('Last 3 days: 1 day with downtime');
 });
 
+test('a strip day with null minutes is drawn as not measured, never as down, and the label counts it', () => {
+  const source = prodDownService();
+  const reading = must(source.uptime['kore-prod'], 'prod reading');
+  const strip = [
+    { date: '2026-12-14', upMinutes: 1440, downMinutes: 0 },
+    { date: '2026-12-15', upMinutes: null, downMinutes: null },
+    { date: '2026-12-16', upMinutes: null, downMinutes: null },
+  ];
+  const row = uptimeRow(renderCard({ ...source, uptime: { 'kore-prod': { ...reading, strip } } }), 'kore-prod');
+  const days = [...row.querySelectorAll<HTMLElement>('.strip [data-day]')];
+  expect(days.map((day) => day.dataset.day)).toStrictEqual(['up', 'none', 'none']);
+  expect(days[1]?.getAttribute('title')).toBe('2026-12-15: not measured');
+  expect(row.querySelector('.strip')?.getAttribute('aria-label')).toBe('Last 3 days: no downtime, 2 days not measured');
+});
+
 test('the strip of a service with no downtime says so', () => {
   const row = uptimeRow(renderCard(allWellService()), 'kore-nonprod');
   expect(row.querySelector('.strip')?.getAttribute('aria-label')).toBe('Last 14 days: no downtime');

@@ -36,6 +36,13 @@ test('accepts every fixture of schema/fixtures, and refuses each file named refu
   }
 });
 
+test('accepts a strip day whose minutes are both null, because no canary record means not measured', () => {
+  const snapshot = JSON.parse(fixture('all-well.json')) as { services: { uptime: Record<string, { strip: unknown[] }> }[] };
+  const strip = snapshot.services[0]?.uptime['kore-prod']?.strip ?? [];
+  strip[0] = { date: '2026-12-10', upMinutes: null, downMinutes: null };
+  expect(checkSnapshot(JSON.stringify(snapshot))).toStrictEqual([]);
+});
+
 test('refuses an unknown field and names it', () => {
   const refusals = checkSnapshot(fixture('refused-unknown-field.json'));
   const named = refusals.filter((refusal) => refusal.path.endsWith('.colour'));

@@ -132,6 +132,7 @@ const environment = guard(
 );
 const boolean = guard((value) => typeof value === 'boolean', 'should be true or false.');
 const minutes = wholeNumber(0, MAX_MINUTES);
+const optionalMinutes = nullable(minutes);
 const count = wholeNumber(0, Number.MAX_SAFE_INTEGER);
 
 const alias = record({ kind: oneOf(['ideafile', 'planfile', 'flagname', 'ticket', 'title']), name: text });
@@ -173,7 +174,7 @@ const feature = record({
 const uptime = record({
   state: oneOf(['up', 'down', 'unknown', 'not-measured']),
   lastRecord: optionalDateTime,
-  strip: list(record({ date: dateOnly, upMinutes: minutes, downMinutes: minutes }), MAX_STRIP_DAYS),
+  strip: list(record({ date: dateOnly, upMinutes: optionalMinutes, downMinutes: optionalMinutes }), MAX_STRIP_DAYS),
   worstDay: nullable(record({ date: dateOnly, downMinutes: minutes })),
   deploys: nullable(record({ count, downNear: count })),
   asOf: dateTime,

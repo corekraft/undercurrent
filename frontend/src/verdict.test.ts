@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { rankServices, readVerdict, serviceKind, type Feature, type Idea, type Plan, type PlanStep, type Service, type Snapshot, type Uptime } from './verdict';
+import { rankServices, readVerdict, serviceKind, type Feature, type Idea, type Plan, type PlanStep, type Service, type Snapshot, type StripDay, type Uptime } from './verdict';
 
 const NOW = new Date('2026-12-16T09:00:00Z');
 const FRESH_IDEA = '2026-12-16T08:55:00Z';
@@ -136,6 +136,13 @@ test('a past down minute on a service that is up now never makes the state read 
     },
   });
   expect(readVerdict(snapshot(recovered), NOW)).toEqual({ verdict: 'All well', lookFirst: [], notMeasured: 0 });
+});
+
+test('a strip day with no canary records is not measured, so it reads neither as down nor as zero downtime', () => {
+  const notMeasuredDay: StripDay = { date: '2026-12-15', upMinutes: null, downMinutes: null };
+  const withNotMeasuredDay = service({ uptime: { 'kore-prod': uptime({ strip: [notMeasuredDay, ...uptime().strip] }) } });
+  const withoutIt = service({ uptime: { 'kore-prod': uptime() } });
+  expect(readVerdict(snapshot(withNotMeasuredDay), NOW)).toStrictEqual(readVerdict(snapshot(withoutIt), NOW));
 });
 
 test('a feature not proven on prod gives Needs attention with its reason in the look-first list', () => {
