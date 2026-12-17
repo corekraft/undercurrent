@@ -39,7 +39,7 @@ function useCockpit() {
   return { cockpitOn, reading, heartbeat, availability: availabilityOn ? (availability ?? PENDING_AVAILABILITY) : null };
 }
 
-function Refusal({ reading }: { readonly reading: CockpitReading | null | undefined }) {
+function Refusal({ reading }: { readonly reading: CockpitReading | undefined }) {
   if (reading?.kind !== 'refused') return null;
   return <p role="alert">The cockpit snapshot was refused: {reading.message}</p>;
 }

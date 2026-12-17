@@ -1,3 +1,4 @@
+import { focusManager } from '@tanstack/react-query';
 import { act, render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
@@ -235,8 +236,9 @@ const HEARTBEAT_FLAG = 'undercurrent.cockpit-heartbeat';
 const BOARD_LOADS_BEFORE_FLAGS = 1;
 const PODS_UP = { state: 'up', parts: [{ name: 'undercurrent-bff', availableReplicas: 1, specReplicas: 1 }], checkedAt: '2026-12-16T09:00:00Z' };
 
-function beating(flags: Record<string, boolean>, tilesReply: () => Response) {
+function beating(flags: Record<string, boolean>, tilesReply: () => Response, unreachable: () => boolean = () => false) {
   const { fetchFn, calls } = fakeFetch((call) => {
+    if (unreachable()) return Promise.reject(new TypeError('network down'));
     if (call.url === FLAGS_PATH) return reply(200, flags);
     if (call.url === COCKPIT_SNAPSHOT_PATH) return reply(404, {});
     if (call.url === COCKPIT_FILE_PATH) return new Response(COCKPIT_FILE_TEXT, { status: 200 });
@@ -304,4 +306,22 @@ test('App shows Cannot tell, not Down, and makes no check while the browser is o
   await passTime(90_000);
   expect(asksFor(calls, TILES_PATH)).toBe(BOARD_LOADS_BEFORE_FLAGS);
   expect(bigWord()).toBe('Cannot tell');
+});
+
+test('App keeps the cockpit and shows Down when the app stops, the tab gets focus back and two checks fail', async () => {
+  let stopped = false;
+  beating(ALL_FLAGS, () => reply(200, TILES_ANSWER), () => stopped);
+  await openCockpit();
+  expect(bigWord()).toBe('Up');
+  stopped = true;
+  await act(async () => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  await passTime(30_000);
+  await passTime(30_000);
+  expect(document.querySelector('section.cockpit')).not.toBeNull();
+  expect(document.getElementById('board')).toBeNull();
+  expect(bigWord()).toBe('Down');
 });
