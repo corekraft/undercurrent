@@ -38,16 +38,21 @@ export function availabilityWord(reading: AvailabilityShown): string {
   return STATE_WORD[reading.availability.state];
 }
 
-function causeOfCannotTell(reading: AvailabilityShown, heartbeat: HeartbeatView | null): string | null {
+function clusterCannotTell(pods: AvailabilityShown): boolean {
+  return pods.kind === 'answer' && pods.availability.state === 'cannot-tell';
+}
+
+function causeOfCannotTell(reading: AvailabilityShown, pods: AvailabilityShown, heartbeat: HeartbeatView | null): string | null {
   if (reading.kind === 'sign-in') return 'sign in again to check the application';
   if (reading.kind !== 'answer' || reading.availability.state !== 'cannot-tell') return null;
   if (heartbeat?.kind === 'offline') return 'this browser is offline, so the application cannot be checked';
   if (heartbeat?.kind === 'none') return 'the application has not been checked yet';
+  if (heartbeat?.kind === 'failing' && heartbeat.lastGoodAt === null && !clusterCannotTell(pods)) return 'the application did not answer the first check';
   return 'the cluster gave no clear count of the running parts';
 }
 
-function availabilityItem(reading: AvailabilityShown, heartbeat: HeartbeatView | null): LookFirstItem[] {
-  const cause = causeOfCannotTell(reading, heartbeat);
+function availabilityItem(reading: AvailabilityShown, pods: AvailabilityShown, heartbeat: HeartbeatView | null): LookFirstItem[] {
+  const cause = causeOfCannotTell(reading, pods, heartbeat);
   if (cause !== null) return [{ kind: 'stale', service: APP_NAME, text: `${APP_NAME}: ${cause}` }];
   if (reading.kind === 'silent') return [{ kind: 'outage', service: APP_NAME, text: `${APP_NAME}: the application does not answer` }];
   if (reading.kind !== 'answer' || reading.availability.state !== 'down') return [];
@@ -63,15 +68,17 @@ export function SummaryBar({
   snapshot,
   now,
   availability,
+  pods = availability,
   heartbeat = null,
 }: {
   readonly snapshot: Snapshot;
   readonly now: Date;
   readonly availability: AvailabilityShown | null;
+  readonly pods?: AvailabilityShown | null;
   readonly heartbeat?: HeartbeatView | null;
 }) {
   if (availability === null) return <VerdictSummary snapshot={snapshot} now={now} />;
-  return <AvailabilitySummary snapshot={snapshot} now={now} reading={availability} heartbeat={heartbeat} />;
+  return <AvailabilitySummary snapshot={snapshot} now={now} reading={availability} pods={pods ?? availability} heartbeat={heartbeat} />;
 }
 
 function VerdictSummary({ snapshot, now }: { readonly snapshot: Snapshot; readonly now: Date }) {
@@ -99,17 +106,19 @@ function AvailabilitySummary({
   snapshot,
   now,
   reading,
+  pods,
   heartbeat,
 }: {
   readonly snapshot: Snapshot;
   readonly now: Date;
   readonly reading: AvailabilityShown;
+  readonly pods: AvailabilityShown;
   readonly heartbeat: HeartbeatView | null;
 }) {
   const verdict = readVerdict(snapshot, now);
   const current = currentStepShown(snapshot, now);
   const rest = current === null ? verdict.lookFirst : verdict.lookFirst.filter((item) => !isMissingPartItem(item));
-  const lookFirst = [...availabilityItem(reading, heartbeat), ...rest].slice(0, LOOK_FIRST_LIMIT);
+  const lookFirst = [...availabilityItem(reading, pods, heartbeat), ...rest].slice(0, LOOK_FIRST_LIMIT);
   const notConnected = notConnectedLine(missingParts(snapshot));
   return (
     <section

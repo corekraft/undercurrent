@@ -149,3 +149,35 @@ test('with the flag off Look first has no cause of Cannot tell', () => {
   const texts = lookFirst(renderList(null)).join(' ');
   expect(texts).not.toMatch(/sign in again|offline|not been checked|no clear count/);
 });
+
+const FIRST_CHECK_FAILED: HeartbeatView = { kind: 'failing', lastGoodAt: null };
+const PENDING: AvailabilityShown = { kind: 'pending' };
+
+function bigWord(container: HTMLElement): string | null | undefined {
+  return container.querySelector('.summary-availability')?.textContent;
+}
+
+test('pods up, a first check that failed and no good check yet name the failed check as the cause, not the cluster', () => {
+  const container = renderList(answer('up'), FIRST_CHECK_FAILED);
+  expect(bigWord(container)).toBe('Cannot tell');
+  expect(lookFirst(container)[0]).toBe('undercurrent: the application did not answer the first check');
+  expect(lookFirst(container).join(' ')).not.toMatch(/no clear count/);
+});
+
+test('a cannot-tell answer of the cluster keeps the cluster as the cause after a first check that failed', () => {
+  expect(lookFirst(renderList(answer('cannot-tell'), FIRST_CHECK_FAILED))[0]).toBe('undercurrent: the cluster gave no clear count of the running parts');
+});
+
+test('pending pods with no heartbeat check finished stay Checking, with no Look first item and no mark', () => {
+  const container = renderList(PENDING, NO_CHECK);
+  expect(bigWord(container)).toBe('Checking');
+  expect(lookFirst(container).join(' ')).not.toMatch(/undercurrent:/);
+  expect(container.querySelector('article[data-service="undercurrent"]')?.hasAttribute('data-availability')).toBe(false);
+  expect(container.querySelector('.summary-services a[href="#cockpit-card-undercurrent"]')?.hasAttribute('data-availability')).toBe(false);
+});
+
+test('pending pods in an offline browser still show Cannot tell', () => {
+  const container = renderList(PENDING, OFFLINE);
+  expect(bigWord(container)).toBe('Cannot tell');
+  expect(lookFirst(container)[0]).toBe('undercurrent: this browser is offline, so the application cannot be checked');
+});

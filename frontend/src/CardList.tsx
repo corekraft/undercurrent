@@ -30,7 +30,7 @@ export function CardList({
           Page <Age asOf={snapshot.generatedAt} now={now} />
         </p>
       </header>
-      <SummaryBar snapshot={snapshot} now={now} availability={shown} heartbeat={heartbeat} />
+      <SummaryBar snapshot={snapshot} now={now} availability={shown} pods={availability} heartbeat={heartbeat} />
       <div className="cockpit-grid">
         {rankServices(snapshot, now).map((service, index) => (
           <div key={index} id={cardAnchor(service.name)} className="cockpit-slot">
