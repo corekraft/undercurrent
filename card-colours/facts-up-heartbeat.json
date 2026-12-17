@@ -1,0 +1,22 @@
+[
+  {
+    "name": "up-heartbeat-1440-light",
+    "size": 72,
+    "text": "Up",
+    "big": "Up",
+    "beats": [
+      "Parts running: 2 of 2",
+      "Application answers, checked 2 seconds ago"
+    ],
+    "lookFirst": [
+      "undercurrent: plan is stale"
+    ],
+    "badge": "Up",
+    "badgeShape": "\"✓\"",
+    "ringShape": "\"✓\"",
+    "chipShape": "\"✓\"",
+    "cardColour": "rgb(22, 106, 46)",
+    "chipColour": "rgb(22, 106, 46)",
+    "mark": "up"
+  }
+]
