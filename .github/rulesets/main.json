@@ -40,6 +40,10 @@
           {
             "context": "check",
             "integration_id": 15368
+          },
+          {
+            "context": "app-check / check",
+            "integration_id": 15368
           }
         ]
       }
