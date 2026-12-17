@@ -8,6 +8,8 @@ sealed interface AppendResult {
     object Appended : AppendResult
 
     data class Refused(val reason: String) : AppendResult
+
+    data class Unavailable(val reason: String) : AppendResult
 }
 
 interface RecordAppender {
@@ -32,6 +34,10 @@ sealed interface IngestResult {
     data class Refused(val reason: String) : IngestResult {
         override val httpStatus: Int = 422
     }
+
+    data class Unavailable(val reason: String) : IngestResult {
+        override val httpStatus: Int = 503
+    }
 }
 
 class IngestRoute(private val appender: RecordAppender) {
@@ -49,5 +55,6 @@ class IngestRoute(private val appender: RecordAppender) {
         when (val result = appender.append(SnapshotPost(json))) {
             AppendResult.Appended -> IngestResult.Appended
             is AppendResult.Refused -> IngestResult.Refused(result.reason)
+            is AppendResult.Unavailable -> IngestResult.Unavailable(result.reason)
         }
 }

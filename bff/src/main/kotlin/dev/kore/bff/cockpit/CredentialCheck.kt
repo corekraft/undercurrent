@@ -107,7 +107,7 @@ class CockpitIngestController(
     fun post(
         @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
         request: HttpServletRequest,
-    ): ResponseEntity<Unit> =
+    ): ResponseEntity<String> =
         when {
             INGEST_FLAG !in states.onNames() -> {
                 ResponseEntity.notFound().build()
@@ -123,7 +123,7 @@ class CockpitIngestController(
         }
 
     // Reads at most one byte past the limit, so an oversized body is never held in full.
-    private fun handlePost(request: HttpServletRequest): ResponseEntity<Unit> {
+    private fun handlePost(request: HttpServletRequest): ResponseEntity<String> {
         val body = request.inputStream.readNBytes(MAX_BODY_BYTES + 1)
         return when {
             body.size > MAX_BODY_BYTES -> {
@@ -136,13 +136,17 @@ class CockpitIngestController(
         }
     }
 
-    // The answer carries no body, so no schema error or value is echoed to the publisher.
-    private fun answerFor(body: ByteArray): ResponseEntity<Unit> {
+    // The answer carries no body, so no schema error or value is echoed to the publisher. The one
+    // exception is the fixed text of a 503, which names the state and carries nothing of the post.
+    private fun answerFor(body: ByteArray): ResponseEntity<String> {
         val json = runCatching { MAPPER.readTree(body) }.getOrNull()
         return when {
             json == null -> ResponseEntity.badRequest().build()
             route == null -> ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build()
-            else -> ResponseEntity.status(route.post(json).httpStatus).build()
+            else -> answerOf(route.post(json))
         }
     }
+
+    private fun answerOf(result: IngestResult): ResponseEntity<String> =
+        ResponseEntity.status(result.httpStatus).body((result as? IngestResult.Unavailable)?.reason)
 }

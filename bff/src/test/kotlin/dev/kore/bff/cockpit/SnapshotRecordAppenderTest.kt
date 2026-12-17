@@ -6,12 +6,14 @@ import dev.kore.bff.flags.FlagStates
 import dev.kore.bff.withPool
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import java.io.File
 import java.sql.DriverManager
 import java.time.Instant
 import javax.sql.DataSource
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.node.ArrayNode
 import tools.jackson.databind.node.ObjectNode
 
 private const val FIRST_OBSERVED = "2026-12-16T10:00:00Z"
@@ -22,6 +24,33 @@ private val RECORDS_OFF = """{"$RECORDS_FLAG":false}"""
 
 private fun allWell(): ObjectNode =
     ObjectMapper().readTree(File("../schema/fixtures/all-well.json")) as ObjectNode
+
+private const val PLAN_KEY = "undercurrent:plan:infra/plans/24-undercurrent-cockpit.md"
+
+private fun planned(): ObjectNode =
+    ObjectMapper().readTree(File("../schema/fixtures/plan-undercurrent.json")) as ObjectNode
+
+private fun ObjectNode.withoutStep(index: Int): ObjectNode = also {
+    (it.get("plans").get(0).get("steps") as ArrayNode).remove(index)
+}
+
+private fun ObjectNode.withStepState(
+    index: Int,
+    state: String,
+): ObjectNode = also {
+    (it.get("plans").get(0).get("steps").get(index) as ObjectNode).put("state", state)
+}
+
+private fun TestDatabase.latestBody(subjectKey: String): JsonNode =
+    ObjectMapper()
+        .readTree(
+            rows(
+                    "SELECT body::text FROM record WHERE subjectKey = '$subjectKey' " +
+                        "ORDER BY recordId DESC LIMIT 1"
+                )
+                .single()
+                .single()
+        )
 
 private fun ObjectNode.observedAt(at: String): ObjectNode = put("observedAt", at)
 
@@ -153,8 +182,75 @@ class SnapshotRecordAppenderTest :
             }
 
             it(
-                "accepts the post and writes neither a record nor a heartbeat while the records flag is off"
+                "appends one record for the plan and one for each of its steps, in the plan's order"
             ) {
+                val database = PostgresForTests.migratedDatabase()
+                val post = planned()
+
+                withPool(database) { pool -> appenderOn(pool).append(SnapshotPost(post)) }
+
+                val steps = post.get("plans").get(0).get("steps")
+                database.recordCount() shouldBe 1 + steps.size()
+                database.latestBody(PLAN_KEY).get("stepKeys").toList().map {
+                    it.asString()
+                } shouldBe steps.toList().map { it.get("subjectKey").asString() }
+                val first = steps.get(0)
+                val stored = database.latestBody(first.get("subjectKey").asString())
+                stored.get("planKey").asString() shouldBe PLAN_KEY
+                stored.get("alias") shouldBe first.get("alias")
+                stored.get("proofLink") shouldBe first.get("proofLink")
+            }
+
+            it("appends nothing when a repeated post holds the same plan under a later time") {
+                val database = PostgresForTests.migratedDatabase()
+
+                withPool(database) { pool ->
+                    val appender = appenderOn(pool)
+                    appender.append(SnapshotPost(planned()))
+                    appender.append(SnapshotPost(planned().observedAt(LATER_OBSERVED)))
+                }
+
+                database.recordCount() shouldBe 12
+            }
+
+            it(
+                "appends only the plan record when a step leaves the plan, and the plan no longer names it"
+            ) {
+                val database = PostgresForTests.migratedDatabase()
+                val postedKeys =
+                    planned().get("plans").get(0).get("steps").toList().map {
+                        it.get("subjectKey").asString()
+                    }
+
+                withPool(database) { pool ->
+                    val appender = appenderOn(pool)
+                    appender.append(SnapshotPost(planned()))
+                    appender.append(
+                        SnapshotPost(planned().observedAt(LATER_OBSERVED).withoutStep(3))
+                    )
+                }
+
+                database.recordCount() shouldBe 13
+                val named =
+                    database.latestBody(PLAN_KEY).get("stepKeys").toList().map { it.asString() }
+                named shouldBe postedKeys.filterIndexed { index, _ -> index != 3 }
+            }
+
+            it("appends only the record of the step whose state changed") {
+                val database = PostgresForTests.migratedDatabase()
+
+                withPool(database) { pool ->
+                    val appender = appenderOn(pool)
+                    appender.append(SnapshotPost(planned()))
+                    appender.append(
+                        SnapshotPost(planned().observedAt(LATER_OBSERVED).withStepState(1, "now"))
+                    )
+                }
+
+                database.recordCount() shouldBe 13
+            }
+
+            it("refuses the post as unavailable and writes nothing while the records flag is off") {
                 val database = PostgresForTests.migratedDatabase()
 
                 val result =
@@ -162,7 +258,7 @@ class SnapshotRecordAppenderTest :
                         appenderOn(pool, flags = RECORDS_OFF).append(SnapshotPost(allWell()))
                     }
 
-                result shouldBe AppendResult.Appended
+                (result as AppendResult.Unavailable).reason shouldContain RECORDS_FLAG
                 database.recordCount() shouldBe 0
                 database.rows("SELECT COUNT(*) FROM heartbeat")[0][0] shouldBe "0"
             }
