@@ -8,7 +8,6 @@ import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import java.net.InetAddress
 import java.net.InetSocketAddress
-import java.net.URI
 import java.util.concurrent.CopyOnWriteArrayList
 
 private const val APP = "undercurrent"
@@ -104,7 +103,8 @@ class ServiceActivationSourceTest :
             it("makes no call to the flag service while the activation source flag is off") {
                 val logged = mutableListOf<String>()
                 StubFlagService(200, recordedReadAnswer()).use { service ->
-                    val stages = sourceFor("""{}""", service.url, APP_KEY, logged).stages(listOf(FLAG))
+                    val stages =
+                        sourceFor("""{}""", service.url, APP_KEY, logged).stages(listOf(FLAG))
 
                     stages.shouldBeEmpty()
                     service.requestCount shouldBe 0
@@ -112,7 +112,9 @@ class ServiceActivationSourceTest :
                 }
             }
 
-            it("makes no call and logs one line without the key when the address variable is unset") {
+            it(
+                "makes no call and logs one line without the key when the address variable is unset"
+            ) {
                 val logged = mutableListOf<String>()
                 StubFlagService(200, recordedReadAnswer()).use { service ->
                     val stages = sourceFor(FLAG_ON, null, APP_KEY, logged).stages(listOf(FLAG))
@@ -137,10 +139,13 @@ class ServiceActivationSourceTest :
                 }
             }
 
-            it("returns an empty list and logs one line without the key when the flag service refuses the read") {
+            it(
+                "returns an empty list and logs one line without the key when the flag service refuses the read"
+            ) {
                 val logged = mutableListOf<String>()
                 StubFlagService(401, """{"code":"ROLE_REFUSED"}""").use { service ->
-                    val stages = sourceFor(FLAG_ON, service.url, APP_KEY, logged).stages(listOf(FLAG))
+                    val stages =
+                        sourceFor(FLAG_ON, service.url, APP_KEY, logged).stages(listOf(FLAG))
 
                     stages.shouldBeEmpty()
                     logged shouldHaveSize 1
@@ -150,10 +155,11 @@ class ServiceActivationSourceTest :
                 }
             }
 
-            it("returns an empty list and logs one line without the key when the flag service cannot be reached") {
+            it(
+                "returns an empty list and logs one line without the key when the flag service cannot be reached"
+            ) {
                 val logged = mutableListOf<String>()
-                val closed =
-                    StubFlagService(200, recordedReadAnswer()).also { it.close() }.url
+                val closed = StubFlagService(200, recordedReadAnswer()).also { it.close() }.url
 
                 val stages = sourceFor(FLAG_ON, closed, APP_KEY, logged).stages(listOf(FLAG))
 
