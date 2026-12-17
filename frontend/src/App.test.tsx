@@ -2,7 +2,7 @@ import { act, render } from '@testing-library/react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test, vi } from 'vitest';
+import { afterEach, expect, test, vi } from 'vitest';
 import { App } from './App';
 import { actedEventSource, fakeFetch, heldReply, reply, settle } from './board-test-support';
 import { COCKPIT_FILE_PATH, COCKPIT_SNAPSHOT_PATH, FLAGS_PATH, TILES_PATH } from './api';
@@ -229,4 +229,79 @@ test('main renders no board and sends the visitor to sign-in after a redirect an
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+const HEARTBEAT_FLAG = 'undercurrent.cockpit-heartbeat';
+const BOARD_LOADS_BEFORE_FLAGS = 1;
+const PODS_UP = { state: 'up', parts: [{ name: 'undercurrent-bff', availableReplicas: 1, specReplicas: 1 }], checkedAt: '2026-12-16T09:00:00Z' };
+
+function beating(flags: Record<string, boolean>, tilesReply: () => Response) {
+  const { fetchFn, calls } = fakeFetch((call) => {
+    if (call.url === FLAGS_PATH) return reply(200, flags);
+    if (call.url === COCKPIT_SNAPSHOT_PATH) return reply(404, {});
+    if (call.url === COCKPIT_FILE_PATH) return new Response(COCKPIT_FILE_TEXT, { status: 200 });
+    if (call.url === AVAILABILITY_ROUTE) return reply(200, PODS_UP);
+    return tilesReply();
+  });
+  vi.stubGlobal('fetch', fetchFn);
+  vi.stubGlobal('EventSource', actedEventSource().EventSourceFn);
+  return calls;
+}
+
+const ALL_FLAGS = { [COCKPIT_SCREEN_FLAG]: true, [AVAILABILITY_FLAG]: true, [HEARTBEAT_FLAG]: true };
+
+function bigWord(): string | null | undefined {
+  return document.querySelector('.summary-availability')?.textContent;
+}
+
+async function openCockpit(): Promise<void> {
+  vi.useFakeTimers();
+  render(<App />);
+  await passTime(0);
+  await passTime(0);
+}
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+test('App never makes a heartbeat check and shows the box as before while the heartbeat flag is off', async () => {
+  const calls = beating({ ...ALL_FLAGS, [HEARTBEAT_FLAG]: false }, () => reply(200, TILES_ANSWER));
+  await openCockpit();
+  await passTime(60_000);
+  expect(asksFor(calls, TILES_PATH)).toBe(BOARD_LOADS_BEFORE_FLAGS);
+  expect(bigWord()).toBe('Up');
+  expect(document.querySelector('.summary-beat')).toBeNull();
+});
+
+test('App checks the tiles route at once and every 30 seconds, and shows Up after a good check', async () => {
+  const calls = beating(ALL_FLAGS, () => reply(200, TILES_ANSWER));
+  await openCockpit();
+  expect(asksFor(calls, TILES_PATH)).toBe(BOARD_LOADS_BEFORE_FLAGS + 1);
+  await passTime(30_000);
+  expect(asksFor(calls, TILES_PATH)).toBe(BOARD_LOADS_BEFORE_FLAGS + 2);
+  expect(bigWord()).toBe('Up');
+});
+
+test('App shows Down after two failed checks in a row and Up again after a good one', async () => {
+  let good = true;
+  beating(ALL_FLAGS, () => (good ? reply(200, TILES_ANSWER) : reply(502, {})));
+  await openCockpit();
+  good = false;
+  await passTime(30_000);
+  expect(bigWord()).toBe('Up');
+  await passTime(30_000);
+  expect(bigWord()).toBe('Down');
+  good = true;
+  await passTime(30_000);
+  expect(bigWord()).toBe('Up');
+});
+
+test('App shows Cannot tell, not Down, and makes no check while the browser is offline', async () => {
+  vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+  const calls = beating(ALL_FLAGS, () => reply(502, {}));
+  await openCockpit();
+  await passTime(90_000);
+  expect(asksFor(calls, TILES_PATH)).toBe(BOARD_LOADS_BEFORE_FLAGS);
+  expect(bigWord()).toBe('Cannot tell');
 });

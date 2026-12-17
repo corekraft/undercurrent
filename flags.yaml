@@ -38,6 +38,18 @@
       }
     },
     {
+      "name": "undercurrent.cockpit-heartbeat",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows the box as Up while the application answers GET /api/tiles, and as Down after two failed checks"],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "undercurrent.cockpit-records",
       "default": false,
       "owner": "undercurrent-lead",

@@ -249,7 +249,8 @@ body:has(.cockpit-screen) .cell {
 .cockpit-screen .summary-availability[data-state='cannot-tell']::before { content: '?'; }
 .cockpit-screen .summary-availability[data-state='pending']::before { content: '…'; }
 
-.cockpit-screen .summary-checked {
+.cockpit-screen .summary-checked,
+.cockpit-screen .summary-beat {
   margin: 0.5rem 0 0;
   color: var(--muted);
   font-size: 0.85rem;

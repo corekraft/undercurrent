@@ -22,9 +22,7 @@ class FlagManifestTest :
                     listOf("undercurrent.cockpit-screen", "undercurrent.new-search")
             }
 
-            it(
-                "names the cockpit screen, ingest and records flags in the flags.yaml on the classpath"
-            ) {
+            it("names the cockpit flags in the flags.yaml on the classpath") {
                 val text =
                     javaClass.getResourceAsStream("/flags.yaml")!!.use {
                         it.readBytes().decodeToString()
@@ -35,6 +33,7 @@ class FlagManifestTest :
                         "undercurrent.cockpit-screen",
                         "undercurrent.cockpit-ingest",
                         "undercurrent.cockpit-availability",
+                        "undercurrent.cockpit-heartbeat",
                         "undercurrent.cockpit-records",
                         "undercurrent.cockpit-snapshot",
                     )

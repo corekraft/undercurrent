@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { AvailabilityPart, AvailabilityReading } from './api';
 import { cardAnchor } from './card-anchor';
 import { ageOf } from './age';
+import type { HeartbeatView } from './heartbeat';
 import {
   LOOK_FIRST_LIMIT,
   currentStepOf,
@@ -52,13 +53,15 @@ export function SummaryBar({
   snapshot,
   now,
   availability,
+  heartbeat = null,
 }: {
   readonly snapshot: Snapshot;
   readonly now: Date;
   readonly availability: AvailabilityShown | null;
+  readonly heartbeat?: HeartbeatView | null;
 }) {
   if (availability === null) return <VerdictSummary snapshot={snapshot} now={now} />;
-  return <AvailabilitySummary snapshot={snapshot} now={now} reading={availability} />;
+  return <AvailabilitySummary snapshot={snapshot} now={now} reading={availability} heartbeat={heartbeat} />;
 }
 
 function VerdictSummary({ snapshot, now }: { readonly snapshot: Snapshot; readonly now: Date }) {
@@ -86,10 +89,12 @@ function AvailabilitySummary({
   snapshot,
   now,
   reading,
+  heartbeat,
 }: {
   readonly snapshot: Snapshot;
   readonly now: Date;
   readonly reading: AvailabilityShown;
+  readonly heartbeat: HeartbeatView | null;
 }) {
   const verdict = readVerdict(snapshot, now);
   const current = currentStepShown(snapshot, now);
@@ -106,7 +111,7 @@ function AvailabilitySummary({
       <div className="summary-main">
         <AvailabilityBigText reading={reading} />
         <StateLine reading={reading} />
-        {reading.kind === 'answer' ? <CheckedLine checkedAt={reading.availability.checkedAt} /> : null}
+        <CheckLines reading={reading} heartbeat={heartbeat} />
         {current === null ? null : <NowLine current={current} />}
         {notConnected === null ? null : <p className="summary-not-connected">{notConnected}</p>}
         <NotMeasuredLine count={verdict.notMeasured} />
@@ -153,7 +158,45 @@ function partReadyText(part: AvailabilityPart): string {
   return part.specReplicas === null ? `${name}: ${ready} ready` : `${name}: ${ready} of ${String(part.specReplicas)} ready`;
 }
 
-function CheckedLine({ checkedAt }: { readonly checkedAt: string }) {
+function CheckLines({ reading, heartbeat }: { readonly reading: AvailabilityShown; readonly heartbeat: HeartbeatView | null }) {
+  if (heartbeat === null) return reading.kind === 'answer' ? <CheckedLine checkedAt={reading.availability.checkedAt} /> : null;
+  return (
+    <>
+      <p className="summary-beat">{partsRunningText(reading)}</p>
+      <p className="summary-beat">
+        <ApplicationLine heartbeat={heartbeat} />
+      </p>
+    </>
+  );
+}
+
+function partsRunningText(reading: AvailabilityShown): string {
+  const parts = reading.kind === 'answer' ? reading.availability.parts : [];
+  if (parts.length === 0) return 'Parts running: not known';
+  const running = parts.filter((part) => part.availableReplicas > 0).length;
+  return `Parts running: ${String(running)} of ${String(parts.length)}`;
+}
+
+function ApplicationLine({ heartbeat }: { readonly heartbeat: HeartbeatView }) {
+  const clock = useClock();
+  const { kind, lastGoodAt } = heartbeat;
+  if (kind === 'none') return <>No application check yet</>;
+  if (kind === 'offline') return <>This browser is offline, so the application cannot be checked</>;
+  if (kind === 'down') return <>Application does not answer, last good check at {utcTimeOf(lastGoodAt)}</>;
+  const ago = lastGoodAt === null ? 'no good check yet' : secondsAgo(lastGoodAt, clock);
+  return <>{kind === 'good' ? `Application answers, checked ${ago}` : `Application did not answer, last good check ${ago}`}</>;
+}
+
+function utcTimeOf(at: string | null): string {
+  return at === null ? 'never' : `${new Date(at).toISOString().slice(11, 19)} UTC`;
+}
+
+function secondsAgo(at: string, clock: Date): string {
+  const seconds = Math.floor((clock.getTime() - Date.parse(at)) / 1_000);
+  return seconds < 60 ? `${String(Math.max(0, seconds))} seconds ago` : ageOf(at, clock);
+}
+
+function useClock(): Date {
   const [clock, setClock] = useState(() => new Date());
   useEffect(() => {
     const timer = setInterval(() => {
@@ -163,7 +206,11 @@ function CheckedLine({ checkedAt }: { readonly checkedAt: string }) {
       clearInterval(timer);
     };
   }, []);
-  return <p className="summary-checked">{checkedAgo(checkedAt, clock)}</p>;
+  return clock;
+}
+
+function CheckedLine({ checkedAt }: { readonly checkedAt: string }) {
+  return <p className="summary-checked">{checkedAgo(checkedAt, useClock())}</p>;
 }
 
 function checkedAgo(checkedAt: string, clock: Date): string {

@@ -6,12 +6,16 @@ import { readAvailability, readCockpitSnapshot, readOnFlags, type CockpitReading
 import { COCKPIT_SCREEN_FLAG, FLAGS_KEY } from './flags';
 import { Ribbon } from './Ribbon';
 import { createQueryClient } from './query-client';
+import { HEARTBEAT_FLAG } from './heartbeat';
+import { useHeartbeat } from './use-heartbeat';
 
 const COCKPIT_KEY = ['cockpit-snapshot'] as const;
 const AVAILABILITY_KEY = ['cockpit-availability'] as const;
 const AVAILABILITY_FLAG = 'undercurrent.cockpit-availability';
 const AVAILABILITY_EVERY_MS = 30_000;
 const PENDING_AVAILABILITY = { kind: 'pending' } as const;
+
+const currentFetch = (): typeof fetch => globalThis.fetch;
 
 function useCockpit() {
   const { data: onFlags = [] } = useQuery({
@@ -20,6 +24,7 @@ function useCockpit() {
   });
   const cockpitOn = onFlags.includes(COCKPIT_SCREEN_FLAG);
   const availabilityOn = onFlags.includes(AVAILABILITY_FLAG);
+  const heartbeat = useHeartbeat(cockpitOn && availabilityOn && onFlags.includes(HEARTBEAT_FLAG), currentFetch);
   const { data: reading } = useQuery({
     queryKey: COCKPIT_KEY,
     queryFn: () => readCockpitSnapshot(globalThis.fetch),
@@ -31,7 +36,7 @@ function useCockpit() {
     enabled: availabilityOn,
     refetchInterval: AVAILABILITY_EVERY_MS,
   });
-  return { cockpitOn, reading, availability: availabilityOn ? (availability ?? PENDING_AVAILABILITY) : null };
+  return { cockpitOn, reading, heartbeat, availability: availabilityOn ? (availability ?? PENDING_AVAILABILITY) : null };
 }
 
 function Refusal({ reading }: { readonly reading: CockpitReading | null | undefined }) {
@@ -40,9 +45,9 @@ function Refusal({ reading }: { readonly reading: CockpitReading | null | undefi
 }
 
 function Page() {
-  const { cockpitOn, reading, availability } = useCockpit();
+  const { cockpitOn, reading, availability, heartbeat } = useCockpit();
   if (cockpitOn && reading?.kind === 'shown') {
-    return <CardList snapshot={reading.snapshot} source={reading.source} now={new Date()} availability={availability} />;
+    return <CardList snapshot={reading.snapshot} source={reading.source} now={new Date()} availability={availability} heartbeat={heartbeat} />;
   }
   return (
     <>

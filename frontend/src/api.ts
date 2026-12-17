@@ -138,6 +138,41 @@ export async function readAvailability(fetchFn: FetchFn): Promise<AvailabilityRe
   }
 }
 
+export const HEARTBEAT_TIMEOUT_MS = 5_000;
+
+function hasSeq(body: unknown): boolean {
+  return typeof body === 'object' && body !== null && typeof (body as { seq?: unknown }).seq === 'number';
+}
+
+async function answered(fetchFn: FetchFn, signal: AbortSignal): Promise<boolean> {
+  try {
+    const response = await fetchFn(TILES_PATH, {
+      headers: { accept: 'application/json' },
+      credentials: 'same-origin',
+      signal,
+    });
+    return response.status === 200 && hasSeq(await response.json());
+  } catch {
+    return false;
+  }
+}
+
+export async function checkApplication(fetchFn: FetchFn): Promise<boolean> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<boolean>((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve(false);
+    }, HEARTBEAT_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([answered(fetchFn, controller.signal), expired]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export interface WriteAnswer {
   seq: number;
 }
