@@ -38,7 +38,17 @@ export function availabilityWord(reading: AvailabilityShown): string {
   return STATE_WORD[reading.availability.state];
 }
 
-function availabilityItem(reading: AvailabilityShown): LookFirstItem[] {
+function causeOfCannotTell(reading: AvailabilityShown, heartbeat: HeartbeatView | null): string | null {
+  if (reading.kind === 'sign-in') return 'sign in again to check the application';
+  if (reading.kind !== 'answer' || reading.availability.state !== 'cannot-tell') return null;
+  if (heartbeat?.kind === 'offline') return 'this browser is offline, so the application cannot be checked';
+  if (heartbeat?.kind === 'none') return 'the application has not been checked yet';
+  return 'the cluster gave no clear count of the running parts';
+}
+
+function availabilityItem(reading: AvailabilityShown, heartbeat: HeartbeatView | null): LookFirstItem[] {
+  const cause = causeOfCannotTell(reading, heartbeat);
+  if (cause !== null) return [{ kind: 'stale', service: APP_NAME, text: `${APP_NAME}: ${cause}` }];
   if (reading.kind === 'silent') return [{ kind: 'outage', service: APP_NAME, text: `${APP_NAME}: the application does not answer` }];
   if (reading.kind !== 'answer' || reading.availability.state !== 'down') return [];
   const missing = reading.availability.parts.filter((part) => part.availableReplicas === 0);
@@ -99,14 +109,14 @@ function AvailabilitySummary({
   const verdict = readVerdict(snapshot, now);
   const current = currentStepShown(snapshot, now);
   const rest = current === null ? verdict.lookFirst : verdict.lookFirst.filter((item) => !isMissingPartItem(item));
-  const lookFirst = [...availabilityItem(reading), ...rest].slice(0, LOOK_FIRST_LIMIT);
+  const lookFirst = [...availabilityItem(reading, heartbeat), ...rest].slice(0, LOOK_FIRST_LIMIT);
   const notConnected = notConnectedLine(missingParts(snapshot));
   return (
     <section
       className="summary-bar"
       aria-label="Summary"
       data-verdict={VERDICT_SLUG[verdict.verdict]}
-      data-availability={availabilityColour(reading)}
+      data-availability={availabilityState(reading)}
     >
       <div className="summary-main">
         <AvailabilityBigText reading={reading} />
@@ -116,12 +126,16 @@ function AvailabilitySummary({
         {notConnected === null ? null : <p className="summary-not-connected">{notConnected}</p>}
         <NotMeasuredLine count={verdict.notMeasured} />
       </div>
-      <SummarySide snapshot={snapshot} now={now} lookFirst={lookFirst} />
+      <SummarySide snapshot={snapshot} now={now} lookFirst={lookFirst} appState={markOf(reading)} />
     </section>
   );
 }
 
-function availabilityColour(reading: AvailabilityShown): string {
+export function markOf(reading: AvailabilityShown | null): string | undefined {
+  return reading === null || reading.kind === 'pending' ? undefined : availabilityState(reading);
+}
+
+export function availabilityState(reading: AvailabilityShown): string {
   if (reading.kind === 'answer') return reading.availability.state;
   if (reading.kind === 'sign-in') return 'cannot-tell';
   return reading.kind;
@@ -129,15 +143,10 @@ function availabilityColour(reading: AvailabilityShown): string {
 
 function AvailabilityBigText({ reading }: { readonly reading: AvailabilityShown }) {
   return (
-    <p className="summary-availability summary-big" data-state={bigState(reading)}>
+    <p className="summary-availability summary-big" data-state={availabilityState(reading)}>
       {availabilityWord(reading)}
     </p>
   );
-}
-
-function bigState(reading: AvailabilityShown): string {
-  if (reading.kind === 'sign-in') return 'cannot-tell';
-  return reading.kind === 'answer' ? reading.availability.state : reading.kind;
 }
 
 function StateLine({ reading }: { readonly reading: AvailabilityShown }) {
@@ -243,10 +252,12 @@ function SummarySide({
   snapshot,
   now,
   lookFirst,
+  appState,
 }: {
   readonly snapshot: Snapshot;
   readonly now: Date;
   readonly lookFirst: LookFirstItem[];
+  readonly appState?: string;
 }) {
   return (
     <div className="summary-side">
@@ -266,7 +277,11 @@ function SummarySide({
       <ul className="summary-services" aria-label="Services">
         {rankServices(snapshot, now).map((service, index) => (
           <li key={index}>
-            <a href={`#${cardAnchor(service.name)}`} data-kind={serviceKind(service, snapshot, now)}>
+            <a
+              href={`#${cardAnchor(service.name)}`}
+              data-kind={serviceKind(service, snapshot, now)}
+              data-availability={service.name === APP_NAME ? appState : undefined}
+            >
               {service.name}
             </a>
           </li>

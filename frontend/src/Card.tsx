@@ -134,6 +134,7 @@ export function Card({
   kind,
   pageGrey,
   availabilityWord = null,
+  availabilityMark,
 }: {
   readonly service: Service;
   readonly plan?: Plan;
@@ -143,6 +144,7 @@ export function Card({
   readonly kind: ServiceKind;
   readonly pageGrey: boolean;
   readonly availabilityWord?: string | null;
+  readonly availabilityMark?: string;
 }) {
   const readings = Object.entries(service.uptime).flatMap(([environment, reading]) =>
     reading === undefined ? [] : [{ environment, reading }],
@@ -159,7 +161,7 @@ export function Card({
   const hasReadouts = readings.length + service.features.length + service.ideas.length > 0;
   const stateWord = kind === 'stale' && !hasReadouts ? NOTHING_REPORTED : KIND_WORD[kind];
   return (
-    <article className="cockpit-card" data-service={service.name} data-kind={kind} data-grey={String(pageGrey)}>
+    <article className="cockpit-card" data-service={service.name} data-kind={kind} data-grey={String(pageGrey)} data-availability={availabilityMark}>
       <header className="card-head">
         <h2>
           <span className="led" aria-hidden="true" />

@@ -4,7 +4,7 @@ import { isPageGrey } from './freshness';
 import { Card } from './Card';
 import { cardAnchor } from './card-anchor';
 import { withHeartbeat, type HeartbeatView } from './heartbeat';
-import { APP_NAME, SummaryBar, availabilityWord, type AvailabilityShown } from './SummaryBar';
+import { APP_NAME, SummaryBar, availabilityWord, markOf, type AvailabilityShown } from './SummaryBar';
 
 export function CardList({
   snapshot,
@@ -43,6 +43,7 @@ export function CardList({
               kind={serviceKind(service, snapshot, now)}
               pageGrey={stale}
               availabilityWord={shown !== null && service.name === APP_NAME ? availabilityWord(shown) : null}
+              availabilityMark={service.name === APP_NAME ? markOf(shown) : undefined}
             />
           </div>
         ))}
