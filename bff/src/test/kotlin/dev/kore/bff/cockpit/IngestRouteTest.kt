@@ -84,6 +84,15 @@ class IngestRouteTest :
                 result shouldBe IngestResult.Refused("a record with this key exists")
                 result.httpStatus shouldBe 422
             }
+
+            it("answers 503 and carries the reason when the appender cannot store the post") {
+                val result =
+                    IngestRoute(RecordingAppender(AppendResult.Unavailable("records are off")))
+                        .post(allWell())
+
+                result shouldBe IngestResult.Unavailable("records are off")
+                result.httpStatus shouldBe 503
+            }
         }
 
         describe("RecordAppender") {

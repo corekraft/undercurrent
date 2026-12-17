@@ -269,6 +269,23 @@ class CredentialCheckTest :
                     .status shouldBe 503
             }
 
+            it(
+                "answers 503 with the reason of the appender as plain text when the appender cannot store the post"
+            ) {
+                val token = signed(publisherKey, Claims().toJwt())
+                val unavailable =
+                    object : RecordAppender {
+                        override fun append(post: SnapshotPost) =
+                            AppendResult.Unavailable("records are off")
+                    }
+
+                val result =
+                    mockMvcFor(INGEST_ON, IngestRoute(unavailable)).postSnapshot("Bearer $token")
+
+                result.response.status shouldBe 503
+                result.response.contentAsString shouldBe "records are off"
+            }
+
             it("never echoes the token or a claim in a response body or header") {
                 val token =
                     signed(publisherKey, Claims(repository = "corekraft/undercurrent").toJwt())
