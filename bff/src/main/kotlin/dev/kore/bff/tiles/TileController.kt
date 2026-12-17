@@ -6,6 +6,7 @@ import dev.kore.bff.events.EventSettings
 import dev.kore.bff.signin.SigninSettings
 import jakarta.servlet.http.HttpServletRequest
 import org.springframework.context.annotation.Conditional
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
@@ -31,10 +32,33 @@ class TileController(
     private val snapshot: TileSnapshot,
     private val mapper: ObjectMapper,
     private val signin: SigninSettings,
+    private val prober: ProberCredentialCheck,
 ) {
     @PostMapping
     fun write(
         @RequestBody body: Map<String, Any?>,
+        request: HttpServletRequest,
+    ): ResponseEntity<WriteResponse> {
+        val authorization = request.getHeader(HttpHeaders.AUTHORIZATION)
+        return if (isBearer(authorization)) {
+            proberWrite(authorization, body)
+        } else {
+            sessionWrite(body, request)
+        }
+    }
+
+    private fun proberWrite(
+        authorization: String?,
+        body: Map<String, Any?>,
+    ): ResponseEntity<WriteResponse> =
+        if (prober.accepts(authorization)) {
+            store(tileFrom(body))
+        } else {
+            ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()
+        }
+
+    private fun sessionWrite(
+        body: Map<String, Any?>,
         request: HttpServletRequest,
     ): ResponseEntity<WriteResponse> {
         val signedIn = request.userPrincipal != null
@@ -70,6 +94,10 @@ class TileController(
         failure: Exception,
         request: HttpServletRequest,
     ): ResponseEntity<ErrorResponse> {
+        val authorization = request.getHeader(HttpHeaders.AUTHORIZATION)
+        if (isBearer(authorization) && !prober.accepts(authorization)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build()
+        }
         val signedIn = request.userPrincipal != null
         val unmarked = headerRefusal(signin, signedIn, request.getHeader(WRITE_HEADER))
         return when {

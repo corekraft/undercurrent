@@ -2,6 +2,7 @@ package dev.kore.bff.tiles
 
 import dev.kore.bff.events.EventRepository
 import dev.kore.bff.events.EventSettings
+import dev.kore.bff.signin.FakeIssuer
 import dev.kore.bff.signin.SigninSettings
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.shouldBe
@@ -10,6 +11,8 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import java.security.Principal
+import java.time.Instant
+import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.mock.web.MockHttpServletResponse
 import org.springframework.test.web.servlet.MockMvc
@@ -27,9 +30,15 @@ private fun cellBody(
 
 private val SIGNIN_ON = SigninSettings.Enabled("issuer", "client", "test-only-secret-value")
 
+private val PROBER_CHECK =
+    ProberCredentialCheck(proberJwtDecoder(FakeIssuer.uri, FakeIssuer.PROBER_AUDIENCE))
+
+private fun bearer(token: String): String = "Bearer $token"
+
 private fun mockMvcFor(
     repository: EventRepository,
     signin: SigninSettings = SigninSettings.Disabled,
+    prober: ProberCredentialCheck = ProberCredentialCheck(null),
 ): MockMvc {
     val mapper = JsonMapper.builder().build()
     val controller =
@@ -39,6 +48,7 @@ private fun mockMvcFor(
             TileSnapshot(repository, mapper),
             mapper,
             signin,
+            prober,
         )
     return MockMvcBuilders.standaloneSetup(controller).build()
 }
@@ -48,10 +58,12 @@ private fun MockMvc.writeTile(
     writer: Principal? = null,
     writeHeader: String? = null,
     contentType: MediaType = MediaType.APPLICATION_JSON,
+    authorization: String? = null,
 ): MockHttpServletResponse {
     val request = post("/api/tiles").contentType(contentType).content(body)
     if (writer != null) request.principal(writer)
     if (writeHeader != null) request.header("X-Undercurrent-Write", writeHeader)
+    if (authorization != null) request.header(HttpHeaders.AUTHORIZATION, authorization)
     return perform(request).andReturn().response
 }
 
@@ -302,6 +314,86 @@ class TileControllerTest :
                 response.status shouldBe 403
                 response.contentAsString shouldBe ""
                 verify(exactly = 0) { repository.append(any(), any(), any()) }
+            }
+        }
+
+        describe("the tile write route with a bearer token") {
+            val someone = Principal { "probe-subject" }
+            val wrongIssuer = FakeIssuer.signedToken(issuer = "https://elsewhere.example")
+            val expired = FakeIssuer.signedToken(expiresAt = Instant.now().minusSeconds(300))
+
+            it("answers 201 and stores the tile for the prober's token, with sign-in on or off") {
+                listOf(SIGNIN_ON, SigninSettings.Disabled).forEach { signin ->
+                    val repository = mockk<EventRepository>()
+                    every { repository.append(any(), any(), any()) } returns 5L
+
+                    val response =
+                        mockMvcFor(repository, signin, PROBER_CHECK)
+                            .writeTile(RED_TILE, authorization = bearer(FakeIssuer.signedToken()))
+
+                    response.status shouldBe 201
+                    verify(exactly = 1) { repository.append("tile", RED_TILE, 10000L) }
+                }
+            }
+
+            listOf(
+                    "another issuer" to wrongIssuer,
+                    "another audience" to FakeIssuer.signedToken(audience = "golden-path"),
+                    "an expired token" to expired,
+                )
+                .forEach { (name, token) ->
+                    it("answers 401 with no body, and stores nothing, for $name") {
+                        val repository = mockk<EventRepository>()
+
+                        val response =
+                            mockMvcFor(repository, SIGNIN_ON, PROBER_CHECK)
+                                .writeTile(RED_TILE, authorization = bearer(token))
+
+                        response.status shouldBe 401
+                        response.contentAsString shouldBe ""
+                        verify(exactly = 0) { repository.append(any(), any(), any()) }
+                    }
+                }
+
+            it("answers 401 to a bad token even from a signed-in user with the write header") {
+                val repository = mockk<EventRepository>()
+
+                val response =
+                    mockMvcFor(repository, SIGNIN_ON, PROBER_CHECK)
+                        .writeTile(
+                            RED_TILE,
+                            writer = someone,
+                            writeHeader = "1",
+                            authorization = bearer(wrongIssuer),
+                        )
+
+                response.status shouldBe 401
+                verify(exactly = 0) { repository.append(any(), any(), any()) }
+            }
+
+            it("answers 401, not 400, to a bad token sent with a body it cannot read") {
+                val repository = mockk<EventRepository>()
+
+                val response =
+                    mockMvcFor(repository, SIGNIN_ON, PROBER_CHECK)
+                        .writeTile("{", authorization = bearer(expired))
+
+                response.status shouldBe 401
+                verify(exactly = 0) { repository.append(any(), any(), any()) }
+            }
+
+            it("answers 400 naming the field for the prober's token with a bad field") {
+                val repository = mockk<EventRepository>()
+
+                val response =
+                    mockMvcFor(repository, SIGNIN_ON, PROBER_CHECK)
+                        .writeTile(
+                            """{"x":1,"y":2}""",
+                            authorization = bearer(FakeIssuer.signedToken()),
+                        )
+
+                response.status shouldBe 400
+                response.contentAsString shouldContain "color is required"
             }
         }
 
