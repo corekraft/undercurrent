@@ -34,6 +34,8 @@ private val MAPPER: ObjectMapper = JsonMapper.builder().build()
 private val PLAN_FIELDS = listOf("service", "purpose", "source")
 private val STEP_FIELDS =
     listOf("alias", "title", "state", "blockedCause", "replaces", "link", "proofLink")
+private val STRIP_FIELDS = listOf("date", "upMinutes", "downMinutes")
+private const val STRIP_DAYS = 14
 
 // The newest record of each subject, which the record tables hold in full.
 private const val LATEST_RECORDS =
@@ -93,8 +95,8 @@ class JdbcLatestView(dataSource: DataSource) : LatestView {
 
 // Builds the snapshot layout from the latest view. An idea is copied as it is, with the time of the
 // last post as its as-of, because each post names it again. A plan and a step take only the fields
-// named for them, so nothing else of a record reaches the answer. The ingest never stores the
-// uptime, so the answer holds none, and it holds no changes.
+// named for them, so nothing else of a record reaches the answer. An uptime takes the uptimeday
+// records whose body names its service, and it holds no changes.
 object SnapshotBuilder {
     fun build(
         records: List<LatestRecord>,
@@ -126,6 +128,10 @@ object SnapshotBuilder {
             records
                 .filter { it.kind == SubjectKind.PLAN.wire }
                 .map { it.body.path("service").asString() }
+        val uptimes =
+            records
+                .filter { it.kind == SubjectKind.UPTIMEDAY.wire }
+                .groupBy { it.body.path("service").asString() }
         return MAPPER.createArrayNode().apply {
             (ideas.keys + planned).toSortedSet().forEach { name ->
                 add(
@@ -138,9 +144,60 @@ object SnapshotBuilder {
                             },
                         )
                         putArray("features")
-                        putObject("uptime")
+                        set("uptime", uptime(uptimes[name].orEmpty()))
                     }
                 )
+            }
+        }
+    }
+
+    // One entry for each environment with a day. The strip keeps the newest 14 days. The state, the
+    // last record, the deploys and the as-of come from the newest record of the environment.
+    private fun uptime(days: List<LatestRecord>): ObjectNode =
+        MAPPER.createObjectNode().apply {
+            days
+                .groupBy { it.body.path("env").asString() }
+                .toSortedMap()
+                .forEach { (env, rows) ->
+                    set(env, environment(rows))
+                }
+        }
+
+    private fun environment(rows: List<LatestRecord>): ObjectNode {
+        val newest = rows.maxWith(compareBy<LatestRecord> { it.observedAt }.thenBy { it.recordId })
+        val strip =
+            rows.sortedBy { it.body.path("date").asString() }.takeLast(STRIP_DAYS).map { it.body }
+        return MAPPER.createObjectNode().apply {
+            set("state", newest.body.get("state") ?: NullNode.instance)
+            set("lastRecord", newest.body.get("lastRecord") ?: NullNode.instance)
+            set(
+                "strip",
+                MAPPER.createArrayNode().apply { strip.forEach { add(stripDay(it)) } },
+            )
+            set("worstDay", worstDay(strip))
+            set("deploys", newest.body.get("deploys") ?: NullNode.instance)
+            put("asOf", newest.observedAt.toString())
+        }
+    }
+
+    private fun stripDay(day: JsonNode): ObjectNode =
+        MAPPER.createObjectNode().apply {
+            STRIP_FIELDS.forEach { set(it, day.get(it) ?: NullNode.instance) }
+        }
+
+    // The day with the most down minutes, the earliest of them when days tie. Null when no day has
+    // a down minute, and a day whose down minutes are null is not counted.
+    private fun worstDay(strip: List<JsonNode>): JsonNode {
+        val worst =
+            strip
+                .filter { it.get("downMinutes")?.isInt == true }
+                .maxByOrNull { it.get("downMinutes").intValue() }
+        return if (worst == null || worst.get("downMinutes").intValue() == 0) {
+            NullNode.instance
+        } else {
+            MAPPER.createObjectNode().apply {
+                set("date", worst.get("date") ?: NullNode.instance)
+                set("downMinutes", worst.get("downMinutes"))
             }
         }
     }
