@@ -86,24 +86,21 @@ private fun stepRecord(
 
 private const val LAST_CHECK = "2026-12-16T09:59:00Z"
 
+private fun december(day: Int): String = "2026-12-" + day.toString().padStart(2, '0')
+
 private fun uptimeDay(
     id: Long,
     service: String,
     env: String,
     date: String,
     downMinutes: Int,
-    state: String = "up",
-    deploys: String = "null",
-    at: String = OBSERVED,
 ) =
     latest(
         id,
         "$service:uptimeday:$env:$date",
         "uptimeday",
         """{"service":"$service","env":"$env","date":"$date","upMinutes":${1440 - downMinutes},""" +
-            """"downMinutes":$downMinutes,"state":"$state","lastRecord":"$LAST_CHECK",""" +
-            """"deploys":$deploys}""",
-        at,
+            """"downMinutes":$downMinutes,"state":"up","lastRecord":"$LAST_CHECK","deploys":null}""",
     )
 
 private fun snapshotOf(records: List<LatestRecord>): JsonNode =
@@ -304,16 +301,15 @@ class SnapshotRouteTest :
                 val records =
                     listOf(
                         PLAN_RECORD,
-                        uptimeDay(10, "undercurrent", "prod", "2026-12-15", 0, at = OBSERVED),
-                        uptimeDay(
+                        uptimeDay(10, "undercurrent", "prod", "2026-12-15", 0),
+                        latest(
                             11,
-                            "undercurrent",
-                            "prod",
-                            "2026-12-16",
-                            30,
-                            state = "down",
-                            deploys = """{"count":2,"downNear":1}""",
-                            at = LATER,
+                            "undercurrent:uptimeday:prod:2026-12-16",
+                            "uptimeday",
+                            """{"service":"undercurrent","env":"prod","date":"2026-12-16",""" +
+                                """"upMinutes":1410,"downMinutes":30,"state":"down",""" +
+                                """"lastRecord":"$LAST_CHECK","deploys":{"count":2,"downNear":1}}""",
+                            LATER,
                         ),
                         uptimeDay(12, "undercurrent", "nonprod", "2026-12-16", 0),
                     )
@@ -333,13 +329,7 @@ class SnapshotRouteTest :
             it("answers the strip with the newest 14 days of an environment, sorted by date") {
                 val days =
                     (1..16).map { day ->
-                        uptimeDay(
-                            20L + day,
-                            "undercurrent",
-                            "prod",
-                            "2026-12-%02d".format(day),
-                            0,
-                        )
+                        uptimeDay(20L + day, "undercurrent", "prod", december(day), 0)
                     }
 
                 val strip =
@@ -349,8 +339,7 @@ class SnapshotRouteTest :
                         .get("prod")
                         .get("strip")
 
-                strip.toList().map { it.get("date").asString() } shouldBe
-                    (3..16).map { "2026-12-%02d".format(it) }
+                strip.toList().map { it.get("date").asString() } shouldBe (3..16).map(::december)
                 strip.first() shouldBe
                     MAPPER.readTree("""{"date":"2026-12-03","upMinutes":1440,"downMinutes":0}""")
             }
