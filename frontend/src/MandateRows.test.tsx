@@ -25,6 +25,7 @@ test('the screen shows one row for each mandate of the section', () => {
 test('a row shows its six facts as words, with the release against the main head', () => {
   const { getByRole } = render(<MandateRows mandates={SECTION} />);
   const row = getByRole('listitem', { name: 'Undercurrent' });
+  expect(within(row).getByText('tier:now-1')).toBeTruthy();
   expect(within(row).getByText('12 of 20')).toBeTruthy();
   expect(within(row).getByText('2')).toBeTruthy();
   expect(within(row).getByText('30 h')).toBeTruthy();

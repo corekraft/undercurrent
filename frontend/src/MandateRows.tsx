@@ -10,13 +10,8 @@ function Fact({ name, value }: { readonly name: string; readonly value: string }
   );
 }
 
-function ReleaseFact({ release }: { readonly release: NonNullable<MandateRow['release']> }) {
-  return (
-    <div className="mandate-fact">
-      <span className="mandate-fact-name">Release</span>
-      <span className="mandate-fact-value">{`${release.nonprod} nonprod, ${release.main} main, ${release.state}`}</span>
-    </div>
-  );
+function releaseText(release: NonNullable<MandateRow['release']>): string {
+  return `${release.nonprod} nonprod, ${release.main} main, ${release.state}`;
 }
 
 export function MandateRows({ mandates }: { readonly mandates: readonly Mandate[] }) {
@@ -31,7 +26,7 @@ export function MandateRows({ mandates }: { readonly mandates: readonly Mandate[
             <Fact name="Open pulls" value={row.openPulls} />
             <Fact name="Oldest pull" value={row.oldestPull} />
             <Fact name="Last merge" value={row.lastMerge} />
-            {row.release === null ? null : <ReleaseFact release={row.release} />}
+            {row.release === null ? null : <Fact name="Release" value={releaseText(row.release)} />}
           </li>
         ))}
       </ul>
