@@ -3,6 +3,7 @@ package dev.kore.bff.cockpit
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
+import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import java.io.File
 import tools.jackson.databind.JsonNode
@@ -70,6 +71,30 @@ class SchemaCheckTest :
                 val errors = SchemaCheck.check(withMandates(ObjectMapper().createObjectNode()))
 
                 errors.single() shouldContain "mandates"
+            }
+
+            it("accepts a snapshot with a products section and a domain on each service") {
+                SchemaCheck.check(fixture("products")).shouldBeEmpty()
+            }
+
+            it("refuses a product with a field the layout does not name, and names that field") {
+                val snapshot = fixture("products")
+                (snapshot.get("products").get(0) as ObjectNode).put("colour", "red")
+
+                val errors = SchemaCheck.check(snapshot)
+
+                errors.single() shouldBe
+                    "snapshot.products[0] has an unknown field `colour`. The layout allows: slug, name, domains, lane."
+            }
+
+            it("refuses a product that lacks the lane field and names that field") {
+                val snapshot = fixture("products")
+                (snapshot.get("products").get(0) as ObjectNode).remove("lane")
+
+                val errors = SchemaCheck.check(snapshot)
+
+                errors.single() shouldBe
+                    "snapshot.products[0] is missing the required field `lane`."
             }
         }
     })
