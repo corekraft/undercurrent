@@ -77,7 +77,9 @@ class IngestRouteTest :
                 appender.posts.shouldBeEmpty()
             }
 
-            it("hands a snapshot with products and a service domain to the appender and answers 202") {
+            it(
+                "hands a snapshot with products and a service domain to the appender and answers 202"
+            ) {
                 val appender = RecordingAppender()
                 val result = IngestRoute(appender).post(fixtureSnapshot("products"))
 

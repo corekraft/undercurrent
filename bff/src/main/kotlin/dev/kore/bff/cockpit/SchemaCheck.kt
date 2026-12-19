@@ -17,8 +17,9 @@ private val mandateFields =
         "openPulls",
         "oldestOpenPullHours",
         "lastMergedAt",
-        "release",
     )
+private val productFields = listOf("slug", "name", "domains", "lane")
+private val laneFields = listOf("working", "blocked", "spendTodayUsd", "asOf")
 private val releaseFields = listOf("nonprodCommit", "mainHead", "behind")
 private val ideaFields =
     listOf(
@@ -52,7 +53,7 @@ private class Layout {
     val errors = mutableListOf<String>()
 
     fun snapshot(json: JsonNode) {
-        if (!fields(json, "snapshot", topLevelFields + "mandates", optional = listOf("mandates"))) {
+        if (!fields(json, "snapshot", topLevelFields, optional = listOf("mandates", "products"))) {
             return
         }
         json.get("schemaVersion")?.let {
@@ -62,6 +63,14 @@ private class Layout {
         }
         each(json.get("services"), "snapshot.services") { node, path -> service(node, path) }
         each(json.get("mandates"), "snapshot.mandates") { node, path -> mandate(node, path) }
+        each(json.get("products"), "snapshot.products") { node, path ->
+            if (fields(node, path, productFields)) {
+                node
+                    .get("lane")
+                    ?.takeUnless { it.isNull }
+                    ?.let { fields(it, "$path.lane", laneFields) }
+            }
+        }
     }
 
     private fun mandate(
@@ -77,7 +86,7 @@ private class Layout {
         node: JsonNode,
         path: String,
     ) {
-        if (!fields(node, path, serviceFields)) return
+        if (!fields(node, path, serviceFields, optional = listOf("domain"))) return
         each(node.get("ideas"), "$path.ideas") { item, itemPath -> idea(item, itemPath) }
         each(node.get("features"), "$path.features") { item, itemPath -> feature(item, itemPath) }
         eachEnv(node.get("uptime"), "$path.uptime") { item, itemPath -> uptime(item, itemPath) }
@@ -133,13 +142,14 @@ private class Layout {
             .forEach {
                 errors += "$path is missing the required field `$it`."
             }
+        val names = known + optional
         node
             .properties()
             .map { it.key }
-            .filterNot { it in known }
+            .filterNot { it in names }
             .forEach {
                 errors +=
-                    "$path has an unknown field `$it`. The layout allows: ${known.joinToString()}."
+                    "$path has an unknown field `$it`. The layout allows: ${names.joinToString()}."
             }
         return true
     }
