@@ -75,7 +75,7 @@ class MandatesSectionTest :
 
                 withPool(database) { pool -> appenderOn(pool).append(SnapshotPost(withMandates())) }
 
-                database.mandatesBody()?.get("mandates")?.size() shouldBe 1
+                database.mandatesBody()?.get("mandates") shouldBe withMandates().get("mandates")
                 database.recordCount() shouldBe "5"
             }
 
