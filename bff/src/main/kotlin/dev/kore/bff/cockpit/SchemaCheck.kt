@@ -9,6 +9,17 @@ object SchemaCheck {
 private val topLevelFields =
     listOf("schemaVersion", "observedAt", "generatedAt", "services", "plans", "changes")
 private val serviceFields = listOf("name", "ideas", "features", "uptime")
+private val mandateFields =
+    listOf(
+        "name",
+        "label",
+        "tickets",
+        "openPulls",
+        "oldestOpenPullHours",
+        "lastMergedAt",
+        "release",
+    )
+private val releaseFields = listOf("nonprodCommit", "mainHead", "behind")
 private val ideaFields =
     listOf(
         "title",
@@ -41,13 +52,25 @@ private class Layout {
     val errors = mutableListOf<String>()
 
     fun snapshot(json: JsonNode) {
-        if (!fields(json, "snapshot", topLevelFields)) return
+        if (!fields(json, "snapshot", topLevelFields + "mandates", optional = listOf("mandates"))) {
+            return
+        }
         json.get("schemaVersion")?.let {
             if (!(it.isInt && it.intValue() == 1)) {
                 errors += "snapshot.schemaVersion is $it. It must be the integer 1."
             }
         }
         each(json.get("services"), "snapshot.services") { node, path -> service(node, path) }
+        each(json.get("mandates"), "snapshot.mandates") { node, path -> mandate(node, path) }
+    }
+
+    private fun mandate(
+        node: JsonNode,
+        path: String,
+    ) {
+        if (!fields(node, path, mandateFields, optional = listOf("release"))) return
+        node.get("tickets")?.let { fields(it, "$path.tickets", listOf("closed", "total")) }
+        node.get("release")?.let { fields(it, "$path.release", releaseFields) }
     }
 
     private fun service(
@@ -98,12 +121,14 @@ private class Layout {
         node: JsonNode?,
         path: String,
         known: List<String>,
+        optional: List<String> = emptyList(),
     ): Boolean {
         if (node == null || !node.isObject) {
             errors += "$path must be a JSON object."
             return false
         }
         known
+            .filterNot { it in optional }
             .filterNot { node.has(it) }
             .forEach {
                 errors += "$path is missing the required field `$it`."

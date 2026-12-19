@@ -33,6 +33,8 @@ const readerFixtures = new Set([
   'bff/src/main/kotlin/dev/kore/bff/cockpit/SnapshotRoute.kt',
   // Posts an accepted fixture to the in-memory route and reads it back. It never posts it anywhere.
   'bff/src/test/kotlin/dev/kore/bff/cockpit/PlanStoreEndToEndTest.kt',
+  // Writes a fixture section straight to the appender in a test database. It never posts to the ingest route.
+  'bff/src/test/kotlin/dev/kore/bff/cockpit/MandatesSectionTest.kt',
 ]);
 
 function walk(directory, found) {

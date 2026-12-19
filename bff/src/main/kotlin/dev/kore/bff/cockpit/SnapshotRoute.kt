@@ -112,7 +112,11 @@ object SnapshotBuilder {
             )
             set("plans", plans(records))
             putArray("changes")
+            mandates(records)?.let { set("mandates", it) }
         }
+
+    private fun mandates(records: List<LatestRecord>): JsonNode? =
+        records.firstOrNull { it.kind == SubjectKind.MANDATES.wire }?.body?.get("mandates")
 
     // A service is named once, by an idea or by a plan, in the order of its name. A service that
     // has only a plan has no ideas, no features and no uptime, and the page still shows its card.

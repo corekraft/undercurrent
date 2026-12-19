@@ -5,6 +5,7 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.string.shouldContain
 import java.io.File
+import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
 
@@ -45,5 +46,41 @@ class SchemaCheckTest :
                 errors shouldHaveSize 1
                 errors.single() shouldContain "goal"
             }
+
+            it(
+                "accepts a snapshot whose mandates section holds the fields of the layout, with a release"
+            ) {
+                SchemaCheck.check(withMandates(mandateSection())).shouldBeEmpty()
+            }
+
+            it("accepts a snapshot with no mandates section") {
+                SchemaCheck.check(fixture("all-well")).shouldBeEmpty()
+            }
+
+            it("refuses a mandate with a field the layout does not name, and names that field") {
+                val section = mandateSection()
+                (section.get(0) as ObjectNode).put("colour", "red")
+
+                val errors = SchemaCheck.check(withMandates(section))
+
+                errors.single() shouldContain "colour"
+            }
+
+            it("refuses a mandates section that is not a list of mandates") {
+                val errors = SchemaCheck.check(withMandates(ObjectMapper().createObjectNode()))
+
+                errors.single() shouldContain "mandates"
+            }
         }
     })
+
+private const val MANDATE_SECTION =
+    """[{"name":"Undercurrent","label":"tier:now-1","tickets":{"closed":12,"total":20},""" +
+        """"openPulls":2,"oldestOpenPullHours":30,"lastMergedAt":"2026-12-16T08:10:00Z",""" +
+        """"release":{"nonprodCommit":"1111111111111111111111111111111111111111",""" +
+        """"mainHead":"2222222222222222222222222222222222222222","behind":true}}]"""
+
+private fun mandateSection(): JsonNode = ObjectMapper().readTree(MANDATE_SECTION)
+
+private fun withMandates(section: JsonNode): ObjectNode =
+    fixture("all-well").also { it.set("mandates", section) }
