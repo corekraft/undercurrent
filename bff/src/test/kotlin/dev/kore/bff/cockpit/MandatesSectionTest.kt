@@ -10,6 +10,7 @@ import io.kotest.matchers.shouldBe
 import java.io.File
 import java.sql.DriverManager
 import java.time.Instant
+import javax.sql.DataSource
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
@@ -50,7 +51,7 @@ private fun TestDatabase.mandatesBody(): JsonNode? =
         }
     }
 
-private fun appenderOn(pool: javax.sql.DataSource): SnapshotRecordAppender =
+private fun appenderOn(pool: DataSource): SnapshotRecordAppender =
     SnapshotRecordAppender(
         pool,
         FlagStates(readStateFile = { RECORDS_ON_STATE }),
