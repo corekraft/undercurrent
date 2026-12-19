@@ -17,6 +17,7 @@ import tools.jackson.databind.node.ObjectNode
 
 private const val RECORDS_ON_STATE = """{"undercurrent.cockpit-records":true}"""
 private const val MANDATES_OBSERVED = "2026-12-16T10:00:00Z"
+private const val LATER_OBSERVED = "2026-12-16T12:00:00Z"
 private const val MANDATE_SECTION =
     """[{"name":"Undercurrent","label":"tier:now-1","tickets":{"closed":12,"total":20},""" +
         """"openPulls":2,"oldestOpenPullHours":30,"lastMergedAt":"2026-12-16T08:10:00Z"}]"""
@@ -86,6 +87,21 @@ class MandatesSectionTest :
 
                 database.mandatesBody() shouldBe null
                 database.recordCount() shouldBe "4"
+            }
+
+            it(
+                "clears the stored section when a later post holds none, so the snapshot read serves none"
+            ) {
+                val database = PostgresForTests.migratedDatabase()
+                val later = allWell().also { it.put("observedAt", LATER_OBSERVED) }
+
+                withPool(database) { pool ->
+                    appenderOn(pool).append(SnapshotPost(withMandates()))
+                    appenderOn(pool).append(SnapshotPost(later))
+                    val latest = JdbcLatestView(pool).read()
+                    SnapshotBuilder.build(latest.records, Instant.parse(LATER_OBSERVED))
+                        .has("mandates") shouldBe false
+                }
             }
 
             it("serves the section with the snapshot when a record holds one") {
