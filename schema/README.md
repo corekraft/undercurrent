@@ -7,9 +7,9 @@
 - A text field holds at most 80 characters (`maxLength` in `$defs`).
 - A document is at most 64 KiB (`x-maxFileBytes`).
 - An unknown field is refused. The refusal names the field.
-- A nullable field is listed with `null` in its type. Every other field is required.
+- A nullable field is listed with `null` in its type. Every other field is required, except two optional ones: the top-level `mandates` block, which a snapshot may omit, and a mandate's `release`, which a mandate may omit.
 - A strip day holds `upMinutes` and `downMinutes`, each a whole number or `null`. A day with both `null` has no canary record: it is not measured, and it is never zero downtime.
-- Each word field takes only the words the schema lists: `stage`, idea `state`, `cell`, uptime `state` and `reason`.
+- Each word field takes only the words the schema lists: `stage`, idea `state`, `cell`, uptime `state` and `reason`. A mandate's count, commit and `behind` fields take the word `unknown`, and its `oldestOpenPullHours` and `lastMergedAt` take `unknown` or `none`, for a value that is not known or not there.
 - A snapshot carries `schemaVersion`, which is the integer 1, and `observedAt`, an ISO 8601 UTC time. It also carries the `plans` block and the `changes` block. A post that lacks one of the four is refused.
 - Each plan step carries the fields `alias`, `title`, `state`, `blockedCause`, `replaces`, `subjectKey`, `lastChange`, `link` and `proofLink`. The last two are null or a GitHub issue or pull URL of at most 80 characters: `link` is the step's ticket or pull request, and `proofLink` is the item that proves it. Each change carries `subjectKey`, `kind`, `before`, `after` and `observedAt`, and nothing else.
 

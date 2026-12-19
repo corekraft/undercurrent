@@ -12,7 +12,8 @@ const allWellText = readFixture('all-well.json');
 const allWell = JSON.parse(allWellText);
 
 const LAYOUT = {
-  root: ['changes', 'generatedAt', 'observedAt', 'plans', 'schemaVersion', 'services'],
+  root: ['changes', 'generatedAt', 'mandates', 'observedAt', 'plans', 'schemaVersion', 'services'],
+  mandate: ['name', 'label', 'tickets', 'openPulls', 'oldestOpenPullHours', 'lastMergedAt', 'release'],
   plan: ['service', 'purpose', 'source', 'steps'],
   planSource: ['file', 'version'],
   planStep: ['alias', 'title', 'state', 'blockedCause', 'replaces', 'subjectKey', 'lastChange', 'link', 'proofLink'],
@@ -63,6 +64,33 @@ function errorsAt(errors, pathSuffix) {
 
 test('accepts the all-well fixture', () => {
   assert.deepEqual(checkSnapshot(schema, allWellText), []);
+});
+
+function oneMandate() {
+  return {
+    name: 'Undercurrent',
+    label: 'tier:now-1',
+    tickets: { closed: 12, total: 20 },
+    openPulls: 2,
+    oldestOpenPullHours: 30,
+    lastMergedAt: '2026-12-16T08:10:00Z',
+    release: { nonprodCommit: '1'.repeat(40), mainHead: '2'.repeat(40), behind: true },
+  };
+}
+
+test('accepts a snapshot whose optional mandates section holds one mandate with a release', () => {
+  const text = changed((snapshot) => {
+    snapshot.mandates = [oneMandate()];
+  });
+  assert.deepEqual(checkSnapshot(schema, text), []);
+});
+
+test('refuses a mandate with a field the layout does not name, and the error names that field', () => {
+  const text = changed((snapshot) => {
+    snapshot.mandates = [{ ...oneMandate(), colour: 'red' }];
+  });
+  const errors = checkSnapshot(schema, text);
+  assert.ok(errorsAt(errors, '.colour').length > 0, JSON.stringify(errors));
 });
 
 test('refuses the refused-unknown-field fixture, and the error names the unknown field', () => {

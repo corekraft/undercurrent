@@ -15,6 +15,8 @@ internal const val RECORDS_FLAG = "undercurrent.cockpit-records"
 
 internal const val COCKPIT_SOURCE = "cockpit"
 
+internal const val MANDATES_KEY = "undercurrent:mandates"
+
 private const val RECORDS_OFF =
     "The ingest is on and the records flag is off, so nothing is stored. " +
         "Turn on $RECORDS_FLAG."
@@ -70,6 +72,12 @@ class SnapshotRecordAppender(
                 }
             }
             for (plan in post.json.get("plans")) appendPlan(handle, plan, posted)
+            val mandates = post.json.get("mandates")
+            if (mandates == null) {
+                clearMandates(handle, posted)
+            } else {
+                appendMandates(handle, mandates, posted)
+            }
             handle
                 .createUpdate(UPSERT_HEARTBEAT)
                 .bind("source", COCKPIT_SOURCE)
@@ -87,6 +95,34 @@ class SnapshotRecordAppender(
     ) {
         val body = (item as ObjectNode).deepCopy().apply { remove(AS_OF) }
         appendSubject(handle, item.get("subjectKey").asString(), body, kind, posted)
+    }
+
+    // Each post replaces the section. A post with none clears the stored one with an empty record.
+    // That record is written only when a section is stored, so a store with none stays empty.
+    private fun clearMandates(
+        handle: Handle,
+        posted: Posted,
+    ) {
+        val stored =
+            handle.createQuery(NEWEST_RECORD).bind("subjectKey", MANDATES_KEY).mapToMap().findOne()
+        if (stored.isPresent) {
+            appendSubject(
+                handle,
+                MANDATES_KEY,
+                MAPPER.createObjectNode(),
+                SubjectKind.MANDATES,
+                posted,
+            )
+        }
+    }
+
+    private fun appendMandates(
+        handle: Handle,
+        mandates: JsonNode,
+        posted: Posted,
+    ) {
+        val body = MAPPER.createObjectNode().set("mandates", mandates)
+        appendSubject(handle, MANDATES_KEY, body, SubjectKind.MANDATES, posted)
     }
 
     // A plan record names its steps in order, and each step record names its plan. A step that

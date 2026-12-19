@@ -21,9 +21,67 @@
     "changes": {
       "type": "array",
       "items": { "$ref": "#/$defs/change" }
+    },
+    "mandates": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/mandate" }
     }
   },
   "$defs": {
+    "mandate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "label", "tickets", "openPulls", "oldestOpenPullHours", "lastMergedAt"],
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "label": { "$ref": "#/$defs/text" },
+        "tickets": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["closed", "total"],
+          "properties": {
+            "closed": { "$ref": "#/$defs/count" },
+            "total": { "$ref": "#/$defs/count" }
+          }
+        },
+        "openPulls": { "$ref": "#/$defs/count" },
+        "oldestOpenPullHours": { "$ref": "#/$defs/ageOrNone" },
+        "lastMergedAt": { "$ref": "#/$defs/mergedAt" },
+        "release": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["nonprodCommit", "mainHead", "behind"],
+          "properties": {
+            "nonprodCommit": { "$ref": "#/$defs/commit" },
+            "mainHead": { "$ref": "#/$defs/commit" },
+            "behind": { "$ref": "#/$defs/behind" }
+          }
+        }
+      }
+    },
+    "count": {
+      "type": ["integer", "string"],
+      "minimum": 0,
+      "pattern": "^unknown$"
+    },
+    "ageOrNone": {
+      "type": ["integer", "string"],
+      "minimum": 0,
+      "pattern": "^(none|unknown)$"
+    },
+    "mergedAt": {
+      "type": "string",
+      "maxLength": 80,
+      "pattern": "^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?Z|none|unknown)$"
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|unknown)$"
+    },
+    "behind": {
+      "type": ["boolean", "string"],
+      "pattern": "^unknown$"
+    },
     "text": {
       "type": "string",
       "minLength": 1,

@@ -33,6 +33,9 @@ const readerFixtures = new Set([
   'bff/src/main/kotlin/dev/kore/bff/cockpit/SnapshotRoute.kt',
   // Posts an accepted fixture to the in-memory route and reads it back. It never posts it anywhere.
   'bff/src/test/kotlin/dev/kore/bff/cockpit/PlanStoreEndToEndTest.kt',
+  // Writes a fixture section to the appender in a test database, and builds LatestRecord values for the read path.
+  // It never goes through the ingest route. The regex matches the named observedAt argument of LatestRecord, not a snapshot body.
+  'bff/src/test/kotlin/dev/kore/bff/cockpit/MandatesSectionTest.kt',
 ]);
 
 function walk(directory, found) {
