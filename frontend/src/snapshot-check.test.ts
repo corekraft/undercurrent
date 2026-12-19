@@ -130,3 +130,42 @@ test('accepts the shipped cockpit snapshot, which holds the steps of plan 24 wit
     expect(['done', 'now', 'blocked', 'next', 'later'], `${step.alias} has no state`).toContain(step.state);
   }
 });
+
+function withSection(section: unknown): string {
+  return changed((snapshot) => {
+    snapshot.mandates = section;
+  });
+}
+
+test('accepts a snapshot with a mandates section, and one without it', () => {
+  const section = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'mandates-section.json'), 'utf8')) as unknown;
+  expect(checkSnapshot(withSection(section))).toStrictEqual([]);
+  expect(checkSnapshot(changed(() => undefined))).toStrictEqual([]);
+});
+
+test('refuses a mandate with a field the layout does not name', () => {
+  const refusals = checkSnapshot(withSection([{ name: 'names', label: 'tier:now-2', colour: 'red' }]));
+  expect(refusals.map((refusal) => refusal.path)).toContain('$.mandates[0].colour');
+});
+
+test('refuses a mandate count that is neither a whole number nor the word unknown', () => {
+  const section = [
+    {
+      name: 'names',
+      label: 'tier:now-2',
+      tickets: { closed: 'many', total: 3 },
+      openPulls: 0,
+      oldestOpenPullHours: 'none',
+      lastMergedAt: 'none',
+    },
+  ];
+  expect(checkSnapshot(withSection(section)).map((refusal) => refusal.path)).toContain('$.mandates[0].tickets.closed');
+});
+
+test('refuses a mandate that holds a token, so the screen never shows one', () => {
+  const token = ['ghp', '_', 'x'.repeat(36)].join('');
+  const section = [
+    { name: token, label: 'tier:now-2', tickets: { closed: 0, total: 0 }, openPulls: 0, oldestOpenPullHours: 'none', lastMergedAt: 'none' },
+  ];
+  expect(checkSnapshot(withSection(section)).length).toBeGreaterThan(0);
+});

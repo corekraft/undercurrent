@@ -97,6 +97,26 @@ export interface Service {
 
 export type SnapshotSource = 'live' | 'file';
 
+export type MandateCount = number | 'unknown';
+export type MandateAge = number | 'none' | 'unknown';
+export type MandateBehind = boolean | 'unknown';
+
+export interface MandateRelease {
+  nonprodCommit: string;
+  mainHead: string;
+  behind: MandateBehind;
+}
+
+export interface Mandate {
+  name: string;
+  label: string;
+  tickets: { closed: MandateCount; total: MandateCount };
+  openPulls: MandateCount;
+  oldestOpenPullHours: MandateAge;
+  lastMergedAt: string;
+  release?: MandateRelease;
+}
+
 export interface Snapshot {
   schemaVersion: number;
   observedAt: string;
@@ -104,6 +124,7 @@ export interface Snapshot {
   services: Service[];
   plans: Plan[];
   changes: ChangeRecord[];
+  mandates?: Mandate[];
 }
 
 export function planOf(snapshot: Snapshot, service: Service): Plan | undefined {

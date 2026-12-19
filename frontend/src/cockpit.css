@@ -841,3 +841,45 @@ body:has(.cockpit-screen) .cell {
   .cockpit-screen .plan-step-state { grid-column: 3; }
   .cockpit-screen .plan-step-cause { grid-column: 2 / -1; justify-self: start; }
 }
+
+.cockpit-screen .mandate-section {
+  margin: 1rem 0;
+}
+
+.cockpit-screen .mandate-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cockpit-screen .mandate-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.5rem 1.25rem;
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid transparent;
+}
+
+.cockpit-screen .mandate-row[data-behind='true'] {
+  border-left-color: var(--warn);
+  color: var(--warn);
+}
+
+.cockpit-screen .mandate-name {
+  min-width: 8rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.cockpit-screen .mandate-fact {
+  display: inline-flex;
+  gap: 0.35rem;
+  overflow-wrap: anywhere;
+}
+
+.cockpit-screen .mandate-fact-name {
+  color: var(--muted);
+}
