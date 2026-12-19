@@ -55,13 +55,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function record(fields: Readonly<Record<string, Rule>>): Rule {
+function record(fields: Readonly<Record<string, Rule>>, optional: readonly string[] = []): Rule {
   return (value, path) => {
     if (!isRecord(value)) return refuse(path, 'should be an object.');
     const present = (name: string) => Object.hasOwn(value, name);
     return [
       ...Object.keys(fields)
-        .filter((name) => !present(name))
+        .filter((name) => !present(name) && !optional.includes(name))
         .flatMap((name) => refuse(`${path}.${name}`, `${name} is required, but ${path} has no ${name}. Add it.`)),
       ...Object.keys(value)
         .filter((name) => !Object.hasOwn(fields, name))
@@ -134,6 +134,26 @@ const boolean = guard((value) => typeof value === 'boolean', 'should be true or 
 const minutes = wholeNumber(0, MAX_MINUTES);
 const optionalMinutes = nullable(minutes);
 const count = wholeNumber(0, Number.MAX_SAFE_INTEGER);
+const countOrUnknown = guard(
+  (value) => value === 'unknown' || (typeof value === 'number' && Number.isInteger(value) && value >= 0),
+  'should be a whole number of 0 or more, or the word unknown.',
+);
+const ageOrUnknown = guard(
+  (value) => value === 'none' || value === 'unknown' || (typeof value === 'number' && Number.isInteger(value) && value >= 0),
+  'should be a whole number of hours, or the word none or unknown.',
+);
+const mergedAtOrUnknown = guard(
+  (value) => typeof value === 'string' && (value === 'none' || value === 'unknown' || UTC_PATTERN.test(value)),
+  'should be an ISO 8601 UTC time, or the word none or unknown.',
+);
+const commitOrUnknown = guard(
+  (value) => value === 'unknown' || (typeof value === 'string' && /^[0-9a-f]{40}$/.test(value)),
+  'should be a 40-character commit, or the word unknown.',
+);
+const behindOrUnknown = guard(
+  (value) => value === true || value === false || value === 'unknown',
+  'should be true, false or the word unknown.',
+);
 
 const alias = record({ kind: oneOf(['ideafile', 'planfile', 'flagname', 'ticket', 'title']), name: text });
 const aliasList = list(alias);
@@ -214,14 +234,31 @@ const change = record({
   observedAt: utcDateTime,
 });
 
-const snapshot = record({
-  schemaVersion: guard((value) => value === 1, 'should be the integer 1.'),
-  observedAt: utcDateTime,
-  generatedAt: dateTime,
-  services: list(service),
-  plans: list(plan),
-  changes: list(change),
-});
+const mandate = record(
+  {
+    name: text,
+    label: text,
+    tickets: record({ closed: countOrUnknown, total: countOrUnknown }),
+    openPulls: countOrUnknown,
+    oldestOpenPullHours: ageOrUnknown,
+    lastMergedAt: mergedAtOrUnknown,
+    release: record({ nonprodCommit: commitOrUnknown, mainHead: commitOrUnknown, behind: behindOrUnknown }),
+  },
+  ['release'],
+);
+
+const snapshot = record(
+  {
+    schemaVersion: guard((value) => value === 1, 'should be the integer 1.'),
+    observedAt: utcDateTime,
+    generatedAt: dateTime,
+    services: list(service),
+    plans: list(plan),
+    changes: list(change),
+    mandates: list(mandate),
+  },
+  ['mandates'],
+);
 
 function secretRefusals(value: unknown): Refusal[] {
   return findSecrets(value).flatMap((path) =>

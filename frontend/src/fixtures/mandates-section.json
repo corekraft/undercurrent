@@ -1,0 +1,63 @@
+[
+  {
+    "name": "Undercurrent",
+    "label": "tier:now-1",
+    "tickets": { "closed": 12, "total": 20 },
+    "openPulls": 2,
+    "oldestOpenPullHours": 30,
+    "lastMergedAt": "2026-12-16T08:10:00Z",
+    "release": {
+      "nonprodCommit": "1111111111111111111111111111111111111111",
+      "mainHead": "2222222222222222222222222222222222222222",
+      "behind": true
+    }
+  },
+  {
+    "name": "feature flags",
+    "label": "product-app-flags",
+    "tickets": { "closed": 5, "total": 9 },
+    "openPulls": 0,
+    "oldestOpenPullHours": "none",
+    "lastMergedAt": "2026-12-15T17:00:00Z"
+  },
+  {
+    "name": "attachments",
+    "label": "unknown",
+    "tickets": { "closed": "unknown", "total": "unknown" },
+    "openPulls": "unknown",
+    "oldestOpenPullHours": "unknown",
+    "lastMergedAt": "unknown"
+  },
+  {
+    "name": "identities",
+    "label": "unknown",
+    "tickets": { "closed": 0, "total": 0 },
+    "openPulls": 1,
+    "oldestOpenPullHours": 5,
+    "lastMergedAt": "none"
+  },
+  {
+    "name": "names",
+    "label": "tier:now-2",
+    "tickets": { "closed": 3, "total": 3 },
+    "openPulls": 0,
+    "oldestOpenPullHours": "none",
+    "lastMergedAt": "2026-12-14T09:00:00Z"
+  },
+  {
+    "name": "data",
+    "label": "tier:now-3",
+    "tickets": { "closed": "unknown", "total": 4 },
+    "openPulls": "unknown",
+    "oldestOpenPullHours": "unknown",
+    "lastMergedAt": "unknown"
+  },
+  {
+    "name": "prod-path",
+    "label": "tier:now-4",
+    "tickets": { "closed": 0, "total": 2 },
+    "openPulls": 3,
+    "oldestOpenPullHours": 70,
+    "lastMergedAt": "2026-12-01T00:00:00Z"
+  }
+]
