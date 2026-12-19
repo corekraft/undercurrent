@@ -169,3 +169,29 @@ test('refuses a mandate that holds a token, so the screen never shows one', () =
   ];
   expect(checkSnapshot(withSection(section)).length).toBeGreaterThan(0);
 });
+
+function firstService(snapshot: Record<string, unknown>): Record<string, unknown> {
+  return (snapshot.services as Record<string, unknown>[])[0];
+}
+
+test('accepts the products fixture of the frontend', () => {
+  const text = readFileSync(join(import.meta.dirname, 'fixtures', 'products.json'), 'utf8');
+  expect(checkSnapshot(text)).toStrictEqual([]);
+});
+
+test('refuses a product name that holds a private path, and says so twice', () => {
+  const refusals = checkSnapshot(changed((snapshot) => {
+    snapshot.products = [{ slug: 'demo', name: '/home/agent', domains: ['demo'], lane: null }];
+  }));
+  expect(refusals.map((refusal) => refusal.message)).toStrictEqual([
+    '$.products[0].name should be text of 1 to 80 characters with no slash.',
+    '$.products[0].name holds a token or a private path, which the screen refuses. Remove it.',
+  ]);
+});
+
+test('refuses a service domain that is not a slug', () => {
+  const refusals = checkSnapshot(changed((snapshot) => {
+    firstService(snapshot).domain = 'Not A Slug';
+  }));
+  expect(refusals.map((refusal) => refusal.path)).toStrictEqual(['$.services[0].domain']);
+});
