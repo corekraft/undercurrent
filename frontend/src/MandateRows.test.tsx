@@ -54,3 +54,10 @@ test('the card list shows no mandate rows when the snapshot has no mandates sect
   const { container } = render(<CardList snapshot={withSection(undefined)} source="file" now={NOW} />);
   expect(container.querySelector('.mandate-list')).toBeNull();
 });
+
+test('the card list drops the mandate rows when a later snapshot holds no section, so a cleared section shows none', () => {
+  const { container, rerender } = render(<CardList snapshot={withSection(SECTION)} source="file" now={NOW} />);
+  expect(container.querySelectorAll('li.mandate-row')).toHaveLength(7);
+  rerender(<CardList snapshot={ALL_WELL} source="file" now={NOW} />);
+  expect(container.querySelector('.mandate-list')).toBeNull();
+});
