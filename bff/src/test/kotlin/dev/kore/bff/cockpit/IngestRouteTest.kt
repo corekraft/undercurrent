@@ -10,8 +10,10 @@ import tools.jackson.databind.JsonNode
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.node.ObjectNode
 
-private fun allWell(): ObjectNode =
-    ObjectMapper().readTree(File("../schema/fixtures/all-well.json")) as ObjectNode
+private fun allWell(): ObjectNode = fixtureSnapshot("all-well")
+
+private fun fixtureSnapshot(name: String): ObjectNode =
+    ObjectMapper().readTree(File("../schema/fixtures/$name.json")) as ObjectNode
 
 private class RecordingAppender(private val answer: AppendResult = AppendResult.Appended) :
     RecordAppender {
@@ -71,6 +73,29 @@ class IngestRouteTest :
                 val result = IngestRoute(appender).post(snapshot)
 
                 result shouldBe IngestResult.Redacted(listOf("/services/0/name"))
+                result.httpStatus shouldBe 422
+                appender.posts.shouldBeEmpty()
+            }
+
+            it(
+                "hands a snapshot with products and a service domain to the appender and answers 202"
+            ) {
+                val appender = RecordingAppender()
+                val result = IngestRoute(appender).post(fixtureSnapshot("products"))
+
+                result shouldBe IngestResult.Appended
+                result.httpStatus shouldBe 202
+                appender.posts shouldHaveSize 1
+            }
+
+            it(
+                "refuses a product whose name holds a home-directory path with 422 and does not hand it to the appender"
+            ) {
+                val appender = RecordingAppender()
+
+                val result = IngestRoute(appender).post(fixtureSnapshot("refused-product-path"))
+
+                result shouldBe IngestResult.Redacted(listOf("/products/0/name"))
                 result.httpStatus shouldBe 422
                 appender.posts.shouldBeEmpty()
             }
