@@ -15,6 +15,7 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/;
 const UTC_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 const ENVIRONMENT_PATTERN = /^[a-z][a-z0-9-]{0,39}$/;
+const SLUG_PATTERN = /^[a-z][a-z0-9-]{0,39}$/;
 const TICKET_URL_PATTERN = /^https:\/\/github\.com\/[^\s]+\/(issues|pull)\/\d+$/;
 
 export function checkSnapshot(text: string): Refusal[] {
@@ -55,18 +56,19 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function record(fields: Readonly<Record<string, Rule>>, optional: readonly string[] = []): Rule {
+function record(fields: Readonly<Record<string, Rule>>, optional: Readonly<Record<string, Rule>> = {}): Rule {
+  const allowed: Readonly<Record<string, Rule>> = { ...fields, ...optional };
   return (value, path) => {
     if (!isRecord(value)) return refuse(path, 'should be an object.');
     const present = (name: string) => Object.hasOwn(value, name);
     return [
       ...Object.keys(fields)
-        .filter((name) => !present(name) && !optional.includes(name))
+        .filter((name) => !present(name))
         .flatMap((name) => refuse(`${path}.${name}`, `${name} is required, but ${path} has no ${name}. Add it.`)),
       ...Object.keys(value)
-        .filter((name) => !Object.hasOwn(fields, name))
+        .filter((name) => !Object.hasOwn(allowed, name))
         .flatMap((name) => refuse(`${path}.${name}`, `${path}.${name} is an unknown field. Remove it.`)),
-      ...Object.entries(fields).flatMap(([name, rule]) => (present(name) ? rule(value[name], `${path}.${name}`) : [])),
+      ...Object.entries(allowed).flatMap(([name, rule]) => (present(name) ? rule(value[name], `${path}.${name}`) : [])),
     ];
   };
 }
@@ -129,6 +131,10 @@ const ticketUrl = nullable(
 const environment = guard(
   (value) => typeof value === 'string' && ENVIRONMENT_PATTERN.test(value),
   'should be an environment name, in lower case.',
+);
+const slug = guard(
+  (value) => typeof value === 'string' && SLUG_PATTERN.test(value),
+  'should be a slug in lower case, such as app-flags.',
 );
 const boolean = guard((value) => typeof value === 'boolean', 'should be true or false.');
 const minutes = wholeNumber(0, MAX_MINUTES);
@@ -200,12 +206,15 @@ const uptime = record({
   asOf: dateTime,
 });
 
-const service = record({
-  name: text,
-  ideas: list(idea),
-  features: list(feature),
-  uptime: mapOf(environment, uptime),
-});
+const service = record(
+  {
+    name: text,
+    ideas: list(idea),
+    features: list(feature),
+    uptime: mapOf(environment, uptime),
+  },
+  { domain: nullable(slug) },
+);
 
 const planStep = record({
   alias: text,
@@ -242,10 +251,20 @@ const mandate = record(
     openPulls: countOrUnknown,
     oldestOpenPullHours: ageOrUnknown,
     lastMergedAt: mergedAtOrUnknown,
-    release: record({ nonprodCommit: commitOrUnknown, mainHead: commitOrUnknown, behind: behindOrUnknown }),
   },
-  ['release'],
+  { release: record({ nonprodCommit: commitOrUnknown, mainHead: commitOrUnknown, behind: behindOrUnknown }) },
 );
+
+const spendUsd = nullable(
+  guard((value) => typeof value === 'number' && Number.isFinite(value) && value >= 0, 'should be a number of at least 0.'),
+);
+const productName = guard((value) => {
+  if (typeof value !== 'string' || value.includes('/')) return false;
+  const length = Array.from(value).length;
+  return length >= 1 && length <= MAX_TEXT_CHARACTERS;
+}, 'should be text of 1 to 80 characters with no slash.');
+const productLane = nullable(record({ working: count, blocked: count, spendTodayUsd: spendUsd, asOf: utcDateTime }));
+const product = record({ slug, name: productName, domains: list(slug), lane: productLane });
 
 const snapshot = record(
   {
@@ -255,9 +274,8 @@ const snapshot = record(
     services: list(service),
     plans: list(plan),
     changes: list(change),
-    mandates: list(mandate),
   },
-  ['mandates'],
+  { mandates: list(mandate), products: list(product) },
 );
 
 function secretRefusals(value: unknown): Refusal[] {

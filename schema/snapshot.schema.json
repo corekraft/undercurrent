@@ -25,6 +25,10 @@
     "mandates": {
       "type": "array",
       "items": { "$ref": "#/$defs/mandate" }
+    },
+    "products": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/product" }
     }
   },
   "$defs": {
@@ -57,6 +61,45 @@
             "behind": { "$ref": "#/$defs/behind" }
           }
         }
+      }
+    },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+    },
+    "nullableSlug": {
+      "type": ["string", "null"],
+      "pattern": "^[a-z][a-z0-9-]{0,39}$"
+    },
+    "productName": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80,
+      "pattern": "^[^/]+$"
+    },
+    "product": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["slug", "name", "domains", "lane"],
+      "properties": {
+        "slug": { "$ref": "#/$defs/slug" },
+        "name": { "$ref": "#/$defs/productName" },
+        "domains": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/slug" }
+        },
+        "lane": { "$ref": "#/$defs/productLane" }
+      }
+    },
+    "productLane": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["working", "blocked", "spendTodayUsd", "asOf"],
+      "properties": {
+        "working": { "type": "integer", "minimum": 0 },
+        "blocked": { "type": "integer", "minimum": 0 },
+        "spendTodayUsd": { "type": ["number", "null"], "minimum": 0 },
+        "asOf": { "$ref": "#/$defs/utcDateTime" }
       }
     },
     "count": {
@@ -194,6 +237,7 @@
       "required": ["name", "ideas", "features", "uptime"],
       "properties": {
         "name": { "$ref": "#/$defs/text" },
+        "domain": { "$ref": "#/$defs/nullableSlug" },
         "ideas": {
           "type": "array",
           "items": { "$ref": "#/$defs/idea" }

@@ -12,13 +12,13 @@ const allWellText = readFixture('all-well.json');
 const allWell = JSON.parse(allWellText);
 
 const LAYOUT = {
-  root: ['changes', 'generatedAt', 'mandates', 'observedAt', 'plans', 'schemaVersion', 'services'],
+  root: ['changes', 'generatedAt', 'mandates', 'observedAt', 'plans', 'products', 'schemaVersion', 'services'],
   mandate: ['name', 'label', 'tickets', 'openPulls', 'oldestOpenPullHours', 'lastMergedAt', 'release'],
   plan: ['service', 'purpose', 'source', 'steps'],
   planSource: ['file', 'version'],
   planStep: ['alias', 'title', 'state', 'blockedCause', 'replaces', 'subjectKey', 'lastChange', 'link', 'proofLink'],
   change: ['subjectKey', 'kind', 'before', 'after', 'observedAt'],
-  service: ['name', 'ideas', 'features', 'uptime'],
+  service: ['name', 'domain', 'ideas', 'features', 'uptime'],
   idea: ['title', 'flag', 'stage', 'state', 'blocked', 'moneyAsk', 'asOf', 'subjectKey', 'lastChange', 'goal', 'aliases', 'fileGone', 'replaces'],
   blocked: ['cause', 'sinceHours'],
   feature: ['name', 'group', 'cells', 'asOf', 'subjectKey', 'lastChange', 'aliases'],
@@ -28,6 +28,8 @@ const LAYOUT = {
   stripDay: ['date', 'upMinutes', 'downMinutes'],
   worstDay: ['date', 'downMinutes'],
   deploys: ['count', 'downNear'],
+  product: ['slug', 'name', 'domains', 'lane'],
+  productLane: ['working', 'blocked', 'spendTodayUsd', 'asOf'],
 };
 
 function readFixture(name) {
@@ -578,4 +580,60 @@ test('refuses a plan step link or proofLink longer than 80 characters', () => {
     const overLimit = errorsAt(errors, `.steps[0].${field}`).filter((error) => /over the 80-character limit/.test(error.message));
     assert.equal(overLimit.length, 1, `a ${field} of ${long.length} characters was accepted`);
   }
+});
+
+function oneProduct(overrides = {}) {
+  return {
+    slug: 'flagger',
+    name: 'Flagger',
+    domains: ['app-flags'],
+    lane: { working: 4, blocked: 1, spendTodayUsd: 12.4, asOf: '2026-12-16T08:55:00Z' },
+    ...overrides,
+  };
+}
+
+test('accepts products with a lane, with a null lane and with a null spend, and a service domain', () => {
+  const text = changed((snapshot) => {
+    snapshot.products = [
+      oneProduct(),
+      oneProduct({ slug: 'undercurrent', name: 'Undercurrent', lane: null }),
+      oneProduct({ slug: 'delivery-probe', name: 'Delivery probe', lane: { working: 0, blocked: 0, spendTodayUsd: null, asOf: '2026-12-16T08:55:00Z' } }),
+    ];
+    snapshot.services[0].domain = 'undercurrent';
+  });
+  assert.deepEqual(checkSnapshot(schema, text), []);
+});
+
+test('refuses a product name that holds a slash', () => {
+  const text = changed((snapshot) => {
+    snapshot.products = [oneProduct({ name: '/home/agent' })];
+  });
+  const errors = errorsAt(checkSnapshot(schema, text), '.products[0].name');
+  assert.equal(errors.length, 1, JSON.stringify(errors));
+  assert.match(errors[0].message, /does not match \^\[\^\/\]\+\$/);
+});
+
+test('refuses a service domain that is not a slug', () => {
+  const text = changed((snapshot) => {
+    snapshot.services[0].domain = 'Not A Slug';
+  });
+  const errors = errorsAt(checkSnapshot(schema, text), '.domain');
+  assert.equal(errors.length, 1, JSON.stringify(errors));
+  assert.match(errors[0].message, /does not match/);
+});
+
+test('refuses a product field outside its four', () => {
+  const text = changed((snapshot) => {
+    snapshot.products = [oneProduct({ colour: 'red' })];
+  });
+  const errors = errorsAt(checkSnapshot(schema, text), '.products[0].colour');
+  assert.equal(errors.length, 1, JSON.stringify(errors));
+  assert.match(errors[0].message, /unknown field/);
+});
+
+test('refuses a negative spend', () => {
+  const text = changed((snapshot) => {
+    snapshot.products = [oneProduct({ lane: { working: 4, blocked: 1, spendTodayUsd: -1, asOf: '2026-12-16T08:55:00Z' } })];
+  });
+  assert.equal(errorsAt(checkSnapshot(schema, text), '.spendTodayUsd').length, 1);
 });
