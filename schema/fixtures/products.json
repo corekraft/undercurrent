@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "observedAt": "2026-12-16T09:00:00Z",
+  "generatedAt": "2026-12-16T09:00:00Z",
+  "services": [
+    { "name": "undercurrent", "domain": "undercurrent", "ideas": [], "features": [], "uptime": {} },
+    { "name": "delivery-probe", "domain": null, "ideas": [], "features": [], "uptime": {} }
+  ],
+  "plans": [],
+  "changes": [],
+  "products": [
+    { "slug": "undercurrent", "name": "Undercurrent: the factory view", "domains": ["undercurrent", "kore-api", "factory"], "lane": null },
+    { "slug": "flagger", "name": "Flagger", "domains": ["app-flags"], "lane": { "working": 4, "blocked": 1, "spendTodayUsd": 12.4, "asOf": "2026-12-16T08:55:00Z" } }
+  ]
+}
